@@ -2,9 +2,9 @@ name: Web application checks
 
 on:
   push:
-    branches: [main, kotlin-native, feature/hybrid-video-catalogue, ryko-ecosystem-upgrades, egress-optimization]
+    branches: [main, kotlin-native, feature/hybrid-video-catalogue, ryko-ecosystem-upgrades, egress-optimization, egress-cache-phase2]
   pull_request:
-    branches: [main]
+    branches: [main, egress-optimization]
 
 permissions:
   contents: read
