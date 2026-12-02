@@ -172,7 +172,7 @@ fun NativeLibraryPage(refreshToken: Int = 0) {
                         contentPadding = PaddingValues(start = 13.dp, end = 13.dp, top = 9.dp, bottom = 145.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        items(filtered, key = { "${it.type}-${it.id}" }) { entry ->
+                        items(filtered, key = { "${it.type}-${it.provider}-${it.providerId}" }) { entry ->
                             LibraryEntryRow(
                                 entry = entry,
                                 onStatus = { status ->
@@ -180,7 +180,7 @@ fun NativeLibraryPage(refreshToken: Int = 0) {
                                     refreshKey++
                                 },
                                 onRemove = {
-                                    LibraryStore.remove(context, entry.type, entry.id)
+                                    LibraryStore.remove(context, entry.type, entry.id, entry.provider)
                                     refreshKey++
                                 },
                                 onProgress = { delta ->
@@ -191,7 +191,7 @@ fun NativeLibraryPage(refreshToken: Int = 0) {
                                 reorderMode = reorderMode && search.isBlank() && selectedStatus == "All",
                                 onMove = { direction ->
                                     val current = LibraryStore.entries(context, mediaType).toMutableList()
-                                    val index = current.indexOfFirst { it.id == entry.id }
+                                    val index = current.indexOfFirst { it.provider == entry.provider && it.providerId == entry.providerId }
                                     val target = index + direction
                                     if (index >= 0 && target in current.indices) {
                                         val moved = current.removeAt(index)
@@ -231,6 +231,7 @@ private fun LibraryEntryRow(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(entry.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(listOf(entry.format, entry.type).filter(String::isNotBlank).joinToString(" · "), color = LibraryMuted, fontSize = 10.sp)
+            Text("Source · ${entry.provider}", color = LibraryMuted, fontSize = 9.sp)
             Text(entry.status, color = LibraryAccent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { statusDialogOpen = true }.padding(horizontal = 7.dp, vertical = 4.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
