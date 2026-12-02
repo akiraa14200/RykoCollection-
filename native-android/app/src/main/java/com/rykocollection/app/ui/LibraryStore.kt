@@ -63,16 +63,17 @@ object LibraryStore {
             val rawOrder = prefs.getString(orderKey, null)
             if (!rawOrder.isNullOrBlank()) {
                 val orderedIds = runCatching { JSONArray(rawOrder) }.getOrElse { JSONArray() }
-                val positions = (0 until orderedIds.length()).associate { index -> orderedIds.optInt(index) to index }
-                return result.sortedWith(compareBy<LibraryEntry> { positions[it.id] ?: Int.MAX_VALUE }
-                    .thenByDescending { it.savedAt })
+                val positions = (0 until orderedIds.length()).associate { index -> orderedIds.optString(index) to index }
+                return result.sortedWith(compareBy<LibraryEntry> {
+                    positions["${it.provider}:${it.providerId}"] ?: positions[it.id.toString()] ?: Int.MAX_VALUE
+                }.thenByDescending { it.savedAt })
             }
         }
         return result.sortedByDescending { it.savedAt }
     }
 
     @Synchronized
-    fun saveOrder(context: Context, type: String, orderedIds: List<Int>) {
+    fun saveOrder(context: Context, type: String, orderedIds: List<String>) {
         val key = when (type) {
             "Anime" -> KEY_ANIME_ORDER
             "Manga" -> KEY_MANGA_ORDER
