@@ -184,16 +184,19 @@ class EpisodeChapterRepository(context: Context) {
         forceRefresh: Boolean = false
     ): EpisodeChapterPage {
         val titles = titleCandidates(media)
-        val normalized = normalizeTitle(titles.firstOrNull().orEmpty()).take(80)
+        val normalized = normalizeTitle(titles.firstOrNull().orEmpty()).replace(" ", "_").take(80)
         val key = "mangaChapters:$normalized:$page"
         cachedPage(key)?.let { if (!forceRefresh && isFresh(key)) return it }
 
         var primaryError: Throwable? = null
-        for (candidate in titles) {
+        for (candidate in titles.take(6)) {
             try {
                 val result = retryRequest { mangaUpdatesSearch(candidate, page, titles) }
                 if (result.items.isNotEmpty()) {
-                    return result.also { save(key, it) }
+                    val count = media.chapters?.takeIf { it > 0 }
+                        ?: (if (page == 0) fallbackChapterCount(media, titles).first else null)
+                        ?: result.items.size
+                    return result.copy(total = count, source = "MangaUpdates").also { save(key, it) }
                 }
             } catch (t: Throwable) {
                 if (t is CancellationException) throw t
@@ -203,7 +206,7 @@ class EpisodeChapterRepository(context: Context) {
 
         // Secondary chapter-list provider. Search every known AniList title,
         // but only accept a close title match to avoid mixing different series.
-        for (candidate in titles) {
+        for (candidate in titles.take(6)) {
             try {
                 val result = retryRequest { mangaDexChapters(candidate, page, titles) }
                 if (result.items.isNotEmpty()) {
@@ -220,7 +223,7 @@ class EpisodeChapterRepository(context: Context) {
         val metadata = retryRequest { fallbackChapterCount(media, titles) }
         val result = EpisodeChapterPage(
             items = emptyList(),
-            total = metadata.first ?: (media.chapters ?: 0),
+            total = media.chapters?.takeIf { it > 0 } ?: metadata.first ?: 0,
             hasMore = false,
             source = metadata.second ?: if (primaryError != null) "Sources temporarily unavailable" else "No chapter list found"
         )
@@ -265,10 +268,11 @@ class EpisodeChapterRepository(context: Context) {
                 date = record.string("release_date") ?: record.string("date").orEmpty()
             )
         }.distinctBy { it.number to it.title }
-        val total = root.int("total_hits") ?: matching.size
+        val totalReleases = root.int("total_hits") ?: matching.size
         val perPage = root.int("per_page") ?: 100
-        val hasMore = (page + 1) * perPage < total
-        return EpisodeChapterPage(matching, total, hasMore, "MangaUpdates")
+        val hasMore = (page + 1) * perPage < totalReleases
+        // total_hits counts release records, not the series' chapter count.
+        return EpisodeChapterPage(matching, 0, hasMore, "MangaUpdates")
     }
 
     private suspend fun mangaDexChapters(
@@ -401,6 +405,7 @@ class EpisodeChapterRepository(context: Context) {
             .filter { it.length >= 2 }
             .distinctBy { normalizeTitle(it) }
             .sortedByDescending { titleQuality(it, media) }
+            .take(6)
 
     private fun titleQuality(value: String, media: AniListDetail): Int {
         var score = 0
