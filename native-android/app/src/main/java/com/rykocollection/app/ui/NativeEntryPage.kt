@@ -64,7 +64,8 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
     var savingOpinion by remember { mutableStateOf(false) }
     var hasOpinion by remember(id, mangaMode) { mutableStateOf(false) }
 
-    LaunchedEffect(id, mangaMode) {
+    LaunchedEffect(id, mangaMode, providerName) {
+        if (providerName != "AniList") { hasOpinion = false; selectedOpinion = 0; return@LaunchedEffect }
         val user = runCatching { SupabaseProvider.client.auth.currentUserOrNull()?.id }.getOrNull()
         if (user != null) {
             runCatching {
@@ -113,7 +114,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
         return
     }
     Column(Modifier.fillMaxSize().background(Color.Black)) {
-        EntryHero(item, mangaMode, saved = isSaved, hasOpinion = hasOpinion, onReadWatch = {
+        EntryHero(item, mangaMode, providerName, saved = isSaved, hasOpinion = hasOpinion, onReadWatch = {
             val choices = officialPlatformLinks(item, mangaMode)
             if (choices.size > 1) {
                 platformChoices = choices
@@ -169,7 +170,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                             loadingMore=true
                             val api=AniListRepository()
                             try {
-                                val next=api.getCharacters(id,page+1)
+                                val next=if (providerName == "AniList") api.getCharacters(id,page+1) else emptyList()
                                 if(next.isEmpty()) hasMore=false else {
                                     val known=chars.map{it.node.id}.toSet()
                                     chars=chars+next.filter{it.node.id !in known}
@@ -368,7 +369,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
 }
 
 @Composable
-private fun EntryHero(m:AniListDetail,manga:Boolean,saved:Boolean,hasOpinion:Boolean,onReadWatch:()->Unit,onSave:()->Unit,onOpinion:()->Unit,onShare:()->Unit) {
+private fun EntryHero(m:AniListDetail,manga:Boolean,providerName:String,saved:Boolean,hasOpinion:Boolean,onReadWatch:()->Unit,onSave:()->Unit,onOpinion:()->Unit,onShare:()->Unit) {
     Box(Modifier.fillMaxWidth().height(276.dp).background(ESurface)){
         AsyncImage(m.bannerImage ?: m.coverImage?.imageUrl,m.title.display,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x44000000),Color(0xFF08080C)))))
@@ -383,11 +384,16 @@ private fun EntryHero(m:AniListDetail,manga:Boolean,saved:Boolean,hasOpinion:Boo
                 Text(m.genres.take(3).joinToString(" • "),color=Color(0xFFD6D6D6),fontSize=9.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                 Row(verticalAlignment=Alignment.CenterVertically){
                     IconButton(onClick=onSave,modifier=Modifier.size(34.dp)){Icon(if(saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, if(saved) "In Library" else "Add to Library",tint=if(saved) EAccent else Color.White)}
-                    IconButton(onClick=onOpinion,modifier=Modifier.size(34.dp)){Icon(if(hasOpinion) Icons.Default.Favorite else Icons.Default.FavoriteBorder,if(hasOpinion) "Opinion saved" else "Share your opinion",tint=if(hasOpinion) Color(0xFFFF405D) else Color(0xFFFF7C9C))}
+                    if (providerName == "AniList") { IconButton(onClick=onOpinion,modifier=Modifier.size(34.dp)){Icon(if(hasOpinion) Icons.Default.Favorite else Icons.Default.FavoriteBorder,if(hasOpinion) "Opinion saved" else "Share your opinion",tint=if(hasOpinion) Color(0xFFFF405D) else Color(0xFFFF7C9C))} }
                     IconButton(onClick=onShare,modifier=Modifier.size(34.dp)){Icon(Icons.Default.Share,"Share",tint=Color.White)}
                     TextButton(onClick={
-                        context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://anilist.co/" + (if(manga) "manga" else "anime") + "/" + m.id)))
-                    }){Text("AniList ↗",color=Color.White,fontSize=9.sp)}
+                        val base = when (providerName) {
+                            "Jikan" -> "https://myanimelist.net/"
+                            "Kitsu" -> "https://kitsu.io/"
+                            else -> "https://anilist.co/"
+                        }
+                        context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(base + (if(manga) "manga" else "anime") + "/" + m.id)))
+                    }){Text("$providerName ↗",color=Color.White,fontSize=9.sp)}
                     TextButton(onClick=onReadWatch, contentPadding=PaddingValues(horizontal=3.dp, vertical=0.dp)) {
                         Text(if (manga) "READ ↗" else "WATCH ↗", color=EAccent, fontSize=9.sp, fontWeight=FontWeight.Bold)
                     }
