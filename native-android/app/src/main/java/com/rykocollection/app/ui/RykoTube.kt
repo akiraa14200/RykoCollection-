@@ -50,7 +50,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
-import com.rykocollection.app.BuildConfig
 import com.rykocollection.app.data.AniListMedia
 import com.rykocollection.app.data.AniListRepository
 import io.ktor.client.HttpClient
@@ -65,9 +64,8 @@ import java.net.URLEncoder
 import java.util.Locale
 import android.widget.Toast
 
-private const val TUBE_PAGE_SIZE = 40
+private const val TUBE_PAGE_SIZE = 50
 private const val TUBE_CACHE_MS = 10 * 60 * 1000L
-private const val TUBE_PUBLIC_KEY_FALLBACK = "sb_publishable_XrJYTYAGNjlfPsWlP1SfUg_-yr9HBrq"
 
 private data class TubeVideo(
     val id: String,
@@ -128,68 +126,36 @@ private fun thumbnailFor(url: String, titleCover: String): String {
 
 private val tubeHttpClient by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { HttpClient(Android) }
 
-private suspend fun fetchTubePage(page: Int): List<TubeVideo> = withContext(Dispatchers.IO) {
-    val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
-    val key = BuildConfig.SUPABASE_PUBLISHABLE_KEY.ifBlank { TUBE_PUBLIC_KEY_FALLBACK }
-    require(baseUrl.startsWith("https://") && baseUrl.contains(".supabase.co")) { "RykoTube has an invalid Supabase project URL." }
-    require(key.isNotBlank()) { "RykoTube is missing its Supabase publishable key." }
-    val from = (page - 1) * TUBE_PAGE_SIZE
-    val to = from + TUBE_PAGE_SIZE - 1
-    // Keep this projection aligned with the proven web getRelatedVideos() query.
-    // related_videos does not contain title_name, title_format, or title_cover.
-    val select = "id,title_id,legacy_title_id,video_url,platform,video_title,creator_name,creator_avatar_url,action_type,action_url,sort_order,created_at,source_id,titles!related_videos_title_id_fkey(name,media_type,cover_url,genres)"
-    val url = "$baseUrl/rest/v1/related_videos?select=$select&order=sort_order.asc,created_at.desc&offset=$from&limit=$TUBE_PAGE_SIZE"
-    val response = tubeHttpClient.get(url) {
-            header("apikey", key)
-            header("Accept", "application/json")
-            header("Range", "$from-$to")
-        }
-        val body = response.bodyAsText()
-        if (response.status.value !in 200..299) {
-            val detail = body.take(240).replace(Regex("\\s+"), " ")
-            throw IllegalStateException("Supabase HTTP ${response.status.value}: ${detail.ifBlank { "Unable to read related_videos." }}")
-        }
-        val rows = Json.parseToJsonElement(body).jsonArray
-        rows.mapNotNull { item ->
-            val row = item.jsonObject
-            val videoUrl = row.string("video_url")
-            if (videoUrl.isBlank()) return@mapNotNull null
-            val platform = row.string("platform")
-            val title = row["titles"]?.let { runCatching { it.jsonObject }.getOrNull() }
+private suspend fun fetchTubePage(page: Int): List<TubeVideo> {
+    // RykoTube's trailer feed comes directly from AniList. No Supabase URL,
+    // key, table, channel source, or discovery queue is required.
+    val repository = AniListRepository()
+    return try {
+        repository.popularVideoTrailers(page).mapNotNull { media ->
+            val trailer = media.trailer ?: return@mapNotNull null
+            val trailerId = trailer.id?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            if (!trailer.site.equals("youtube", ignoreCase = true)) return@mapNotNull null
+            val videoUrl = "https://www.youtube.com/watch?v=$trailerId"
             TubeVideo(
-                id = row.string("id").ifBlank { videoUrl },
-                title = row.string("video_title").ifBlank { "Untitled video" },
+                id = "anilist-${media.id}",
+                title = media.title.display,
                 url = videoUrl,
-                platform = platform,
-                thumb = thumbnailFor(videoUrl, title?.string("cover_url").orEmpty()),
-                creator = row.string("creator_name").ifBlank { "RykoCollection" },
-                creatorAvatar = row.string("creator_avatar_url"),
-                titleName = title?.string("name").orEmpty(),
-                titleFormat = title?.string("media_type").orEmpty(),
-                sourceId = row.string("source_id"),
-                short = isTubeShort(videoUrl, platform),
-                genres = title?.get("genres")?.let { raw -> runCatching { raw.jsonArray.mapNotNull { it.jsonPrimitive.contentOrNull } }.getOrNull() }.orEmpty()
+                platform = "youtube",
+                thumb = trailer.thumbnail?.takeIf { it.isNotBlank() }
+                    ?: "https://i.ytimg.com/vi/$trailerId/hqdefault.jpg",
+                creator = "AniList",
+                creatorAvatar = "",
+                titleName = media.title.display,
+                titleFormat = media.format.orEmpty(),
+                sourceId = "",
+                short = false,
+                genres = media.genres
             )
         }.distinctBy { it.id }
+    } finally {
+        repository.close()
+    }
 }
-
-private suspend fun fetchTubeSources(): List<TubeSource> = withContext(Dispatchers.IO) {
-    val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
-    val key = BuildConfig.SUPABASE_PUBLISHABLE_KEY.ifBlank { TUBE_PUBLIC_KEY_FALLBACK }
-    val response = tubeHttpClient.get("$baseUrl/rest/v1/video_discovery_sources?select=id,source_type,label&enabled=eq.true&order=label.asc") {
-            header("apikey", key)
-            header("Accept", "application/json")
-        }
-        val body = response.bodyAsText()
-        if (response.status.value !in 200..299) {
-            throw IllegalStateException("Could not load channels and playlists (HTTP ${response.status.value}).")
-        }
-        Json.parseToJsonElement(body).jsonArray.map { item ->
-            val row = item.jsonObject
-            TubeSource(row.string("id"), row.string("source_type"), row.string("label"))
-        }.filter { it.id.isNotBlank() && it.label.isNotBlank() }
-}
-
 
 /**
  * Entirely on-device related ranking. It preserves the feed's source order for the
@@ -337,15 +303,6 @@ fun NativeRykoTube() {
         finally { repository.close(); catalogueLoading = false }
     }
 
-    LaunchedEffect(Unit) {
-        try {
-            sources = fetchTubeSources()
-            sourceError = null
-        } catch (t: Throwable) {
-            sourceError = t.message ?: "Channels and playlists could not be loaded."
-        }
-    }
-
     LaunchedEffect(refreshToken) {
         if (refreshToken == 0 && TubeFeedCache.fresh()) {
             videos = TubeFeedCache.videos
@@ -391,12 +348,13 @@ fun NativeRykoTube() {
     }
     val filtered = videos.filter { video ->
         val formatMatches = when (selectedFormat) {
-            "Videos" -> !video.short
-            "Shorts" -> video.short
+            "TV" -> video.titleFormat.equals("TV", true) || video.titleFormat.equals("TV_SHORT", true)
+            "Movies" -> video.titleFormat.equals("MOVIE", true)
+            "Specials" -> video.titleFormat in setOf("OVA", "ONA", "SPECIAL")
             else -> true
         }
         val textMatches = query.isBlank() || relevance(video) > 0
-        formatMatches && textMatches && (selectedSource.isBlank() || video.sourceId == selectedSource)
+        formatMatches && textMatches
     }.let { matches ->
         if (query.isNotBlank()) matches.sortedByDescending(::relevance)
         else rankMainFeed(matches, libraryEntries, context)
@@ -411,36 +369,6 @@ fun NativeRykoTube() {
                 contentPadding = PaddingValues(start = 0.dp, end = 0.dp, top = 140.dp, bottom = 144.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                                if (sources.isNotEmpty()) {
-                                    item(key = "tube-discovery-sources") {
-                                        val channels = sources.filterNot { it.type.contains("playlist", true) }.let { if (selectedSourceType == "channel") it else emptyList() }
-                                        val playlists = sources.filter { it.type.contains("playlist", true) }.let { if (selectedSourceType == "playlist") it else emptyList() }
-                                        Column(Modifier.fillMaxWidth().rykoGlass(20.dp, Color(0x6618181B), 0.24f).padding(vertical = 5.dp)) {
-                                            Row(Modifier.fillMaxWidth().clickable { channelsExpanded = !channelsExpanded }.padding(horizontal = 13.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                Text("Channels", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                                                Text("${channels.size}", color = Color.Gray, fontSize = 11.sp)
-                                                Icon(if (channelsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, "Toggle channels", tint = Color.LightGray)
-                                            }
-                                            if (channelsExpanded) LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                item { FilterChip(selected = selectedSource.isBlank(), onClick = { selectedSource = "" }, label = { Text("All channels") }) }
-                                                items(channels, key = { it.id }) { source -> FilterChip(selected = selectedSource == source.id, onClick = { selectedSource = if (selectedSource == source.id) "" else source.id }, label = { Text(source.label, maxLines = 1) }) }
-                                            }
-                                            if (playlists.isNotEmpty()) {
-                                                Divider(color = Color.White.copy(alpha = 0.08f), modifier = Modifier.padding(horizontal = 12.dp))
-                                                Row(Modifier.fillMaxWidth().clickable { playlistsExpanded = !playlistsExpanded }.padding(horizontal = 13.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                    Text("Playlists", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                                                    Text("${playlists.size}", color = Color.Gray, fontSize = 11.sp)
-                                                    Icon(if (playlistsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, "Toggle playlists", tint = Color.LightGray)
-                                                }
-                                                if (playlistsExpanded) LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                    items(playlists, key = { it.id }) { source -> FilterChip(selected = selectedSource == source.id, onClick = { selectedSource = if (selectedSource == source.id) "" else source.id }, label = { Text(source.label, maxLines = 1) }) }
-                                                }
-                                            }
-                                        }
-                                    }
-                                } else if (sourceError != null) {
-                                    item(key = "tube-source-error") { Text("Channel and playlist filters unavailable", color = Color.Gray, fontSize = 11.sp) }
-                                }
                                 if (search.isBlank() && tubeHistory.isNotEmpty()) {
                                     item(key = "tube-search-history") {
                                         LazyRow(contentPadding = PaddingValues(horizontal = 2.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -572,17 +500,17 @@ fun NativeRykoTube() {
                                     Icon(Icons.Default.Menu, contentDescription = "Open RykoTube menu", tint = Color.White)
                                 }
                                 DropdownMenu(expanded = tubeMenuExpanded, onDismissRequest = { tubeMenuExpanded = false }) {
-                                    DropdownMenuItem(text = { Text("Videos") }, onClick = {
-                                        selectedFormat = "Videos"; selectedSourceType = "all"; selectedSource = ""; tubeMenuExpanded = false
+                                    DropdownMenuItem(text = { Text("All trailers") }, onClick = {
+                                        selectedFormat = "All"; tubeMenuExpanded = false
                                     })
-                                    DropdownMenuItem(text = { Text("Shorts") }, onClick = {
-                                        selectedFormat = "Shorts"; selectedSourceType = "all"; selectedSource = ""; tubeMenuExpanded = false
+                                    DropdownMenuItem(text = { Text("TV series") }, onClick = {
+                                        selectedFormat = "TV"; tubeMenuExpanded = false
                                     })
-                                    DropdownMenuItem(text = { Text("Channels") }, onClick = {
-                                        selectedFormat = "All"; selectedSourceType = "channel"; selectedSource = ""; tubeMenuExpanded = false
+                                    DropdownMenuItem(text = { Text("Movies") }, onClick = {
+                                        selectedFormat = "Movies"; tubeMenuExpanded = false
                                     })
-                                    DropdownMenuItem(text = { Text("Playlists") }, onClick = {
-                                        selectedFormat = "All"; selectedSourceType = "playlist"; selectedSource = ""; tubeMenuExpanded = false
+                                    DropdownMenuItem(text = { Text("OVA & specials") }, onClick = {
+                                        selectedFormat = "Specials"; tubeMenuExpanded = false
                                     })
                                 }
                             }
