@@ -25,7 +25,7 @@ import com.rykocollection.app.data.CatalogueProvider
 import com.rykocollection.app.data.CatalogueProviderStore
 
 @Composable
-fun CatalogueSettingsPage() {
+fun CatalogueSettingsPage(onProviderChanged: (CatalogueProvider) -> Unit = {}) {
     val context = LocalContext.current
     var selected by remember {
         mutableStateOf(CatalogueProviderStore.get(context))
@@ -52,6 +52,7 @@ fun CatalogueSettingsPage() {
                             if (selected != provider) {
                                 selected = provider
                                 CatalogueProviderStore.set(context, provider)
+                                onProviderChanged(provider)
                             }
                         },
                         label = { Text(provider.label, fontSize = 12.sp) }
