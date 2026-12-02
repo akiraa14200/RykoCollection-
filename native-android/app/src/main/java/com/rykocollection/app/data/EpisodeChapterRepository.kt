@@ -65,6 +65,45 @@ class EpisodeChapterRepository {
         return EpisodeChapterPage(items, total, hasMore)
     }
 
+
+    suspend fun kitsuAnimeEpisodes(title: String, language: String = "en", offset: Int = 0): EpisodeChapterPage {
+        val search = client.get("https://kitsu.io/api/edge/anime") {
+            parameter("filter[text]", title)
+            parameter("page[limit]", 5)
+        }.body<kotlinx.serialization.json.JsonObject>()
+        val anime = search["data"]?.jsonArray.orEmpty().firstOrNull()?.jsonObject
+            ?: return EpisodeChapterPage(emptyList(), 0, false)
+        val animeId = anime["id"]?.jsonPrimitive?.contentOrNull
+            ?: return EpisodeChapterPage(emptyList(), 0, false)
+        val count = anime["attributes"]?.jsonObject?.get("episodeCount")?.jsonPrimitive?.intOrNull ?: 0
+        val root = client.get("https://kitsu.io/api/edge/anime/$animeId/episodes") {
+            parameter("page[limit]", 20)
+            parameter("page[offset]", offset)
+        }.body<kotlinx.serialization.json.JsonObject>()
+        val data = root["data"]?.jsonArray.orEmpty()
+        val items = data.mapNotNull { raw ->
+            val attrs = raw.jsonObject["attributes"]?.jsonObject ?: return@mapNotNull null
+            val titles = attrs["titles"]?.jsonObject
+            val localizedKey = when (language) {
+                "ja" -> "ja_jp"
+                "en" -> "en_us"
+                "ko" -> "ko_kr"
+                "zh" -> "zh_cn"
+                "pt-br" -> "pt_br"
+                "es" -> "es_es"
+                "fr" -> "fr_fr"
+                else -> "en_us"
+            }
+            val number = attrs["number"]?.jsonPrimitive?.contentOrNull ?: "?"
+            val titleText = titles?.get(localizedKey)?.jsonPrimitive?.contentOrNull
+                ?: attrs["canonicalTitle"]?.jsonPrimitive?.contentOrNull
+                ?: "Episode $number"
+            EpisodeChapterItem(number, titleText, language, attrs["airdate"]?.jsonPrimitive?.contentOrNull.orEmpty())
+        }
+        val total = root["meta"]?.jsonObject?.get("count")?.jsonPrimitive?.intOrNull ?: count
+        return EpisodeChapterPage(items, total, offset + data.size < total)
+    }
+
     suspend fun mangaChapters(
         title: String,
         language: String = "en",
