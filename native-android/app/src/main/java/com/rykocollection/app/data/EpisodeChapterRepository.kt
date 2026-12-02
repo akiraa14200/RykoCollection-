@@ -65,9 +65,9 @@ class EpisodeChapterRepository(context: Context) {
                 expectSuccess = true
                 install(ContentNegotiation) { json(json) }
                 install(HttpTimeout) {
-                    connectTimeoutMillis = 9_000
-                    requestTimeoutMillis = 20_000
-                    socketTimeoutMillis = 16_000
+                    connectTimeoutMillis = 8_000
+                    requestTimeoutMillis = 14_000
+                    socketTimeoutMillis = 12_000
                 }
             }
         }
@@ -129,14 +129,14 @@ class EpisodeChapterRepository(context: Context) {
 
     private suspend fun <T> retryRequest(block: suspend () -> T): T {
         var last: Throwable? = null
-        for (attempt in 0..2) {
+        for (attempt in 0..1) {
             try {
                 return block()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (t: Throwable) {
                 last = t
-                if (attempt < 2) delay(450L * (attempt + 1) * (attempt + 1))
+                if (attempt < 1) delay(500L)
             }
         }
         throw last ?: IllegalStateException("Request failed")
@@ -189,7 +189,7 @@ class EpisodeChapterRepository(context: Context) {
         cachedPage(key)?.let { if (!forceRefresh && isFresh(key)) return it }
 
         var primaryError: Throwable? = null
-        for (candidate in titles.take(6)) {
+        for (candidate in titles.take(3)) {
             try {
                 val result = retryRequest { mangaUpdatesSearch(candidate, page, titles) }
                 if (result.items.isNotEmpty()) {
@@ -201,12 +201,13 @@ class EpisodeChapterRepository(context: Context) {
             } catch (t: Throwable) {
                 if (t is CancellationException) throw t
                 primaryError = t
+                break
             }
         }
 
         // Secondary chapter-list provider. Search every known AniList title,
         // but only accept a close title match to avoid mixing different series.
-        for (candidate in titles.take(6)) {
+        for (candidate in titles.take(3)) {
             try {
                 val result = retryRequest { mangaDexChapters(candidate, page, titles) }
                 if (result.items.isNotEmpty()) {
@@ -215,6 +216,7 @@ class EpisodeChapterRepository(context: Context) {
             } catch (t: Throwable) {
                 if (t is CancellationException) throw t
                 if (primaryError == null) primaryError = t
+                break
             }
         }
 
@@ -254,12 +256,12 @@ class EpisodeChapterRepository(context: Context) {
             val outer = element as? JsonObject ?: return@mapNotNull null
             val record = (outer["record"] as? JsonObject) ?: outer
             val seriesTitle = record.string("series_title") ?: record.string("manga_title")
+                ?: record.string("series") ?: record.string("title")
             val score = seriesTitle?.let { bestTitleScore(it, allTitles) } ?: 0.65
             if (score < 0.48) return@mapNotNull null
             val chapter = record.string("chapter") ?: return@mapNotNull null
             val releaseName = record.string("release_title")
                 ?: record.string("chapter_title")
-                ?: record.string("title")
                 ?: "Chapter $chapter"
             EpisodeChapterItem(
                 number = chapter,
