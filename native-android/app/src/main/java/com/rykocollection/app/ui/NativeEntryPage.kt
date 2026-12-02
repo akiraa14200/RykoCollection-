@@ -484,85 +484,154 @@ private fun ColumnScope.EntryMetadata(m:AniListDetail,manga:Boolean) {
 
 @Composable
 private fun EntryEpisodeChapterSection(media: AniListDetail, mangaMode: Boolean) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var rows by remember(media.id, mangaMode) { mutableStateOf<List<EpisodeChapterItem>>(emptyList()) }
-    var total by remember(media.id, mangaMode) { mutableIntStateOf(if (mangaMode) media.chapters ?: 0 else media.episodes ?: 0) }
-    var page by remember(media.id, mangaMode) { mutableIntStateOf(1) }
-    var offset by remember(media.id, mangaMode) { mutableIntStateOf(0) }
-    var language by remember(media.id, mangaMode) { mutableStateOf("en") }
+    val api = remember(context.applicationContext) { EpisodeChapterRepository(context) }
+    val normalizedTitle = remember(media.id) {
+        media.title.display.trim().lowercase().replace(Regex("[^a-z0-9]+"), "_").take(80)
+    }
+    val firstCacheKey = if (mangaMode) "mangaupdates:$normalizedTitle:0" else "anizip:${media.id}"
+    var rows by remember(media.id, mangaMode) {
+        mutableStateOf(api.cachedPage(firstCacheKey)?.items.orEmpty())
+    }
+    var total by remember(media.id, mangaMode) {
+        mutableIntStateOf(if (mangaMode) media.chapters ?: 0 else media.episodes ?: 0)
+    }
+    var page by remember(media.id, mangaMode) { mutableIntStateOf(0) }
     var loading by remember(media.id, mangaMode) { mutableStateOf(false) }
-    var hasMore by remember(media.id, mangaMode) { mutableStateOf(true) }
+    var hasMore by remember(media.id, mangaMode) {
+        mutableStateOf(mangaMode && (api.cachedPage(firstCacheKey)?.hasMore == true))
+    }
     var message by remember(media.id, mangaMode) { mutableStateOf<String?>(null) }
-    val languages = listOf("en" to "English", "ja" to "Japanese", "ko" to "Korean", "zh" to "Chinese", "pt-br" to "Portuguese", "es" to "Spanish", "fr" to "French")
 
-    fun load(next: Boolean) {
+    fun load(next: Boolean, forceRefresh: Boolean = false) {
         if (loading) return
         loading = true
         scope.launch {
-            val api = EpisodeChapterRepository()
+            val requestedPage = if (next) page + 1 else 0
             try {
-                val nextPage = if (next) page + 1 else 1
-                val nextOffset = if (next) offset + if (mangaMode) 100 else 20 else 0
                 val result = if (mangaMode) {
-                    api.mangaChapters(media.title.display, language, nextOffset)
+                    api.mangaUpdatesReleases(media.title.display, requestedPage)
                 } else {
-                    val kitsu = api.kitsuAnimeEpisodes(media.title.display, language, nextOffset)
-                    if (kitsu.items.isNotEmpty() || next) kitsu
-                    else media.idMal?.let { api.animeEpisodes(it, nextPage) }
-                        ?: EpisodeChapterPage(emptyList(), media.episodes ?: 0, false)
+                    api.animeEpisodes(media.id)
                 }
-                rows = if (next) rows + result.items else result.items
-                if (result.total > 0) total = result.total
-                page = nextPage
-                offset = nextOffset
-                hasMore = result.hasMore
+                rows = if (next) (rows + result.items).distinctBy { it.number to it.title } else result.items
+                if (!mangaMode && result.total > 0) total = result.total
+                page = requestedPage
+                hasMore = mangaMode && result.hasMore
                 message = if (rows.isEmpty()) {
-                    if (!mangaMode && media.idMal == null) "No MyAnimeList ID is available for this anime."
-                    else "No titles were found for this language."
+                    if (mangaMode) "MangaUpdates has no release records for this title yet."
+                    else "AniZip has no episode metadata for this title yet."
                 } else null
             } catch (t: Throwable) {
-                message = t.message ?: "Episode/chapter metadata could not be loaded."
+                message = if (rows.isNotEmpty()) {
+                    "Showing saved metadata. Latest refresh failed; try again when your connection is stable."
+                } else {
+                    "Couldn't connect to the metadata source. Check your connection and retry."
+                }
             } finally {
-                api.close()
                 loading = false
             }
         }
     }
-    LaunchedEffect(media.id, mangaMode, language) { load(false) }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 144.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    LaunchedEffect(media.id, mangaMode) { load(false) }
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 144.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
         item {
-            Column(Modifier.fillMaxWidth().rykoGlass(14.dp).padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text(if (mangaMode) "CHAPTER LIST" else "EPISODE LIST", color = EAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                Text("$total ${if (mangaMode) "chapters" else "episodes"}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text("Available titles: ${rows.size} · Source: ${if (mangaMode) "MangaDex" else "Kitsu / Jikan"}", color = EMuted, fontSize = 10.sp)
-                var expanded by remember { mutableStateOf(false) }
+            Column(
+                Modifier.fillMaxWidth().rykoGlass(14.dp).padding(13.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Text(if (mangaMode) "CHAPTER RELEASES" else "EPISODE LIST", color = EAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (mangaMode) "${total} chapters listed by AniList"
+                    else "${total} episodes",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    if (mangaMode) "Release records loaded: ${rows.size} · Source: MangaUpdates"
+                    else "Episode titles loaded: ${rows.size} · Source: AniZip",
+                    color = EMuted,
+                    fontSize = 10.sp
+                )
+                if (message != null && rows.isNotEmpty()) {
+                    Text(message!!, color = EMuted, fontSize = 10.sp)
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Language", color = EMuted, fontSize = 11.sp)
-                    Box {
-                        TextButton(onClick = { expanded = true }) { Text(languages.first { it.first == language }.second, color = EAccent) }
-                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                            languages.forEach { (code, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { language = code; expanded = false }) }
-                        }
+                    Text(
+                        if (mangaMode) "MangaUpdates tracks community releases; it may not list every chapter or provide official chapter titles."
+                        else "Episode metadata is matched directly using the AniList ID.",
+                        color = EMuted,
+                        fontSize = 10.sp,
+                        lineHeight = 14.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { load(false) }, enabled = !loading) {
+                        Text("Refresh", color = EAccent, fontSize = 11.sp)
                     }
                 }
             }
         }
-        if (loading && rows.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(25.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = EAccent) } }
-        if (rows.isEmpty() && !loading) item { EEmpty(message ?: "No episode or chapter titles are available.") }
-        items(rows.size) { index ->
-            val row = rows[index]
-            Row(Modifier.fillMaxWidth().rykoGlass(12.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("${if (mangaMode) "CH." else "EP."} ${row.number}", color = EAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(64.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(row.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Text(listOf(row.language.uppercase(), row.date.take(10)).filter { it.isNotBlank() }.joinToString(" · "), color = EMuted, fontSize = 9.sp)
+        if (loading && rows.isEmpty()) {
+            item {
+                Box(Modifier.fillMaxWidth().padding(25.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = EAccent)
                 }
             }
         }
-        if (hasMore && rows.isNotEmpty()) item {
-            Button(onClick = { load(true) }, enabled = !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = ESurface, contentColor = EAccent)) {
-                if (loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text("Load more")
+        if (rows.isEmpty() && !loading) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    EEmpty(message ?: if (mangaMode) "No release records are available." else "No episode titles are available.")
+                    Button(
+                        onClick = { load(false) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = ESurface, contentColor = EAccent)
+                    ) { Text("Retry") }
+                }
+            }
+        }
+        items(rows.size) { index ->
+            val row = rows[index]
+            Row(
+                Modifier.fillMaxWidth().rykoGlass(12.dp).padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "${if (mangaMode) "CH." else "EP."} ${row.number}",
+                    color = EAccent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.width(64.dp)
+                )
+                Column(Modifier.weight(1f)) {
+                    Text(row.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        listOf(row.language.uppercase(), row.date.take(10)).filter { it.isNotBlank() }.joinToString(" · "),
+                        color = EMuted,
+                        fontSize = 9.sp
+                    )
+                }
+            }
+        }
+        if (mangaMode && hasMore && rows.isNotEmpty()) {
+            item {
+                Button(
+                    onClick = { load(true) },
+                    enabled = !loading,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = ESurface, contentColor = EAccent)
+                ) {
+                    if (loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    else Text("Load more releases")
+                }
             }
         }
         item { Text("Metadata only. Episode and chapter files are not hosted here.", color = EMuted, fontSize = 10.sp) }
