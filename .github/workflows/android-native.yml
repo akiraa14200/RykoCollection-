@@ -4,7 +4,7 @@ run-name: RykoCollection native APK (${{ github.ref_name }})
 on:
   workflow_dispatch:
   push:
-    branches: [kotlin-native, egress-optimization]
+    branches: [kotlin-native, egress-optimization, egress-cache-phase2]
     paths:
       - 'native-android/**'
       - '.github/workflows/android-native.yml'
@@ -38,7 +38,7 @@ jobs:
       - name: Assemble native debug APK
         shell: bash
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_URL: https://rykocollection-egress-cache.rykocollection.workers.dev
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           # Retry transient dependency repository gateway failures, but fail immediately on code errors.
