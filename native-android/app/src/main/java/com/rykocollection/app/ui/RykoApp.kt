@@ -422,7 +422,7 @@ private fun NativeHome(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
                 HomeSectionTitle("Trending now", "RIGHT NOW")
                 if (trending.isEmpty() && loading) HomeLoading()
                 else LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(trending, key = { it.id }) { media -> NativeMediaCard(media) { onEntry(media.id) } }
+                    items(trending, key = { it.id }) { media -> NativeMediaCard(media) { onEntry(media.id, catalogueProvider.label) } }
                 }
             }
         }
@@ -432,7 +432,7 @@ private fun NativeHome(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
                 HomeSectionTitle("Popular picks", "DISCOVER")
                 if (recommendations.isEmpty() && loading) HomeLoading()
                 else LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(recommendations, key = { it.id }) { media -> NativeMediaCard(media) { onEntry(media.id) } }
+                    items(recommendations, key = { it.id }) { media -> NativeMediaCard(media) { onEntry(media.id, catalogueProvider.label) } }
                 }
             }
         }
@@ -446,7 +446,7 @@ private fun NativeHome(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
                         items(updatedManga, key = { it.id }) { media ->
                             Row(
                                 Modifier.width(260.dp).rykoGlass(16.dp).clip(RoundedCornerShape(16.dp))
-                                    .clickable { onEntry(media.id) }.padding(9.dp),
+                                    .clickable { onEntry(media.id, catalogueProvider.label) }.padding(9.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 AsyncImage(media.coverImage?.imageUrl, media.title.display, Modifier.size(58.dp, 78.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
@@ -604,7 +604,7 @@ private fun BrowsePage(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
     var sort by remember(mangaMode) { mutableStateOf("Popular") }
     val history = remember(mangaMode) { readSearchHistory(context, historyKey) }
     val genres = listOf("All", "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural")
-    LaunchedEffect(mangaMode) {
+    LaunchedEffect(mangaMode, catalogueProvider) {
         loading = true
         val repository = CatalogueProviderRepository(catalogueProvider)
         try {
@@ -677,7 +677,7 @@ private fun BrowsePage(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
             item(key = "catalogue-row-$rowIndex") {
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { media ->
-                        Column(Modifier.weight(1f).clickable { onEntry(media.id) }) {
+                        Column(Modifier.weight(1f).clickable { onEntry(media.id, catalogueProvider.label) }) {
                             Box(Modifier.fillMaxWidth().height(190.dp).rykoGlass(16.dp).clip(RoundedCornerShape(16.dp))) {
                                 AsyncImage(media.coverImage?.imageUrl, media.title.display, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                 Text(media.format?.replace("_", " ") ?: "TITLE", Modifier.align(Alignment.TopStart).padding(7.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xE6101012)).padding(horizontal = 8.dp, vertical = 5.dp), color = Color(0xFFE0E0E0), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
