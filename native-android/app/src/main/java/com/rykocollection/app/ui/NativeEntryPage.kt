@@ -131,7 +131,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
         }) {
             val share=Intent(Intent.ACTION_SEND).apply {
                 type="text/plain"
-                putExtra(Intent.EXTRA_TEXT,"https://anilist.co/${if(mangaMode) "manga" else "anime"}/${item.id}")
+                putExtra(Intent.EXTRA_TEXT, (when (providerName) { "Jikan" -> "https://myanimelist.net/"; "Kitsu" -> "https://kitsu.io/"; else -> "https://anilist.co/" }) + (if (mangaMode) "manga" else "anime") + "/${item.id}")
             }
             context.startActivity(Intent.createChooser(share,"Share entry"))
         }
