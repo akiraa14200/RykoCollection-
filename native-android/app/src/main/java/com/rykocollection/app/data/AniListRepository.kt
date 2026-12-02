@@ -77,6 +77,7 @@ data class AniListTrailer(
 @Serializable
 data class AniListDetail(
     val id: Int,
+    val idMal: Int? = null,
     val title: AniListTitle,
     val coverImage: AniListCover? = null,
     val bannerImage: String? = null,
@@ -316,7 +317,7 @@ class AniListRepository {
         val query = """
             query {
               Media(id: $id) {
-                id title { english romaji native } coverImage { large extraLarge } bannerImage
+                id idMal title { english romaji native } coverImage { large extraLarge } bannerImage
                 averageScore popularity favourites format season seasonYear status genres
                 startDate { year month day } endDate { year month day }
                 episodes chapters volumes duration description(asHtml: false)
