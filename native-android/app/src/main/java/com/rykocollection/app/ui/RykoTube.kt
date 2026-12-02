@@ -125,6 +125,7 @@ private fun thumbnailFor(url: String, titleCover: String): String {
 
 private val tubeHttpClient by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { HttpClient(Android) }
 
+// AniList is the independent source for the trailer feed; Supabase is not called here.
 private suspend fun fetchTubePage(page: Int): List<TubeVideo> {
     // RykoTube's trailer feed comes directly from AniList. No Supabase URL,
     // key, table, channel source, or discovery queue is required.
