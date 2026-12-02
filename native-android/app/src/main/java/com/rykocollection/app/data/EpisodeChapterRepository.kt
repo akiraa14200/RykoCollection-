@@ -5,7 +5,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.android.Android
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.plugins.timeout.HttpTimeout
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
@@ -148,7 +148,7 @@ class EpisodeChapterRepository(context: Context) {
         return EpisodeChapterPage(items, total, false).also { save(key, it) }
     }
 
-    suspend fun mangaUpdatesReleases(title: String, page: Int = 1): EpisodeChapterPage {
+    suspend fun mangaUpdatesReleases(title: String, page: Int = 0): EpisodeChapterPage {
         val normalized = title.trim().lowercase().replace(Regex("[^a-z0-9]+"), "_").take(80)
         val key = "mangaupdates:$normalized:$page"
         cachedPage(key)?.let { if (isFresh(key)) return it }
@@ -183,7 +183,7 @@ class EpisodeChapterRepository(context: Context) {
         }.distinctBy { it.number to it.title }
         val total = root.int("total_hits") ?: items.size
         val perPage = root.int("per_page") ?: 100
-        val hasMore = page * perPage < total
+        val hasMore = (page + 1) * perPage < total
         return EpisodeChapterPage(items, total, hasMore).also { save(key, it) }
     }
 
