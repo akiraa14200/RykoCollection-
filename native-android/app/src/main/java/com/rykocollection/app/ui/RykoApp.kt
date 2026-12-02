@@ -165,7 +165,7 @@ fun RykoApp() {
             }
             if (visitedTabs.contains(MainTab.LIBRARY)) {
                 Box(Modifier.fillMaxSize().hazeSource(hazeState).graphicsLayer { alpha = if (tab == MainTab.LIBRARY && selectedEntry == null && extraPage == null) 1f else 0f }.zIndex(if (tab == MainTab.LIBRARY && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.LIBRARY && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
-                    Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativeLibraryPage(refreshToken = libraryRefreshToken) }
+                    Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativeLibraryPage(refreshToken = libraryRefreshToken, onOpenEntry = { entry -> selectedEntry = entry.id; selectedEntryProvider = entry.provider; mangaMode = entry.type == "Manga" }) }
                 }
             }
             if (visitedTabs.contains(MainTab.ACCOUNT)) {
