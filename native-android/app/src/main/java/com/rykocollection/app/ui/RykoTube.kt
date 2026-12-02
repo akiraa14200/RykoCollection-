@@ -65,6 +65,7 @@ import java.util.Locale
 import android.widget.Toast
 
 private const val TUBE_CACHE_MS = 10 * 60 * 1000L
+private const val TUBE_PAGE_SIZE = 50
 
 private data class TubeVideo(
     val id: String,
