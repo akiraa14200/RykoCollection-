@@ -177,6 +177,7 @@ export async function searchRelatedVideos(query: string, page = 1): Promise<Rela
 }
 
 export async function getRelatedVideos(page = 1, titleId?: string): Promise<RelatedVideo[]> {
+  return cached(`related-videos:${page}:${titleId || 'all'}`, async () => {
   const from = (page - 1) * 40;
   let request = supabase.from('related_videos').select('id,title_id,legacy_title_id,source_id,video_url,platform,video_title,creator_name,creator_avatar_url,action_type,action_url,sort_order,created_at').order('sort_order', { ascending: true }).order('created_at', { ascending: false }).range(from, from + 39);
   if (titleId) request = request.or(`title_id.eq.${titleId},legacy_title_id.eq.${titleId}`);
@@ -259,6 +260,7 @@ export async function getRelatedVideos(page = 1, titleId?: string): Promise<Rela
     return [...videos, ...fromAniList];
   }
   return videos;
+  });
 }
 
 // Every list item seen anywhere is remembered so a detail page can render its header
