@@ -20,22 +20,14 @@ export default {
     }
 
     const upstreamBase = env.SUPABASE_URL.replace(/\/$/, "");
-    const path = incoming.pathname;
-    const ttl = PUBLIC_TTLS.get(path);
+    const ttl = PUBLIC_TTLS.get(incoming.pathname);
     const apiKey = request.headers.get("apikey") || "";
     const authorization = request.headers.get("authorization") || "";
-    const anonymousAuthorization =
-      !authorization || authorization === `Bearer ${env.SUPABASE_PUBLISHABLE_KEY}`;
-    const cacheable =
-      request.method === "GET" &&
-      ttl !== undefined &&
-      apiKey === env.SUPABASE_PUBLISHABLE_KEY &&
-      anonymousAuthorization;
+    const anonymousAuthorization = !authorization || authorization === `Bearer ${apiKey}`;
+    const cacheable = request.method === "GET" && ttl !== undefined && apiKey.length > 0 && anonymousAuthorization;
 
     const cache = caches.default;
-    const cacheKey = new Request(new URL(incoming.pathname + incoming.search, request.url).toString(), {
-      method: "GET",
-    });
+    const cacheKey = new Request(new URL(incoming.pathname + incoming.search, request.url).toString(), { method: "GET" });
 
     if (cacheable) {
       const hit = await cache.match(cacheKey);
@@ -47,12 +39,8 @@ export default {
     }
 
     const headers = new Headers(request.headers);
-    headers.set("apikey", env.SUPABASE_PUBLISHABLE_KEY);
-    if (!authorization) headers.set("authorization", `Bearer ${env.SUPABASE_PUBLISHABLE_KEY}`);
     headers.delete("host");
-
-    const upstreamUrl = upstreamBase + incoming.pathname + incoming.search;
-    const upstream = await fetch(upstreamUrl, {
+    const upstream = await fetch(upstreamBase + incoming.pathname + incoming.search, {
       method: request.method,
       headers,
       body: ["GET", "HEAD"].includes(request.method) ? undefined : request.body,
@@ -61,19 +49,13 @@ export default {
 
     const responseHeaders = new Headers(upstream.headers);
     responseHeaders.set("x-ryko-cache", cacheable ? "MISS" : "BYPASS");
-
-    if (
-      cacheable &&
-      upstream.status === 200 &&
-      (upstream.headers.get("content-type") || "").includes("application/json")
-    ) {
+    if (cacheable && upstream.status === 200 && (upstream.headers.get("content-type") || "").includes("application/json")) {
       responseHeaders.set("cache-control", `public, max-age=${ttl}, s-maxage=${ttl}`);
-      const responseToCache = new Response(upstream.clone().body, {
+      await cache.put(cacheKey, new Response(upstream.clone().body, {
         status: upstream.status,
         statusText: upstream.statusText,
         headers: responseHeaders,
-      });
-      await cache.put(cacheKey, responseToCache);
+      }));
     }
 
     return new Response(upstream.body, {
