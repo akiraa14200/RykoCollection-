@@ -29,7 +29,6 @@ export default {
 
     const ttl = PUBLIC_TTLS.get(incoming.pathname);
     const apiKey = request.headers.get("apikey") || "";
-    const authorization = request.headers.get("authorization") || "";
     const accept = (request.headers.get("accept") || "").toLowerCase();
     const safeHeaders =
       !request.headers.has("range") &&
@@ -37,12 +36,14 @@ export default {
       !request.headers.has("accept-profile") &&
       !request.headers.has("content-profile") &&
       (!accept || accept.includes("application/json") || accept.includes("*/*"));
-    const anonymousAuthorization = !authorization || authorization === `Bearer ${apiKey}`;
+
+    // These four endpoints contain public catalogue data only. For these exact
+    // GET paths, deliberately use the Supabase anon role even if the app has a
+    // signed-in session. RLS still applies, and user-specific rows are never cached.
     const cacheable =
       request.method === "GET" &&
       ttl !== undefined &&
       apiKey.length > 0 &&
-      anonymousAuthorization &&
       safeHeaders;
 
     const cache = caches.default;
@@ -62,6 +63,12 @@ export default {
 
     const headers = new Headers(request.headers);
     headers.delete("host");
+    if (cacheable) {
+      // Enforce anon-role RLS for public catalogue reads; never cache a user's
+      // authenticated response or any private account data.
+      headers.set("authorization", `Bearer ${apiKey}`);
+    }
+
     const upstream = await fetch(env.SUPABASE_URL.replace(/\/$/, "") + incoming.pathname + incoming.search, {
       method: request.method,
       headers,
