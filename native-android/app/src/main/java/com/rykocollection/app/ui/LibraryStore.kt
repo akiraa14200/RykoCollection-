@@ -14,7 +14,9 @@ data class LibraryEntry(
     val progress: Int,
     val total: Int,
     val savedAt: Long,
-    val genres: List<String> = emptyList()
+    val genres: List<String> = emptyList(),
+    val provider: String = "AniList",
+    val providerId: String = id.toString()
 )
 
 object LibraryStore {
@@ -44,7 +46,9 @@ object LibraryStore {
                     savedAt = item.optLong("savedAt"),
                     genres = item.optJSONArray("genres")?.let { values ->
                         (0 until values.length()).mapNotNull { index -> values.optString(index).takeIf(String::isNotBlank) }
-                    }.orEmpty()
+                    }.orEmpty(),
+                    provider = item.optString("provider", "AniList").ifBlank { "AniList" },
+                    providerId = item.optString("providerId").ifBlank { item.optInt("id").toString() }
                 )
             }.getOrNull() ?: continue
             if (type == null || entry.type == type) result.add(entry)
@@ -90,19 +94,19 @@ object LibraryStore {
             .getString(key, null).isNullOrBlank()
     }
 
-    fun contains(context: Context, type: String, id: Int): Boolean =
-        entries(context, type).any { it.id == id }
+    fun contains(context: Context, type: String, id: Int, provider: String = "AniList"): Boolean =
+        entries(context, type).any { it.provider.equals(provider, true) && it.providerId == id.toString() }
 
     @Synchronized
     fun save(context: Context, entry: LibraryEntry) {
-        val all = entries(context).filterNot { it.type == entry.type && it.id == entry.id }.toMutableList()
+        val all = entries(context).filterNot { it.type == entry.type && it.provider.equals(entry.provider, true) && it.providerId == entry.providerId }.toMutableList()
         all.add(entry)
         persist(context, all)
     }
 
     @Synchronized
-    fun remove(context: Context, type: String, id: Int) {
-        persist(context, entries(context).filterNot { it.type == type && it.id == id })
+    fun remove(context: Context, type: String, id: Int, provider: String = "AniList") {
+        persist(context, entries(context).filterNot { it.type == type && it.provider.equals(provider, true) && it.providerId == id.toString() })
     }
 
     @Synchronized
@@ -124,6 +128,8 @@ object LibraryStore {
                 put("total", entry.total)
                 put("savedAt", entry.savedAt)
                 put("genres", JSONArray(entry.genres.distinct()))
+                put("provider", entry.provider)
+                put("providerId", entry.providerId)
             })
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
