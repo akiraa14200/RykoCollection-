@@ -55,8 +55,8 @@ class CatalogueProviderRepository(private val provider: CatalogueProvider) {
     suspend fun searchMedia(term: String, manga: Boolean = false): List<AniListMedia> =
         when (provider) {
             CatalogueProvider.ANILIST -> AniListRepository().useRepository { it.searchMedia(term, manga) }
-            CatalogueProvider.JIKAN -> jikanList(if (manga) "manga" else "anime", "q" to term, "limit" to "30")
-            CatalogueProvider.KITSU -> kitsuList(if (manga) "manga" else "anime", "filter[text]" to term, "page[limit]" to "30")
+            CatalogueProvider.JIKAN -> jikanList(if (manga) "manga" else "anime", "q" to term, "limit" to "25")
+            CatalogueProvider.KITSU -> kitsuList(if (manga) "manga" else "anime", "filter[text]" to term, "page[limit]" to "20")
         }
 
     suspend fun trendingMedia(manga: Boolean = false): List<AniListMedia> =
