@@ -488,14 +488,18 @@ private fun EntryEpisodeChapterSection(media: AniListDetail, mangaMode: Boolean)
     val scope = rememberCoroutineScope()
     val api = remember(context.applicationContext) { EpisodeChapterRepository(context) }
     val normalizedTitle = remember(media.id) {
-        media.title.display.trim().lowercase().replace(Regex("[^a-z0-9]+"), "_").take(80)
+        (media.title.english ?: media.title.romaji ?: media.title.native ?: media.title.display)
+            .trim().lowercase().replace(Regex("[^a-z0-9]+"), "_").take(80)
     }
-    val firstCacheKey = if (mangaMode) "mangaupdates:$normalizedTitle:0" else "anizip:${media.id}"
+    val firstCacheKey = if (mangaMode) "mangaChapters:$normalizedTitle:0" else "animeEpisodes:${media.id}"
     var rows by remember(media.id, mangaMode) {
         mutableStateOf(api.cachedPage(firstCacheKey)?.items.orEmpty())
     }
     var total by remember(media.id, mangaMode) {
         mutableIntStateOf(if (mangaMode) media.chapters ?: 0 else media.episodes ?: 0)
+    }
+    var source by remember(media.id, mangaMode) {
+        mutableStateOf(api.cachedPage(firstCacheKey)?.source ?: if (mangaMode) "Searching sources…" else "Episode metadata")
     }
     var page by remember(media.id, mangaMode) { mutableIntStateOf(0) }
     var loading by remember(media.id, mangaMode) { mutableStateOf(false) }
@@ -511,23 +515,29 @@ private fun EntryEpisodeChapterSection(media: AniListDetail, mangaMode: Boolean)
             val requestedPage = if (next) page + 1 else 0
             try {
                 val result = if (mangaMode) {
-                    api.mangaUpdatesReleases(media.title.display, requestedPage, forceRefresh)
+                    api.mangaChapters(media, requestedPage, forceRefresh)
                 } else {
                     api.animeEpisodes(media.id, forceRefresh)
                 }
                 rows = if (next) (rows + result.items).distinctBy { it.number to it.title } else result.items
-                if (!mangaMode && result.total > 0) total = result.total
+                source = result.source
+                if (result.total > 0 && (total <= 0 || !mangaMode)) total = result.total
                 page = requestedPage
                 hasMore = mangaMode && result.hasMore
                 message = if (rows.isEmpty()) {
-                    if (mangaMode) "MangaUpdates has no release records for this title yet."
-                    else "AniZip has no episode metadata for this title yet."
+                    if (mangaMode && result.source.contains("metadata", true)) {
+                        "The matching title was found, but this fallback only provides a chapter count—not individual chapter records."
+                    } else if (mangaMode) {
+                        "No individual chapter records were returned. Try refreshing when the source is available."
+                    } else {
+                        "No episode metadata is available for this title yet."
+                    }
                 } else null
             } catch (t: Throwable) {
                 message = if (rows.isNotEmpty()) {
-                    "Showing saved metadata. Latest refresh failed; try again when your connection is stable."
+                    "Showing saved metadata. The latest refresh failed; try again when your connection is stable."
                 } else {
-                    "Couldn't connect to the metadata source. Check your connection and retry."
+                    "Couldn't connect to the chapter sources. Check your connection and retry."
                 }
             } finally {
                 loading = false
@@ -547,27 +557,26 @@ private fun EntryEpisodeChapterSection(media: AniListDetail, mangaMode: Boolean)
                 Modifier.fillMaxWidth().rykoGlass(14.dp).padding(13.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Text(if (mangaMode) "CHAPTER RELEASES" else "EPISODE LIST", color = EAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(if (mangaMode) "CHAPTER LIST" else "EPISODE LIST", color = EAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    if (mangaMode) "${total} chapters listed by AniList"
-                    else "${total} episodes",
+                    if (mangaMode) "$total chapters" else "$total episodes",
                     color = Color.White,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    if (mangaMode) "Release records loaded: ${rows.size} · Source: MangaUpdates"
-                    else "Episode titles loaded: ${rows.size} · Source: AniZip",
+                    if (mangaMode) "Chapter records: ${rows.size} · Source: $source"
+                    else "Episode titles: ${rows.size}",
                     color = EMuted,
                     fontSize = 10.sp
                 )
-                if (message != null && rows.isNotEmpty()) {
-                    Text(message!!, color = EMuted, fontSize = 10.sp)
+                if (message != null) {
+                    Text(message!!, color = EMuted, fontSize = 10.sp, lineHeight = 14.sp)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        if (mangaMode) "MangaUpdates tracks community releases; it may not list every chapter or provide official chapter titles."
-                        else "Episode metadata is matched directly using the AniList ID.",
+                        if (mangaMode) "Search checks alternate titles and uses a secondary chapter source when the first source has no records. Counts are kept separate from chapter listings."
+                        else "Episode metadata is loaded with a cached connection.",
                         color = EMuted,
                         fontSize = 10.sp,
                         lineHeight = 14.sp,
@@ -589,9 +598,9 @@ private fun EntryEpisodeChapterSection(media: AniListDetail, mangaMode: Boolean)
         if (rows.isEmpty() && !loading) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    EEmpty(message ?: if (mangaMode) "No release records are available." else "No episode titles are available.")
+                    EEmpty(message ?: if (mangaMode) "No chapter records are available." else "No episode titles are available.")
                     Button(
-                        onClick = { load(false) },
+                        onClick = { load(false, true) },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = ESurface, contentColor = EAccent)
                     ) { Text("Retry") }
@@ -630,14 +639,13 @@ private fun EntryEpisodeChapterSection(media: AniListDetail, mangaMode: Boolean)
                     colors = ButtonDefaults.buttonColors(containerColor = ESurface, contentColor = EAccent)
                 ) {
                     if (loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                    else Text("Load more releases")
+                    else Text("Load more chapters")
                 }
             }
         }
         item { Text("Metadata only. Episode and chapter files are not hosted here.", color = EMuted, fontSize = 10.sp) }
     }
 }
-
 @Composable
 private fun ColumnScope.EntryCommentsPlaceholder(){
     Column(Modifier.fillMaxWidth().weight(1f).padding(22.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
