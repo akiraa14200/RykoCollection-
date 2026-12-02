@@ -4,6 +4,11 @@ const PUBLIC_TTLS = new Map([
   ["/rest/v1/related_videos", 300],
   ["/rest/v1/manhwa_ranking_periods", 3600],
 ]);
+const ALLOWED_PREFIXES = [
+  "/rest/v1/", "/auth/v1/", "/storage/v1/", "/functions/v1/",
+  "/realtime/v1/", "/graphql/v1/",
+];
+const ALLOWED_METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -18,16 +23,33 @@ export default {
     if (incoming.pathname === "/health") {
       return json({ ok: true, service: "RykoCollection egress cache" });
     }
+    if (!ALLOWED_METHODS.has(request.method) || !ALLOWED_PREFIXES.some((prefix) => incoming.pathname.startsWith(prefix))) {
+      return json({ error: "Not found" }, 404);
+    }
 
-    const upstreamBase = env.SUPABASE_URL.replace(/\/$/, "");
     const ttl = PUBLIC_TTLS.get(incoming.pathname);
     const apiKey = request.headers.get("apikey") || "";
     const authorization = request.headers.get("authorization") || "";
+    const accept = (request.headers.get("accept") || "").toLowerCase();
+    const safeHeaders =
+      !request.headers.has("range") &&
+      !request.headers.has("prefer") &&
+      !request.headers.has("accept-profile") &&
+      !request.headers.has("content-profile") &&
+      (!accept || accept.includes("application/json") || accept.includes("*/*"));
     const anonymousAuthorization = !authorization || authorization === `Bearer ${apiKey}`;
-    const cacheable = request.method === "GET" && ttl !== undefined && apiKey.length > 0 && anonymousAuthorization;
+    const cacheable =
+      request.method === "GET" &&
+      ttl !== undefined &&
+      apiKey.length > 0 &&
+      anonymousAuthorization &&
+      safeHeaders;
 
     const cache = caches.default;
-    const cacheKey = new Request(new URL(incoming.pathname + incoming.search, request.url).toString(), { method: "GET" });
+    const cacheKey = new Request(
+      new URL(incoming.pathname + incoming.search, request.url).toString(),
+      { method: "GET" },
+    );
 
     if (cacheable) {
       const hit = await cache.match(cacheKey);
@@ -40,7 +62,7 @@ export default {
 
     const headers = new Headers(request.headers);
     headers.delete("host");
-    const upstream = await fetch(upstreamBase + incoming.pathname + incoming.search, {
+    const upstream = await fetch(env.SUPABASE_URL.replace(/\/$/, "") + incoming.pathname + incoming.search, {
       method: request.method,
       headers,
       body: ["GET", "HEAD"].includes(request.method) ? undefined : request.body,
@@ -49,7 +71,11 @@ export default {
 
     const responseHeaders = new Headers(upstream.headers);
     responseHeaders.set("x-ryko-cache", cacheable ? "MISS" : "BYPASS");
-    if (cacheable && upstream.status === 200 && (upstream.headers.get("content-type") || "").includes("application/json")) {
+    if (
+      cacheable &&
+      upstream.status === 200 &&
+      (upstream.headers.get("content-type") || "").includes("application/json")
+    ) {
       responseHeaders.set("cache-control", `public, max-age=${ttl}, s-maxage=${ttl}`);
       await cache.put(cacheKey, new Response(upstream.clone().body, {
         status: upstream.status,
