@@ -1,18 +1,34 @@
 package com.rykocollection.app.data
 
+import android.content.Context
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.android.Android
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.timeout.HttpTimeout
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
 
 data class EpisodeChapterItem(
     val number: String,
@@ -28,120 +44,156 @@ data class EpisodeChapterPage(
 )
 
 /**
- * Public metadata adapters. This repository only reads metadata; it does not
- * fetch or provide chapter/episode media files.
+ * Fast metadata-only adapters.
+ *
+ * Anime: AniZip, keyed directly by AniList ID (no title search / second request).
+ * Manga: MangaUpdates release tracker. This is release metadata, not a guaranteed
+ * canonical chapter catalogue; AniList remains authoritative for total chapter count.
+ *
+ * Responses are cached in app-private SharedPreferences so previously opened entries
+ * render immediately on subsequent visits and while offline.
  */
-class EpisodeChapterRepository {
-    private val client = HttpClient(Android) {
-        install(ContentNegotiation) {
-            json(Json { ignoreUnknownKeys = true; isLenient = true })
+class EpisodeChapterRepository(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences("ryko_episode_metadata", Context.MODE_PRIVATE)
+
+    companion object {
+        private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+        private val memoryCache = ConcurrentHashMap<String, Pair<Long, EpisodeChapterPage>>()
+        private val client by lazy {
+            HttpClient(Android) {
+                expectSuccess = true
+                install(ContentNegotiation) { json(json) }
+                install(HttpTimeout) {
+                    connectTimeoutMillis = 7_000
+                    requestTimeoutMillis = 12_000
+                    socketTimeoutMillis = 10_000
+                }
+            }
+        }
+        private const val CACHE_TTL = 6 * 60 * 60 * 1000L
+    }
+
+    fun cachedPage(key: String): EpisodeChapterPage? {
+        memoryCache[key]?.let { cached ->
+            if (System.currentTimeMillis() - cached.first < CACHE_TTL) return cached.second
+        }
+        val raw = prefs.getString(key, null) ?: return null
+        return runCatching {
+            val root = JSONObject(raw)
+            val array = root.optJSONArray("items") ?: JSONArray()
+            val items = (0 until array.length()).mapNotNull { index ->
+                val item = array.optJSONObject(index) ?: return@mapNotNull null
+                EpisodeChapterItem(
+                    number = item.optString("number"),
+                    title = item.optString("title"),
+                    language = item.optString("language"),
+                    date = item.optString("date")
+                )
+            }
+            val page = EpisodeChapterPage(items, root.optInt("total", items.size), root.optBoolean("hasMore"))
+            val savedAt = root.optLong("savedAt", 0L)
+            memoryCache[key] = savedAt to page
+            page
+        }.getOrNull()
+    }
+
+    private suspend fun save(key: String, page: EpisodeChapterPage) {
+        val now = System.currentTimeMillis()
+        memoryCache[key] = now to page
+        withContext(Dispatchers.IO) {
+            val array = JSONArray()
+            page.items.forEach { item ->
+                array.put(JSONObject().put("number", item.number).put("title", item.title)
+                    .put("language", item.language).put("date", item.date))
+            }
+            prefs.edit().putString(key, JSONObject().put("savedAt", now).put("total", page.total)
+                .put("hasMore", page.hasMore).put("items", array).toString()).apply()
         }
     }
 
-    suspend fun animeEpisodes(malId: Int, page: Int = 1): EpisodeChapterPage {
-        val root = client.get("https://api.jikan.moe/v4/anime/$malId/episodes") {
-            parameter("page", page)
-        }.body<kotlinx.serialization.json.JsonObject>()
-        val data = root["data"]?.jsonArray.orEmpty()
-        val pagination = root["pagination"]?.jsonObject
-        val items = data.mapNotNull { raw ->
-            val obj = raw.jsonObject
-            val number = obj["mal_id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
-            val title = obj["title"]?.jsonPrimitive?.contentOrNull
-                ?: obj["title_japanese"]?.jsonPrimitive?.contentOrNull
-                ?: obj["title_romanji"]?.jsonPrimitive?.contentOrNull
+    private fun isFresh(key: String): Boolean {
+        val cached = memoryCache[key]
+        if (cached != null) return System.currentTimeMillis() - cached.first < CACHE_TTL
+        val raw = prefs.getString(key, null) ?: return false
+        return runCatching {
+            System.currentTimeMillis() - JSONObject(raw).optLong("savedAt", 0L) < CACHE_TTL
+        }.getOrDefault(false)
+    }
+
+    suspend fun animeEpisodes(anilistId: Int): EpisodeChapterPage {
+        val key = "anizip:$anilistId"
+        cachedPage(key)?.let { if (isFresh(key)) return it }
+        val root = client.get("https://api.ani.zip/v1/episodes") {
+            parameter("anilist_id", anilistId)
+        }.body<JsonObject>()
+        val episodes = root["episodes"]?.jsonObject.orEmpty()
+        val items = episodes.entries.mapNotNull { (keyNumber, raw) ->
+            val obj = raw as? JsonObject ?: return@mapNotNull null
+            val number = obj.string("episode") ?: keyNumber
+            val titleObject = obj["title"] as? JsonObject
+            val title = titleObject?.string("english")
+                ?: titleObject?.string("en")
+                ?: titleObject?.string("romaji")
+                ?: titleObject?.string("native")
+                ?: obj.string("title")
                 ?: "Episode $number"
             EpisodeChapterItem(
                 number = number,
                 title = title,
-                language = "English / Japanese",
-                date = obj["aired"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                language = "AniZip",
+                date = obj.string("airDate") ?: obj.string("airdate") ?: obj.string("airDateUtc").orEmpty()
             )
-        }
-        val total = pagination?.get("items")?.jsonObject?.get("total")?.jsonPrimitive?.intOrNull
-            ?: pagination?.get("last_visible_page")?.jsonPrimitive?.intOrNull?.times(100)
-            ?: items.size
-        val hasMore = pagination?.get("has_next_page")?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: (items.size >= 100)
-        return EpisodeChapterPage(items, total, hasMore)
+        }.sortedWith(compareBy<EpisodeChapterItem> { it.number.toDoubleOrNull() ?: Double.MAX_VALUE }.thenBy { it.number })
+        val total = root.int("episodeCount")?.takeIf { it > 0 } ?: episodes.size
+        return EpisodeChapterPage(items, total, false).also { save(key, it) }
     }
 
+    suspend fun mangaUpdatesReleases(title: String, page: Int = 1): EpisodeChapterPage {
+        val normalized = title.trim().lowercase().replace(Regex("[^a-z0-9]+"), "_").take(80)
+        val key = "mangaupdates:$normalized:$page"
+        cachedPage(key)?.let { if (isFresh(key)) return it }
 
-    suspend fun kitsuAnimeEpisodes(title: String, language: String = "en", offset: Int = 0): EpisodeChapterPage {
-        val search = client.get("https://kitsu.io/api/edge/anime") {
-            parameter("filter[text]", title)
-            parameter("page[limit]", 5)
-        }.body<kotlinx.serialization.json.JsonObject>()
-        val anime = search["data"]?.jsonArray.orEmpty().firstOrNull()?.jsonObject
-            ?: return EpisodeChapterPage(emptyList(), 0, false)
-        val animeId = anime["id"]?.jsonPrimitive?.contentOrNull
-            ?: return EpisodeChapterPage(emptyList(), 0, false)
-        val count = anime["attributes"]?.jsonObject?.get("episodeCount")?.jsonPrimitive?.intOrNull ?: 0
-        val root = client.get("https://kitsu.io/api/edge/anime/$animeId/episodes") {
-            parameter("page[limit]", 20)
-            parameter("page[offset]", offset)
-        }.body<kotlinx.serialization.json.JsonObject>()
-        val data = root["data"]?.jsonArray.orEmpty()
-        val items = data.mapNotNull { raw ->
-            val attrs = raw.jsonObject["attributes"]?.jsonObject ?: return@mapNotNull null
-            val titles = attrs["titles"]?.jsonObject
-            val localizedKey = when (language) {
-                "ja" -> "ja_jp"
-                "en" -> "en_us"
-                "ko" -> "ko_kr"
-                "zh" -> "zh_cn"
-                "pt-br" -> "pt_br"
-                "es" -> "es_es"
-                "fr" -> "fr_fr"
-                else -> "en_us"
-            }
-            val number = attrs["number"]?.jsonPrimitive?.contentOrNull ?: "?"
-            val titleText = titles?.get(localizedKey)?.jsonPrimitive?.contentOrNull
-                ?: attrs["canonicalTitle"]?.jsonPrimitive?.contentOrNull
-                ?: "Episode $number"
-            EpisodeChapterItem(number, titleText, language, attrs["airdate"]?.jsonPrimitive?.contentOrNull.orEmpty())
+        val payload = buildJsonObject {
+            put("search", title)
+            put("search_type", "series")
+            put("page", page)
+            put("perpage", 100)
+            put("orderby", "chap")
+            put("asc", "desc")
         }
-        val total = root["meta"]?.jsonObject?.get("count")?.jsonPrimitive?.intOrNull ?: count
-        return EpisodeChapterPage(items, total, offset + data.size < total)
-    }
-
-    suspend fun mangaChapters(
-        title: String,
-        language: String = "en",
-        offset: Int = 0
-    ): EpisodeChapterPage {
-        val search = client.get("https://api.mangadex.org/manga") {
-            parameter("title", title)
-            parameter("limit", 5)
-            parameter("order[relevance]", "desc")
-        }.body<kotlinx.serialization.json.JsonObject>()
-        val candidates = search["data"]?.jsonArray.orEmpty()
-        val mangaId = candidates.firstOrNull()?.jsonObject?.get("id")?.jsonPrimitive?.contentOrNull
-            ?: return EpisodeChapterPage(emptyList(), 0, false)
-
-        val root = client.get("https://api.mangadex.org/manga/$mangaId/feed") {
-            parameter("translatedLanguage[]", language)
-            parameter("order[chapter]", "asc")
-            parameter("limit", 100)
-            parameter("offset", offset)
-            parameter("includeEmptyPages", 0)
-        }.body<kotlinx.serialization.json.JsonObject>()
-        val data = root["data"]?.jsonArray.orEmpty()
-        val items = data.mapNotNull { raw ->
-            val obj = raw.jsonObject
-            val attrs = obj["attributes"]?.jsonObject ?: return@mapNotNull null
-            val chapter = attrs["chapter"]?.jsonPrimitive?.contentOrNull ?: "?"
-            val title = attrs["title"]?.jsonPrimitive?.contentOrNull
-                ?.takeIf { it.isNotBlank() } ?: "Chapter $chapter"
+        val root = client.post("https://api.mangaupdates.com/v1/releases/search") {
+            contentType(ContentType.Application.Json)
+            setBody(payload)
+        }.body<JsonObject>()
+        val results = root["results"] as? JsonArray ?: JsonArray(emptyList())
+        val items = results.mapNotNull { element ->
+            val outer = element as? JsonObject ?: return@mapNotNull null
+            val record = (outer["record"] as? JsonObject) ?: outer
+            val chapter = record.string("chapter") ?: record.string("volume") ?: return@mapNotNull null
+            val releaseTitle = record.string("release_title")
+                ?: record.string("title")
+                ?: record.string("name")
+                ?: "Chapter $chapter"
             EpisodeChapterItem(
                 number = chapter,
-                title = title,
-                language = attrs["translatedLanguage"]?.jsonPrimitive?.contentOrNull ?: language,
-                date = attrs["publishAt"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                title = releaseTitle,
+                language = record.string("language") ?: record.string("lang_name") ?: "Release",
+                date = record.string("release_date") ?: record.string("date").orEmpty()
             )
-        }
-        val total = root["total"]?.jsonPrimitive?.intOrNull ?: items.size
-        return EpisodeChapterPage(items, total, offset + data.size < total)
+        }.distinctBy { it.number to it.title }
+        val total = root.int("total_hits") ?: items.size
+        val perPage = root.int("per_page") ?: 100
+        val hasMore = page * perPage < total
+        return EpisodeChapterPage(items, total, hasMore).also { save(key, it) }
     }
 
-    fun close() = client.close()
+    fun close() {
+        // Shared process-wide client is intentionally kept alive for connection reuse.
+    }
 }
+
+private fun JsonObject.string(key: String): String? =
+    this[key]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+
+private fun JsonObject.int(key: String): Int? =
+    this[key]?.jsonPrimitive?.intOrNull
