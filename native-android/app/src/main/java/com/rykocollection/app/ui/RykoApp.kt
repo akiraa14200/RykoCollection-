@@ -469,7 +469,7 @@ private fun NativeHome(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
                         items(episodes, key = { "${it.media.id}-${it.episode}" }) { airing ->
                             Row(
                                 Modifier.width(260.dp).clip(RoundedCornerShape(14.dp)).background(Surface)
-                                    .clickable { onEntry(airing.media.id) }.padding(9.dp),
+                                    .clickable { onEntry(airing.media.id, "AniList") }.padding(9.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 AsyncImage(airing.media.coverImage?.imageUrl, airing.media.title.display, Modifier.size(58.dp, 78.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
