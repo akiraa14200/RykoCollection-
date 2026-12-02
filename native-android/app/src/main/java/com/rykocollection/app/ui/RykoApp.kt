@@ -115,6 +115,7 @@ fun RykoApp() {
     var extraPage by remember { mutableStateOf<ExtraPage?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     var mangaMode by remember { mutableStateOf(false) }
+    var catalogueProvider by remember { mutableStateOf(CatalogueProviderStore.get(context)) }
     var selectedEntry by remember { mutableStateOf<Int?>(null) }
     var selectedEntryProvider by remember { mutableStateOf("AniList") }
     var showExitDialog by remember { mutableStateOf(false) }
@@ -145,13 +146,13 @@ fun RykoApp() {
             // Keep visited tabs composed while hidden so their data and scroll state survive tab changes.
             if (visitedTabs.contains(MainTab.HOME)) {
                 Box(Modifier.fillMaxSize().hazeSource(hazeState).graphicsLayer { alpha = if (tab == MainTab.HOME && selectedEntry == null && extraPage == null) 1f else 0f }.zIndex(if (tab == MainTab.HOME && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.HOME && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
-                    Box(Modifier.fillMaxSize()) { NativeHome(mangaMode, onEntry = { id, provider -> selectedEntry = id; selectedEntryProvider = provider }) }
+                    Box(Modifier.fillMaxSize()) { NativeHome(mangaMode, catalogueProvider, onEntry = { id, provider -> selectedEntry = id; selectedEntryProvider = provider }) }
                 }
             }
             if (visitedTabs.contains(MainTab.BROWSE)) {
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (tab == MainTab.BROWSE && selectedEntry == null && extraPage == null) 1f else 0f }.zIndex(if (tab == MainTab.BROWSE && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.BROWSE && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
                     CompositionLocalProvider(LocalRykoHazeState provides browseHazeState) {
-                        Box(Modifier.fillMaxSize()) { BrowsePage(mangaMode, onEntry = { id, provider -> selectedEntry = id; selectedEntryProvider = provider }) }
+                        Box(Modifier.fillMaxSize()) { BrowsePage(mangaMode, catalogueProvider, onEntry = { id, provider -> selectedEntry = id; selectedEntryProvider = provider }) }
                     }
                 }
             }
@@ -177,7 +178,7 @@ fun RykoApp() {
             else when (extraPage) {
                 ExtraPage.TRENDING -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) { Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativeRankingPage() } }
                 ExtraPage.NEWS -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) { Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativeNewsroomPage() } }
-                ExtraPage.SETTINGS -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) { Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); CatalogueSettingsPage() } }
+                ExtraPage.SETTINGS -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) { Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); CatalogueSettingsPage(onProviderChanged = { catalogueProvider = it }) } }
                 null -> Unit
             }
 
@@ -307,7 +308,7 @@ private fun RykoBottomNavigation(
 }
 
 @Composable
-private fun NativeHome(mangaMode: Boolean, onEntry: (Int, String) -> Unit) {
+private fun NativeHome(mangaMode: Boolean, catalogueProvider: CatalogueProvider, onEntry: (Int, String) -> Unit) {
     var trending by remember(mangaMode) { mutableStateOf<List<AniListMedia>>(emptyList()) }
     var featured by remember(mangaMode) { mutableStateOf<List<AniListMedia>>(emptyList()) }
     var recommendations by remember(mangaMode) { mutableStateOf<List<AniListMedia>>(emptyList()) }
@@ -318,7 +319,7 @@ private fun NativeHome(mangaMode: Boolean, onEntry: (Int, String) -> Unit) {
     var error by remember(mangaMode) { mutableStateOf<String?>(null) }
     val context = LocalContext.current
 
-    LaunchedEffect(mangaMode) {
+    LaunchedEffect(mangaMode, catalogueProvider) {
         loading = true
         error = null
         val repository = AniListRepository()
@@ -369,7 +370,7 @@ private fun NativeHome(mangaMode: Boolean, onEntry: (Int, String) -> Unit) {
                     ) { page ->
                         val media = slides[page]
                         Card(
-                            Modifier.fillMaxWidth().height(252.dp).rykoGlass(18.dp, Color(0xD91B1B1F), 0.30f).clickable { onEntry(media.id, CatalogueProviderStore.get(context).label) },
+                            Modifier.fillMaxWidth().height(252.dp).rykoGlass(18.dp, Color(0xD91B1B1F), 0.30f).clickable { onEntry(media.id, catalogueProvider.label) },
                             shape = RoundedCornerShape(18.dp),
                             colors = CardDefaults.cardColors(containerColor = Color(0xB31B1B1F))
                         ) {
@@ -587,7 +588,7 @@ private fun saveSearchHistory(context: Context, key: String, value: String) {
 }
 
 @Composable
-private fun BrowsePage(mangaMode: Boolean, onEntry: (Int, String) -> Unit) {
+private fun BrowsePage(mangaMode: Boolean, catalogueProvider: CatalogueProvider, onEntry: (Int, String) -> Unit) {
     val context = LocalContext.current
     val historyKey = if (mangaMode) "browse_manga" else "browse_anime"
     var search by remember(mangaMode) { mutableStateOf("") }
@@ -603,7 +604,7 @@ private fun BrowsePage(mangaMode: Boolean, onEntry: (Int, String) -> Unit) {
     val genres = listOf("All", "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural")
     LaunchedEffect(mangaMode) {
         loading = true
-        val repository = AniListRepository()
+        val repository = CatalogueProviderRepository(catalogueProvider)
         try {
             val trending = repository.trendingMedia(mangaMode)
             val popular = repository.popularRecommendations(mangaMode)
@@ -611,11 +612,11 @@ private fun BrowsePage(mangaMode: Boolean, onEntry: (Int, String) -> Unit) {
         } catch (t: Throwable) { error = t.message ?: "Catalogue could not be loaded." }
         finally { repository.close(); loading = false }
     }
-    LaunchedEffect(mangaMode, search) {
+    LaunchedEffect(mangaMode, search, catalogueProvider) {
         if (search.trim().length < 2) return@LaunchedEffect
         kotlinx.coroutines.delay(400)
         loading = true; error = null
-        val repository = AniListRepository()
+        val repository = CatalogueProviderRepository(catalogueProvider)
         try {
             catalogue = repository.searchMedia(search, mangaMode).also { saveSearchHistory(context, historyKey, search) }
         } catch (t: Throwable) { error = t.message ?: "Search failed." }
@@ -647,7 +648,7 @@ private fun BrowsePage(mangaMode: Boolean, onEntry: (Int, String) -> Unit) {
         item {
             Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("${visible.size} AniList titles loaded", color = Muted, fontSize = 12.sp)
+                    Text("${visible.size} ${catalogueProvider.label} titles loaded", color = Muted, fontSize = 12.sp)
                     if (loading) Text("Updating catalogue…", color = Violet, fontSize = 10.sp)
                 }
                 androidx.compose.material3.OutlinedButton(onClick = { filtersExpanded = !filtersExpanded }) {
