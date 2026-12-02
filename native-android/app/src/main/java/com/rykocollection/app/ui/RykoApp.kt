@@ -322,24 +322,26 @@ private fun NativeHome(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
     LaunchedEffect(mangaMode, catalogueProvider) {
         loading = true
         error = null
-        val repository = AniListRepository()
+        val catalogue = CatalogueProviderRepository(catalogueProvider)
+        val extras = AniListRepository()
         try {
-            featured = repository.featuredMedia(mangaMode)
-            trending = repository.trendingMedia(mangaMode)
-            recommendations = repository.popularRecommendations(mangaMode)
+            trending = catalogue.trendingMedia(mangaMode)
+            recommendations = catalogue.popularRecommendations(mangaMode)
+            featured = trending.take(5)
             if (mangaMode) {
-                updatedManga = repository.recentlyUpdatedManga()
+                updatedManga = if (catalogueProvider == CatalogueProvider.ANILIST) extras.recentlyUpdatedManga() else emptyList()
                 episodes = emptyList()
                 videos = emptyList()
             } else {
-                episodes = repository.latestAiringEpisodes()
-                videos = repository.popularVideoTrailers()
+                episodes = extras.latestAiringEpisodes()
+                videos = if (catalogueProvider == CatalogueProvider.ANILIST) extras.popularVideoTrailers() else emptyList()
                 updatedManga = emptyList()
             }
         } catch (t: Throwable) {
             error = t.message ?: "Some home sections could not be loaded."
         } finally {
-            repository.close()
+            catalogue.close()
+            extras.close()
             loading = false
         }
     }
