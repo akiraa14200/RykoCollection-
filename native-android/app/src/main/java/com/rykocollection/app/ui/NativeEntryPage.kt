@@ -53,7 +53,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,onSignIn:()->Unit = {}) {
     var hasMore by remember(id){ mutableStateOf(false) }
     var loadingMore by remember{ mutableStateOf(false) }
     var selected by remember{ mutableStateOf<AniListCharacterEdge?>(null) }
-    var isSaved by remember(id, mangaMode) { mutableStateOf(LibraryStore.contains(context, if (mangaMode) "Manga" else "Anime", id)) }
+    var isSaved by remember(id, mangaMode) { mutableStateOf(LibraryStore.contains(context, if (mangaMode) "Manga" else "Anime", id, "AniList")) }
     var showLibraryStatus by remember(id, mangaMode) { mutableStateOf(false) }
     var showOpinionDialog by remember(id) { mutableStateOf(false) }
     var showSignInPrompt by remember(id) { mutableStateOf(false) }
@@ -346,6 +346,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,onSignIn:()->Unit = {}) {
             onSelect = { status ->
                 LibraryStore.save(context, LibraryEntry(
                     id = item.id, type = type, title = item.title.display,
+                    provider = "AniList", providerId = item.id.toString(),
                     cover = item.coverImage?.imageUrl.orEmpty(), format = item.format.orEmpty(),
                     status = status, progress = current?.progress ?: 0,
                     total = (if (mangaMode) item.chapters else item.episodes) ?: current?.total ?: 0,
@@ -356,7 +357,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,onSignIn:()->Unit = {}) {
                 showLibraryStatus = false
             },
             onRemove = if (current != null) ({
-                LibraryStore.remove(context, type, item.id)
+                LibraryStore.remove(context, type, item.id, "AniList")
                 isSaved = false
                 showLibraryStatus = false
             }) else null,
