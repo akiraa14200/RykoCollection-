@@ -22,9 +22,12 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.functions.functions
 import io.ktor.client.statement.bodyAsText
 import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.postgrest.query.Count
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
 
+// Egress optimization: keep each admin tab's data requests isolated to that section.
 private val AdminBg = Color(0xFF000000)
 private val AdminPanel = Color(0xFF101015)
 private val AdminCard = Color(0xFF15151B)
@@ -128,9 +131,13 @@ internal fun NativeAdminWorkspacePage(
     var search by remember { mutableStateOf("") }
 
     suspend fun loadDiscovery() {
-        discoverySources = client.postgrest["video_discovery_sources"].select { order("created_at", Order.DESCENDING); limit(100) }.decodeList<JsonObject>()
-        discoveryQueue = client.postgrest["video_discovery_queue"].select {
-            filter { eq("status", "pending") }; order("discovered_at", Order.DESCENDING); limit(1000)
+        discoverySources = client.postgrest["video_discovery_sources"].select(
+            columns = Columns.raw("id,source_type,source_key,label,created_at")
+        ) { order("created_at", Order.DESCENDING); limit(100) }.decodeList<JsonObject>()
+        discoveryQueue = client.postgrest["video_discovery_queue"].select(
+            columns = Columns.raw("id,source_id,video_url,video_title,creator_name,creator_avatar_url,discovered_at")
+        ) {
+            filter { eq("status", "pending") }; order("discovered_at", Order.DESCENDING); limit(500)
         }.decodeList<JsonObject>()
     }
 
@@ -163,7 +170,9 @@ internal fun NativeAdminWorkspacePage(
                 put("status", "approved"); put("reviewed_at", java.time.Instant.now().toString())
             }) { filter { eq("id", item.str("id")) } }
             loadDiscovery()
-            videos = client.postgrest["related_videos"].select { order("sort_order", Order.ASCENDING); limit(300) }.decodeList<JsonObject>()
+            videos = client.postgrest["related_videos"].select(
+                columns = Columns.raw("id,title_id,legacy_title_id,source_id,video_url,platform,video_title,creator_name,creator_avatar_url,action_type,action_url,sort_order,created_at")
+            ) { order("sort_order", Order.ASCENDING); limit(300) }.decodeList<JsonObject>()
             notice = "Video approved and published."
         } catch (t: Throwable) { error = t.message ?: "Could not publish discovered video." }
         finally { discoveryBusy = false }
@@ -179,38 +188,105 @@ internal fun NativeAdminWorkspacePage(
         } catch (t: Throwable) { error = t.message ?: "Could not reject video." }
     }
 
+    var titleCount by remember { mutableIntStateOf(0) }
+    var characterCount by remember { mutableIntStateOf(0) }
+    var videoCount by remember { mutableIntStateOf(0) }
+    var pendingCount by remember { mutableIntStateOf(0) }
+    var reportCount by remember { mutableIntStateOf(0) }
+
     suspend fun loadAll() {
         loading = true
         error = null
         try {
-            titles = client.postgrest["titles"].select { order("name", Order.ASCENDING); limit(5000) }.decodeList<JsonObject>()
-            characters = client.postgrest["characters"].select { order("created_at", Order.DESCENDING); limit(300) }.decodeList<JsonObject>()
-            videos = client.postgrest["related_videos"].select { order("sort_order", Order.ASCENDING); limit(300) }.decodeList<JsonObject>()
-            pending = client.postgrest["community_comments"].select {
-                filter { eq("moderation_status", "pending") }
-                order("created_at", Order.DESCENDING); limit(100)
-            }.decodeList<JsonObject>()
-            reports = client.postgrest["community_comment_reports"].select {
-                order("created_at", Order.DESCENDING); limit(100)
-            }.decodeList<JsonObject>()
-            entryPending = runCatching {
-                client.postgrest["anime_entry_comments"].select {
-                    filter { eq("moderation_status", "pending") }; order("created_at", Order.DESCENDING); limit(100)
-                }.decodeList<JsonObject>()
-            }.getOrDefault(emptyList())
-            runCatching { loadDiscovery() }.onFailure { error = it.message ?: "Video discovery tables unavailable." }
-            videoReports = runCatching {
-                client.postgrest["video_reports"].select { order("created_at", Order.DESCENDING); limit(100) }.decodeList<JsonObject>()
-            }.getOrDefault(emptyList())
-            val settings = client.postgrest["site_settings"].select {
-                filter { eq("key", "social_links") }
-            }.decodeList<JsonObject>().firstOrNull()
-            val links = settings?.get("value") as? JsonArray
-            socialLinks = links?.mapNotNull { item ->
-                val obj = item as? JsonObject ?: return@mapNotNull null
-                obj.str("platform", obj.str("label")) to obj.str("url")
-            } ?: emptyList()
-            storage = runCatching { client.postgrest.rpc("admin_storage_usage").decodeList<JsonObject>() }.getOrDefault(storage)
+            // Load only the active workspace section. Previously every tab downloaded
+            // all admin tables on entry and after almost every write operation.
+            when (tab) {
+                "overview" -> {
+                    titleCount = client.postgrest["titles"].select {
+                        head = true
+                        count(Count.EXACT)
+                    }.countOrNull()?.toInt() ?: 0
+                    characterCount = client.postgrest["characters"].select {
+                        head = true
+                        count(Count.EXACT)
+                    }.countOrNull()?.toInt() ?: 0
+                    videoCount = client.postgrest["related_videos"].select {
+                        head = true
+                        count(Count.EXACT)
+                    }.countOrNull()?.toInt() ?: 0
+                    pendingCount = client.postgrest["community_comments"].select {
+                        head = true
+                        count(Count.EXACT)
+                        filter { eq("moderation_status", "pending") }
+                    }.countOrNull()?.toInt() ?: 0
+                    val commentReports = client.postgrest["community_comment_reports"].select {
+                        head = true
+                        count(Count.EXACT)
+                    }.countOrNull()?.toInt() ?: 0
+                    val reportedVideos = runCatching {
+                        client.postgrest["video_reports"].select {
+                        head = true
+                        count(Count.EXACT)
+                    }.countOrNull()?.toInt() ?: 0
+                    }.getOrDefault(0)
+                    reportCount = commentReports + reportedVideos
+                    storage = runCatching { client.postgrest.rpc("admin_storage_usage").decodeList<JsonObject>() }.getOrDefault(storage)
+                }
+                "catalogue" -> {
+                    titles = client.postgrest["titles"].select(
+                        columns = Columns.raw("id,name,alternative_names,media_type,synopsis,cover_url,banner_url,genres,themes,status,release_year,rating,chapters,episodes,author,artist,studio,country,source_url,trailer_url,read_url,is_featured,is_trending,anilist_id,popularity")
+                    ) { order("name", Order.ASCENDING); limit(500) }.decodeList<JsonObject>()
+                }
+                "characters" -> {
+                    titles = client.postgrest["titles"].select(columns = Columns.list("id,name")) {
+                        order("name", Order.ASCENDING); limit(500)
+                    }.decodeList<JsonObject>()
+                    characters = client.postgrest["characters"].select(
+                        columns = Columns.raw("id,title_id,name,role,image_url,description,created_at")
+                    ) { order("created_at", Order.DESCENDING); limit(300) }.decodeList<JsonObject>()
+                }
+                "videos" -> {
+                    titles = client.postgrest["titles"].select(columns = Columns.list("id,name")) {
+                        order("name", Order.ASCENDING); limit(500)
+                    }.decodeList<JsonObject>()
+                    videos = client.postgrest["related_videos"].select(
+                        columns = Columns.raw("id,title_id,legacy_title_id,source_id,video_url,platform,video_title,creator_name,creator_avatar_url,action_type,action_url,sort_order,created_at")
+                    ) { order("sort_order", Order.ASCENDING); limit(300) }.decodeList<JsonObject>()
+                    runCatching { loadDiscovery() }.onFailure { error = it.message ?: "Video discovery tables unavailable." }
+                }
+                "moderation" -> {
+                    pending = client.postgrest["community_comments"].select {
+                        filter { eq("moderation_status", "pending") }
+                        order("created_at", Order.DESCENDING); limit(100)
+                    }.decodeList<JsonObject>()
+                    entryPending = runCatching {
+                        client.postgrest["anime_entry_comments"].select {
+                            filter { eq("moderation_status", "pending") }; order("created_at", Order.DESCENDING); limit(100)
+                        }.decodeList<JsonObject>()
+                    }.getOrDefault(emptyList())
+                }
+                "reports" -> {
+                    reports = client.postgrest["community_comment_reports"].select {
+                        order("created_at", Order.DESCENDING); limit(100)
+                    }.decodeList<JsonObject>()
+                    videoReports = runCatching {
+                        client.postgrest["video_reports"].select { order("created_at", Order.DESCENDING); limit(100) }.decodeList<JsonObject>()
+                    }.getOrDefault(emptyList())
+                }
+                "settings" -> {
+                    val settings = client.postgrest["site_settings"].select(columns = Columns.list("value")) {
+                        filter { eq("key", "social_links") }
+                    }.decodeList<JsonObject>().firstOrNull()
+                    val links = settings?.get("value") as? JsonArray
+                    socialLinks = links?.mapNotNull { item ->
+                        val obj = item as? JsonObject ?: return@mapNotNull null
+                        obj.str("platform", obj.str("label")) to obj.str("url")
+                    } ?: emptyList()
+                }
+                "storage" -> {
+                    storage = client.postgrest.rpc("admin_storage_usage").decodeList<JsonObject>()
+                }
+            }
         } catch (t: Throwable) {
             error = t.message ?: "Could not load workspace data."
         } finally { loading = false }
@@ -226,8 +302,7 @@ internal fun NativeAdminWorkspacePage(
         } finally { loading = false }
     }
 
-    LaunchedEffect(Unit) { loadAll() }
-    LaunchedEffect(tab) { if (tab == "storage") loadStorage() }
+    LaunchedEffect(tab) { loadAll() }
 
     Column(Modifier.fillMaxSize().background(AdminBg)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -273,7 +348,7 @@ internal fun NativeAdminWorkspacePage(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("WORKSPACE", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { scope.launch { loadAll(); if (tab == "storage") loadStorage() } }, enabled = !loading, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
+                    TextButton(onClick = { scope.launch { loadAll() } }, enabled = !loading, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
                         if (loading) CircularProgressIndicator(Modifier.size(12.dp), color = AdminAccent, strokeWidth = 2.dp)
                         else Icon(Icons.Outlined.Refresh, null, tint = AdminAccent, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp)); Text("Refresh", color = AdminAccent, fontSize = 10.sp)
@@ -305,22 +380,22 @@ internal fun NativeAdminWorkspacePage(
             }
             error?.let { AdminNotice(it, true) }
             notice?.let { AdminNotice(it, false) { notice = null } }
-            if (loading && titles.isEmpty()) {
+            if (loading) {
                 Box(Modifier.fillMaxWidth().padding(35.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AdminAccent) }
             } else when (tab) {
                 "overview" -> {
                     AdminSectionHeading("LIVE DATABASE", "Dashboard overview", "Current counts from the shared website database.")
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AdminStat("Catalogue entries", titles.size.toString(), Modifier.weight(1f))
-                            AdminStat("Character profiles", characters.size.toString(), Modifier.weight(1f))
+                            AdminStat("Catalogue entries", titleCount.toString(), Modifier.weight(1f))
+                            AdminStat("Character profiles", characterCount.toString(), Modifier.weight(1f))
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AdminStat("Related videos", videos.size.toString(), Modifier.weight(1f))
-                            AdminStat("Pending moderation", pending.size.toString(), Modifier.weight(1f))
+                            AdminStat("Related videos", videoCount.toString(), Modifier.weight(1f))
+                            AdminStat("Pending moderation", pendingCount.toString(), Modifier.weight(1f))
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AdminStat("Community reports", (reports.size + videoReports.size).toString(), Modifier.weight(1f))
+                            AdminStat("Community reports", reportCount.toString(), Modifier.weight(1f))
                             AdminStat("Stored files", storage.sumOf { it.int("file_count") }.toString(), Modifier.weight(1f))
                         }
                     }
