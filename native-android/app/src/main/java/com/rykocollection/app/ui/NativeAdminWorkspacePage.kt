@@ -202,15 +202,32 @@ internal fun NativeAdminWorkspacePage(
             // all admin tables on entry and after almost every write operation.
             when (tab) {
                 "overview" -> {
-                    titleCount = client.postgrest["titles"].select(head = true, count = Count.EXACT).count()?.toInt() ?: 0
-                    characterCount = client.postgrest["characters"].select(head = true, count = Count.EXACT).count()?.toInt() ?: 0
-                    videoCount = client.postgrest["related_videos"].select(head = true, count = Count.EXACT).count()?.toInt() ?: 0
-                    pendingCount = client.postgrest["community_comments"].select(head = true, count = Count.EXACT) {
+                    titleCount = client.postgrest["titles"].select {
+                        head = true
+                        count(Count.EXACT)
+                    }.countOrNull()?.toInt() ?: 0
+                    characterCount = client.postgrest["characters"].select {
+                        head = true
+                        count(Count.EXACT)
+                    }.countOrNull()?.toInt() ?: 0
+                    videoCount = client.postgrest["related_videos"].select {
+                        head = true
+                        count(Count.EXACT)
+                    }.countOrNull()?.toInt() ?: 0
+                    pendingCount = client.postgrest["community_comments"].select {
+                        head = true
+                        count(Count.EXACT)
                         filter { eq("moderation_status", "pending") }
-                    }.count()?.toInt() ?: 0
-                    val commentReports = client.postgrest["community_comment_reports"].select(head = true, count = Count.EXACT).count()?.toInt() ?: 0
+                    }.countOrNull()?.toInt() ?: 0
+                    val commentReports = client.postgrest["community_comment_reports"].select {
+                        head = true
+                        count(Count.EXACT)
+                    }.countOrNull()?.toInt() ?: 0
                     val reportedVideos = runCatching {
-                        client.postgrest["video_reports"].select(head = true, count = Count.EXACT).count()?.toInt() ?: 0
+                        client.postgrest["video_reports"].select {
+                        head = true
+                        count(Count.EXACT)
+                    }.countOrNull()?.toInt() ?: 0
                     }.getOrDefault(0)
                     reportCount = commentReports + reportedVideos
                     storage = runCatching { client.postgrest.rpc("admin_storage_usage").decodeList<JsonObject>() }.getOrDefault(storage)
