@@ -95,6 +95,9 @@ import coil.compose.AsyncImage
 import com.rykocollection.app.data.AniListMedia
 import com.rykocollection.app.data.AniListDetail
 import com.rykocollection.app.data.AniListRepository
+import com.rykocollection.app.data.CatalogueProvider
+import com.rykocollection.app.data.CatalogueProviderRepository
+import com.rykocollection.app.data.CatalogueProviderStore
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.hazeEffect
@@ -113,6 +116,7 @@ fun RykoApp() {
     var menuOpen by remember { mutableStateOf(false) }
     var mangaMode by remember { mutableStateOf(false) }
     var selectedEntry by remember { mutableStateOf<Int?>(null) }
+    var selectedEntryProvider by remember { mutableStateOf("AniList") }
     var showExitDialog by remember { mutableStateOf(false) }
     var libraryRefreshToken by remember { mutableStateOf(0) }
 
@@ -141,13 +145,13 @@ fun RykoApp() {
             // Keep visited tabs composed while hidden so their data and scroll state survive tab changes.
             if (visitedTabs.contains(MainTab.HOME)) {
                 Box(Modifier.fillMaxSize().hazeSource(hazeState).graphicsLayer { alpha = if (tab == MainTab.HOME && selectedEntry == null && extraPage == null) 1f else 0f }.zIndex(if (tab == MainTab.HOME && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.HOME && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
-                    Box(Modifier.fillMaxSize()) { NativeHome(mangaMode, onEntry = { selectedEntry = it }) }
+                    Box(Modifier.fillMaxSize()) { NativeHome(mangaMode, onEntry = { id, provider -> selectedEntry = id; selectedEntryProvider = provider }) }
                 }
             }
             if (visitedTabs.contains(MainTab.BROWSE)) {
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (tab == MainTab.BROWSE && selectedEntry == null && extraPage == null) 1f else 0f }.zIndex(if (tab == MainTab.BROWSE && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.BROWSE && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
                     CompositionLocalProvider(LocalRykoHazeState provides browseHazeState) {
-                        Box(Modifier.fillMaxSize()) { BrowsePage(mangaMode, onEntry = { selectedEntry = it }) }
+                        Box(Modifier.fillMaxSize()) { BrowsePage(mangaMode, onEntry = { id, provider -> selectedEntry = id; selectedEntryProvider = provider }) }
                     }
                 }
             }
@@ -169,11 +173,11 @@ fun RykoApp() {
                 }
             }
 
-            if (selectedEntry != null) Box(Modifier.fillMaxSize().hazeSource(hazeState)) { Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); EntryDetails(selectedEntry!!, mangaMode) { selectedEntry = null; tab = MainTab.ACCOUNT } } }
+            if (selectedEntry != null) Box(Modifier.fillMaxSize().hazeSource(hazeState)) { Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); EntryDetails(selectedEntry!!, mangaMode, selectedEntryProvider) { selectedEntry = null; tab = MainTab.ACCOUNT } } }
             else when (extraPage) {
                 ExtraPage.TRENDING -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) { Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativeRankingPage() } }
                 ExtraPage.NEWS -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) { Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativeNewsroomPage() } }
-                ExtraPage.SETTINGS -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) { Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativePlaceholder("Settings", "Appearance, language, notifications and app preferences.") } }
+                ExtraPage.SETTINGS -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) { Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); CatalogueSettingsPage() } }
                 null -> Unit
             }
 
@@ -303,7 +307,7 @@ private fun RykoBottomNavigation(
 }
 
 @Composable
-private fun NativeHome(mangaMode: Boolean, onEntry: (Int) -> Unit) {
+private fun NativeHome(mangaMode: Boolean, onEntry: (Int, String) -> Unit) {
     var trending by remember(mangaMode) { mutableStateOf<List<AniListMedia>>(emptyList()) }
     var featured by remember(mangaMode) { mutableStateOf<List<AniListMedia>>(emptyList()) }
     var recommendations by remember(mangaMode) { mutableStateOf<List<AniListMedia>>(emptyList()) }
@@ -365,7 +369,7 @@ private fun NativeHome(mangaMode: Boolean, onEntry: (Int) -> Unit) {
                     ) { page ->
                         val media = slides[page]
                         Card(
-                            Modifier.fillMaxWidth().height(252.dp).rykoGlass(18.dp, Color(0xD91B1B1F), 0.30f).clickable { onEntry(media.id) },
+                            Modifier.fillMaxWidth().height(252.dp).rykoGlass(18.dp, Color(0xD91B1B1F), 0.30f).clickable { onEntry(media.id, CatalogueProviderStore.get(context).label) },
                             shape = RoundedCornerShape(18.dp),
                             colors = CardDefaults.cardColors(containerColor = Color(0xB31B1B1F))
                         ) {
@@ -583,7 +587,7 @@ private fun saveSearchHistory(context: Context, key: String, value: String) {
 }
 
 @Composable
-private fun BrowsePage(mangaMode: Boolean, onEntry: (Int) -> Unit) {
+private fun BrowsePage(mangaMode: Boolean, onEntry: (Int, String) -> Unit) {
     val context = LocalContext.current
     val historyKey = if (mangaMode) "browse_manga" else "browse_anime"
     var search by remember(mangaMode) { mutableStateOf("") }
@@ -722,8 +726,8 @@ private fun BrowsePage(mangaMode: Boolean, onEntry: (Int) -> Unit) {
         }
 }
 @Composable
-private fun EntryDetails(id: Int, mangaMode: Boolean, onSignIn: () -> Unit = {}) {
-    NativeEntryPage(id, mangaMode, onSignIn)
+private fun EntryDetails(id: Int, mangaMode: Boolean, provider: String, onSignIn: () -> Unit = {}) {
+    NativeEntryPage(id, mangaMode, provider, onSignIn)
 }
 
 @Composable
