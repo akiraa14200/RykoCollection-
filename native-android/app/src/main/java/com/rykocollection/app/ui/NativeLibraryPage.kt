@@ -36,7 +36,7 @@ private val LibraryAccent = Color(0xFFA99BFF)
 private val LibraryMuted = Color(0xFFAAA8B5)
 
 @Composable
-fun NativeLibraryPage(refreshToken: Int = 0) {
+fun NativeLibraryPage(refreshToken: Int = 0, onOpenEntry: (LibraryEntry) -> Unit = {}) {
     val context = LocalContext.current
     var selectedType by remember { mutableIntStateOf(0) }
     var selectedStatus by remember { mutableStateOf("All") }
@@ -179,6 +179,7 @@ fun NativeLibraryPage(refreshToken: Int = 0) {
                                     LibraryStore.update(context, entry.copy(status = status))
                                     refreshKey++
                                 },
+                                onOpen = { onOpenEntry(entry) },
                                 onRemove = {
                                     LibraryStore.remove(context, entry.type, entry.id, entry.provider)
                                     refreshKey++
@@ -216,13 +217,14 @@ private fun LibraryEntryRow(
     onRemove: () -> Unit,
     onProgress: (Int) -> Unit,
     reorderMode: Boolean,
+    onOpen: () -> Unit,
     onMove: (Int) -> Unit
 ) {
     var statusDialogOpen by remember(entry.id) { mutableStateOf(false) }
     val statuses = if (entry.type == "Manga") listOf("Plan to Read", "Reading", "Completed", "On Hold", "Dropped")
         else listOf("Plan to Watch", "Watching", "Completed", "On Hold", "Dropped")
     Row(
-        Modifier.fillMaxWidth().rykoGlass(18.dp, Color(0xD91B1B1F), 0.32f).padding(9.dp),
+        Modifier.fillMaxWidth().rykoGlass(18.dp, Color(0xD91B1B1F), 0.32f).clickable(enabled = !reorderMode) { onOpen() }.padding(9.dp),
         horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.CenterVertically
     ) {
         AsyncImage(entry.cover.takeIf(String::isNotBlank), entry.title,
