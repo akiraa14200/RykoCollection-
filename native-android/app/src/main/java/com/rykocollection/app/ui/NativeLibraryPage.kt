@@ -197,7 +197,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, onOpenEntry: (LibraryEntry) -> Unit
                                     if (index >= 0 && target in current.indices) {
                                         val moved = current.removeAt(index)
                                         current.add(target, moved)
-                                        LibraryStore.saveOrder(context, mediaType, current.map(LibraryEntry::id))
+                                        LibraryStore.saveOrder(context, mediaType, current.map { "${it.provider}:${it.providerId}" })
                                         refreshKey++
                                     }
                                 }
