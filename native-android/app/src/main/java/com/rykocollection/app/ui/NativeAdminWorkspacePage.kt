@@ -130,9 +130,13 @@ internal fun NativeAdminWorkspacePage(
     var search by remember { mutableStateOf("") }
 
     suspend fun loadDiscovery() {
-        discoverySources = client.postgrest["video_discovery_sources"].select { order("created_at", Order.DESCENDING); limit(100) }.decodeList<JsonObject>()
-        discoveryQueue = client.postgrest["video_discovery_queue"].select {
-            filter { eq("status", "pending") }; order("discovered_at", Order.DESCENDING); limit(1000)
+        discoverySources = client.postgrest["video_discovery_sources"].select(
+            columns = Columns.raw("id,source_type,source_key,label,created_at")
+        ) { order("created_at", Order.DESCENDING); limit(100) }.decodeList<JsonObject>()
+        discoveryQueue = client.postgrest["video_discovery_queue"].select(
+            columns = Columns.raw("id,source_id,video_url,video_title,creator_name,creator_avatar_url,discovered_at")
+        ) {
+            filter { eq("status", "pending") }; order("discovered_at", Order.DESCENDING); limit(500)
         }.decodeList<JsonObject>()
     }
 
@@ -165,7 +169,9 @@ internal fun NativeAdminWorkspacePage(
                 put("status", "approved"); put("reviewed_at", java.time.Instant.now().toString())
             }) { filter { eq("id", item.str("id")) } }
             loadDiscovery()
-            videos = client.postgrest["related_videos"].select { order("sort_order", Order.ASCENDING); limit(300) }.decodeList<JsonObject>()
+            videos = client.postgrest["related_videos"].select(
+                columns = Columns.raw("id,title_id,legacy_title_id,source_id,video_url,platform,video_title,creator_name,creator_avatar_url,action_type,action_url,sort_order,created_at")
+            ) { order("sort_order", Order.ASCENDING); limit(300) }.decodeList<JsonObject>()
             notice = "Video approved and published."
         } catch (t: Throwable) { error = t.message ?: "Could not publish discovered video." }
         finally { discoveryBusy = false }
