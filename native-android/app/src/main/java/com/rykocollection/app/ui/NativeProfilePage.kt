@@ -94,21 +94,27 @@ internal fun NativeProfilePage(
 
             // HEAD + exact count returns the totals without downloading every row.
             ratingsCount = runCatching {
-                client.postgrest["ryko_media_opinions"].select(head = true, count = Count.EXACT) {
+                client.postgrest["ryko_media_opinions"].select {
+                    head = true
+                    count(Count.EXACT)
                     filter { eq("user_id", userId) }
-                }.count()?.toInt() ?: 0
+                }.countOrNull()?.toInt() ?: 0
             }.getOrDefault(0)
 
             reviewsCount = runCatching {
-                client.postgrest["title_reviews"].select(head = true, count = Count.EXACT) {
+                client.postgrest["title_reviews"].select {
+                    head = true
+                    count(Count.EXACT)
                     filter { eq("user_id", userId) }
-                }.count()?.toInt() ?: 0
+                }.countOrNull()?.toInt() ?: 0
             }.getOrDefault(0)
 
             libraryCount = runCatching {
-                client.postgrest["user_library"].select(head = true, count = Count.EXACT) {
+                client.postgrest["user_library"].select {
+                    head = true
+                    count(Count.EXACT)
                     filter { eq("user_id", userId) }
-                }.count()?.toInt() ?: 0
+                }.countOrNull()?.toInt() ?: 0
             }.getOrDefault(0)
         } catch (t: Throwable) {
             error = t.message ?: "Couldn't load your profile. Please try again."
