@@ -57,7 +57,9 @@ type CharacterRow = { id: string; name: string; role?: string; description?: str
 const TITLE_COLUMNS = 'id,name,alternative_names,media_type,synopsis,cover_url,banner_url,genres,themes,status,release_year,season,rating,popularity,chapters,episodes,author,artist,studio,country,source_url,anilist_id,trailer_url,is_trending,is_featured';
 
 const cache = new Map<string, { at: number; value: unknown }>();
-const TTL = 90_000;
+// Catalogue responses change infrequently; a 5-minute in-session cache
+// reduces repeated reads when users move between tabs and detail screens.
+const TTL = 5 * 60_000;
 const hashId = (value: string) => Array.from(value).reduce((h, c) => ((h * 31 + c.charCodeAt(0)) >>> 0), 7);
 const youtubeId = (url = '') => {
   try {
@@ -101,17 +103,19 @@ export async function getRelatedVideosBySourceIds(sourceIds: string[], page = 1)
 
 // Query Shorts separately so rows beyond the first general-feed page are not hidden.
 export async function getRelatedShortVideos(page = 1): Promise<RelatedVideo[]> {
-  const from = Math.max(0, page - 1) * 40;
-  const columns = 'id,title_id,legacy_title_id,source_id,video_url,platform,video_title,creator_name,creator_avatar_url,action_type,action_url,sort_order,created_at';
-  const requests = await Promise.all([
-    supabase.from('related_videos').select(columns).ilike('video_url', '%youtube.com/shorts/%').order('created_at', { ascending: false }).range(from, from + 39),
-    supabase.from('related_videos').select(columns).or('video_url.ilike.%instagram.com/reel/%,video_url.ilike.%instagram.com/reels/%,video_url.ilike.%instagr.am/reel/%').order('created_at', { ascending: false }).range(from, from + 39),
-    supabase.from('related_videos').select(columns).ilike('video_url', '%tiktok.com/%').order('created_at', { ascending: false }).range(from, from + 39)
-  ]);
-  requests.forEach(({ error }) => { if (error) throwIf(error); });
-  const unique = new Map<string, RelatedVideo>();
-  requests.forEach(({ data }) => ((data || []) as RelatedVideoRow[]).forEach(row => unique.set(row.id, mapRelatedVideo(row))));
-  return [...unique.values()].sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt));
+  return cached(`shorts:${page}`, async () => {
+    // A single OR query replaces three independent platform requests. Keep the
+    // previous maximum combined page size (3 x 40) and merge/sort server-side.
+    const from = Math.max(0, page - 1) * 120;
+    const columns = 'id,title_id,legacy_title_id,source_id,video_url,platform,video_title,creator_name,creator_avatar_url,action_type,action_url,sort_order,created_at';
+    const { data, error } = await supabase.from('related_videos').select(columns)
+      .or('video_url.ilike.%youtube.com/shorts/%,video_url.ilike.%youtu.be/shorts/%,video_url.ilike.%instagram.com/reel/%,video_url.ilike.%instagram.com/reels/%,video_url.ilike.%instagr.am/reel/%,video_url.ilike.%tiktok.com/%')
+      .order('created_at', { ascending: false }).range(from, from + 119);
+    throwIf(error);
+    const unique = new Map<string, RelatedVideo>();
+    ((data || []) as RelatedVideoRow[]).forEach(row => unique.set(row.id, mapRelatedVideo(row)));
+    return [...unique.values()].sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt));
+  });
 }
 
 export async function searchRelatedVideos(query: string, page = 1): Promise<RelatedVideo[]> {
