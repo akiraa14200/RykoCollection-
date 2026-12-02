@@ -64,7 +64,6 @@ import java.net.URLEncoder
 import java.util.Locale
 import android.widget.Toast
 
-private const val TUBE_PAGE_SIZE = 50
 private const val TUBE_CACHE_MS = 10 * 60 * 1000L
 
 private data class TubeVideo(
@@ -315,7 +314,7 @@ fun NativeRykoTube() {
             val firstPage = fetchTubePage(1)
             videos = firstPage
             page = 1
-            hasMore = firstPage.size == TUBE_PAGE_SIZE
+            hasMore = firstPage.isNotEmpty()
             TubeFeedCache.videos = firstPage
             TubeFeedCache.savedAt = System.currentTimeMillis()
         } catch (t: Throwable) {
@@ -549,7 +548,7 @@ fun NativeRykoTube() {
             val ids = videos.mapTo(mutableSetOf()) { it.id }
             videos = videos + next.filterNot { it.id in ids }
             page = nextPage
-            hasMore = next.size == TUBE_PAGE_SIZE
+            hasMore = next.isNotEmpty()
             TubeFeedCache.videos = videos
             TubeFeedCache.savedAt = System.currentTimeMillis()
         } catch (t: Throwable) {
