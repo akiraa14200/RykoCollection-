@@ -190,24 +190,52 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,onSignIn:()->Unit = {}) {
     selected?.let { CharacterDialog(it){selected=null} }
 
     if (showPlatformDialog) {
-        AlertDialog(
-            onDismissRequest = { showPlatformDialog = false },
-            containerColor = Color(0xFF191820),
-            title = { Text(if (mangaMode) "Read on" else "Watch on", color = Color.White, fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    platformChoices.forEach { link ->
-                        TextButton(onClick = {
-                            showPlatformDialog = false
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.url))) }
-                        }, modifier = Modifier.fillMaxWidth()) {
-                            Text(link.site.ifBlank { "Open platform" }, color = EAccent)
-                        }
+        Dialog(onDismissRequest = { showPlatformDialog = false }) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .rykoGlass(24.dp, Color(0xF01A1A20), 0.48f)
+                    .padding(17.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    if (mangaMode) "Read on" else "Watch on",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    if (mangaMode) "Choose an available reading platform." else "Choose an available streaming platform.",
+                    color = EMuted,
+                    fontSize = 11.sp
+                )
+                platformChoices.forEach { link ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .rykoGlass(13.dp, Color(0x661D1D24), 0.28f)
+                            .clickable {
+                                showPlatformDialog = false
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.url)))
+                                }
+                            }
+                            .padding(horizontal = 13.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(link.site.ifBlank { "Open platform" }, color = Color(0xFFE5E3EC), fontSize = 13.sp)
+                        Icon(Icons.Default.OpenInNew, null, tint = EAccent, modifier = Modifier.size(17.dp))
                     }
                 }
-            },
-            confirmButton = { TextButton(onClick = { showPlatformDialog = false }) { Text("Close", color = EMuted) } }
-        )
+                TextButton(
+                    onClick = { showPlatformDialog = false },
+                    modifier = Modifier.align(Alignment.End)
+                ) {
+                    Text("Close", color = EMuted)
+                }
+            }
+        }
     }
 
     if (showSignInPrompt) {
