@@ -489,7 +489,11 @@ private fun EntryEpisodeChapterSection(media: AniListDetail, mangaMode: Boolean)
     val api = remember(context.applicationContext) { EpisodeChapterRepository(context) }
     val normalizedTitle = remember(media.id) {
         (media.title.english ?: media.title.romaji ?: media.title.native ?: media.title.display)
-            .trim().lowercase().replace(Regex("[^a-z0-9]+"), "_").take(80)
+            .trim().lowercase()
+            .replace("&", " and ")
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim().replace(" ", "_").take(80)
     }
     val firstCacheKey = if (mangaMode) "mangaChapters:$normalizedTitle:0" else "animeEpisodes:${media.id}"
     var rows by remember(media.id, mangaMode) {
