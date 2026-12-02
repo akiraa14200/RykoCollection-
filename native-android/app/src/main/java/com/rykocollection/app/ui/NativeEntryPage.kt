@@ -134,7 +134,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,onSignIn:()->Unit = {}) {
             context.startActivity(Intent.createChooser(share,"Share entry"))
         }
         TabRow(selectedTabIndex=tab,modifier=Modifier.padding(horizontal=10.dp).rykoGlass(18.dp, Color(0xD91B1B1F), 0.34f),containerColor=Color.Transparent,contentColor=EAccent) {
-            listOf("Overview","Characters","Details","Comments").forEachIndexed { i,label ->
+            listOf("Overview","Characters","Details",if(mangaMode) "Chapters" else "Episodes","Comments").forEachIndexed { i,label ->
                 Tab(selected=tab==i,onClick={tab=i},text={Text(label,fontSize=11.sp,maxLines=1)})
             }
         }
@@ -183,6 +183,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,onSignIn:()->Unit = {}) {
                 }
             }
             2 -> EntryMetadata(item,mangaMode)
+            3 -> EntryEpisodeChapterSection(item, mangaMode)
             else -> EntryCommentsPlaceholder()
         }
     }
@@ -449,6 +450,89 @@ private fun ColumnScope.EntryMetadata(m:AniListDetail,manga:Boolean) {
             }
         }
         item{Text("Metadata provided by AniList. Missing fields are not estimated.",color=EMuted,fontSize=10.sp)}
+    }
+}
+
+
+@Composable
+private fun EntryEpisodeChapterSection(media: AniListDetail, mangaMode: Boolean) {
+    val scope = rememberCoroutineScope()
+    var rows by remember(media.id, mangaMode) { mutableStateOf<List<EpisodeChapterItem>>(emptyList()) }
+    var total by remember(media.id, mangaMode) { mutableIntStateOf(if (mangaMode) media.chapters ?: 0 else media.episodes ?: 0) }
+    var page by remember(media.id, mangaMode) { mutableIntStateOf(1) }
+    var offset by remember(media.id, mangaMode) { mutableIntStateOf(0) }
+    var language by remember(media.id, mangaMode) { mutableStateOf("en") }
+    var loading by remember(media.id, mangaMode) { mutableStateOf(false) }
+    var hasMore by remember(media.id, mangaMode) { mutableStateOf(true) }
+    var message by remember(media.id, mangaMode) { mutableStateOf<String?>(null) }
+    val languages = listOf("en" to "English", "ja" to "Japanese", "ko" to "Korean", "zh" to "Chinese", "pt-br" to "Portuguese", "es" to "Spanish", "fr" to "French")
+
+    fun load(next: Boolean) {
+        if (loading) return
+        loading = true
+        scope.launch {
+            val api = EpisodeChapterRepository()
+            try {
+                val nextPage = if (next) page + 1 else 1
+                val nextOffset = if (next) offset + 100 else 0
+                val result = if (mangaMode) api.mangaChapters(media.title.display, language, nextOffset)
+                    else media.idMal?.let { api.animeEpisodes(it, nextPage) }
+                        ?: EpisodeChapterPage(emptyList(), media.episodes ?: 0, false)
+                rows = if (next) rows + result.items else result.items
+                if (result.total > 0) total = result.total
+                page = nextPage
+                offset = nextOffset
+                hasMore = result.hasMore
+                message = if (rows.isEmpty()) {
+                    if (!mangaMode && media.idMal == null) "No MyAnimeList ID is available for this anime."
+                    else "No titles were found for this language."
+                } else null
+            } catch (t: Throwable) {
+                message = t.message ?: "Episode/chapter metadata could not be loaded."
+            } finally {
+                api.close()
+                loading = false
+            }
+        }
+    }
+    LaunchedEffect(media.id, mangaMode, language) { load(false) }
+
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 144.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        item {
+            Column(Modifier.fillMaxWidth().rykoGlass(14.dp).padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text(if (mangaMode) "CHAPTER LIST" else "EPISODE LIST", color = EAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("$total ${if (mangaMode) "chapters" else "episodes"}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Available titles: ${rows.size} · Source: ${if (mangaMode) "MangaDex" else "Jikan"}", color = EMuted, fontSize = 10.sp)
+                var expanded by remember { mutableStateOf(false) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Language", color = EMuted, fontSize = 11.sp)
+                    Box {
+                        TextButton(onClick = { expanded = true }) { Text(languages.first { it.first == language }.second, color = EAccent) }
+                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                            languages.forEach { (code, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { language = code; expanded = false }) }
+                        }
+                    }
+                }
+            }
+        }
+        if (loading && rows.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(25.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = EAccent) } }
+        if (rows.isEmpty() && !loading) item { EEmpty(message ?: "No episode or chapter titles are available.") }
+        items(rows.size) { index ->
+            val row = rows[index]
+            Row(Modifier.fillMaxWidth().rykoGlass(12.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("${if (mangaMode) "CH." else "EP."} ${row.number}", color = EAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(64.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(row.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(listOf(row.language.uppercase(), row.date.take(10)).filter { it.isNotBlank() }.joinToString(" · "), color = EMuted, fontSize = 9.sp)
+                }
+            }
+        }
+        if (hasMore && rows.isNotEmpty()) item {
+            Button(onClick = { load(true) }, enabled = !loading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = ESurface, contentColor = EAccent)) {
+                if (loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text("Load more")
+            }
+        }
+        item { Text("Metadata only. Episode and chapter files are not hosted here.", color = EMuted, fontSize = 10.sp) }
     }
 }
 
