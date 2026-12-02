@@ -474,10 +474,15 @@ private fun EntryEpisodeChapterSection(media: AniListDetail, mangaMode: Boolean)
             val api = EpisodeChapterRepository()
             try {
                 val nextPage = if (next) page + 1 else 1
-                val nextOffset = if (next) offset + 100 else 0
-                val result = if (mangaMode) api.mangaChapters(media.title.display, language, nextOffset)
+                val nextOffset = if (next) offset + if (mangaMode) 100 else 20 else 0
+                val result = if (mangaMode) {
+                    api.mangaChapters(media.title.display, language, nextOffset)
+                } else {
+                    val kitsu = api.kitsuAnimeEpisodes(media.title.display, language, nextOffset)
+                    if (kitsu.items.isNotEmpty() || next) kitsu
                     else media.idMal?.let { api.animeEpisodes(it, nextPage) }
                         ?: EpisodeChapterPage(emptyList(), media.episodes ?: 0, false)
+                }
                 rows = if (next) rows + result.items else result.items
                 if (result.total > 0) total = result.total
                 page = nextPage
@@ -502,7 +507,7 @@ private fun EntryEpisodeChapterSection(media: AniListDetail, mangaMode: Boolean)
             Column(Modifier.fillMaxWidth().rykoGlass(14.dp).padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text(if (mangaMode) "CHAPTER LIST" else "EPISODE LIST", color = EAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Text("$total ${if (mangaMode) "chapters" else "episodes"}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text("Available titles: ${rows.size} · Source: ${if (mangaMode) "MangaDex" else "Jikan"}", color = EMuted, fontSize = 10.sp)
+                Text("Available titles: ${rows.size} · Source: ${if (mangaMode) "MangaDex" else "Kitsu / Jikan"}", color = EMuted, fontSize = 10.sp)
                 var expanded by remember { mutableStateOf(false) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Language", color = EMuted, fontSize = 11.sp)
