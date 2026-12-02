@@ -511,9 +511,9 @@ private fun EntryEpisodeChapterSection(media: AniListDetail, mangaMode: Boolean)
             val requestedPage = if (next) page + 1 else 0
             try {
                 val result = if (mangaMode) {
-                    api.mangaUpdatesReleases(media.title.display, requestedPage)
+                    api.mangaUpdatesReleases(media.title.display, requestedPage, forceRefresh)
                 } else {
-                    api.animeEpisodes(media.id)
+                    api.animeEpisodes(media.id, forceRefresh)
                 }
                 rows = if (next) (rows + result.items).distinctBy { it.number to it.title } else result.items
                 if (!mangaMode && result.total > 0) total = result.total
@@ -573,7 +573,7 @@ private fun EntryEpisodeChapterSection(media: AniListDetail, mangaMode: Boolean)
                         lineHeight = 14.sp,
                         modifier = Modifier.weight(1f)
                     )
-                    TextButton(onClick = { load(false) }, enabled = !loading) {
+                    TextButton(onClick = { load(false, true) }, enabled = !loading) {
                         Text("Refresh", color = EAccent, fontSize = 11.sp)
                     }
                 }
