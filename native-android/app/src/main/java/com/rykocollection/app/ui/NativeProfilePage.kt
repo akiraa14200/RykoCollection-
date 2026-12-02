@@ -19,10 +19,10 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Count
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonObject
 import java.time.Instant
 
 private val ProfileAccent = Color(0xFFA99BFF)
@@ -92,22 +92,23 @@ internal fun NativeProfilePage(
             profile = loaded
             copyProfileToFields(loaded)
 
+            // HEAD + exact count returns the totals without downloading every row.
             ratingsCount = runCatching {
-                client.postgrest["ryko_media_opinions"].select {
+                client.postgrest["ryko_media_opinions"].select(head = true, count = Count.EXACT) {
                     filter { eq("user_id", userId) }
-                }.decodeList<JsonObject>().size
+                }.count()?.toInt() ?: 0
             }.getOrDefault(0)
 
             reviewsCount = runCatching {
-                client.postgrest["title_reviews"].select {
+                client.postgrest["title_reviews"].select(head = true, count = Count.EXACT) {
                     filter { eq("user_id", userId) }
-                }.decodeList<JsonObject>().size
+                }.count()?.toInt() ?: 0
             }.getOrDefault(0)
 
             libraryCount = runCatching {
-                client.postgrest["user_library"].select {
+                client.postgrest["user_library"].select(head = true, count = Count.EXACT) {
                     filter { eq("user_id", userId) }
-                }.decodeList<JsonObject>().size
+                }.count()?.toInt() ?: 0
             }.getOrDefault(0)
         } catch (t: Throwable) {
             error = t.message ?: "Couldn't load your profile. Please try again."
