@@ -41,7 +41,7 @@ private val EAccent=Color(0xFFA99BFF)
 private val EMuted=Color(0xFFAAA8B5)
 
 @Composable
-fun NativeEntryPage(id:Int,mangaMode:Boolean,onSignIn:()->Unit = {}) {
+fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onSignIn:()->Unit = {}) {
     val context= LocalContext.current
     val scope= rememberCoroutineScope()
     var media by remember(id){ mutableStateOf<AniListDetail?>(null) }
@@ -53,7 +53,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,onSignIn:()->Unit = {}) {
     var hasMore by remember(id){ mutableStateOf(false) }
     var loadingMore by remember{ mutableStateOf(false) }
     var selected by remember{ mutableStateOf<AniListCharacterEdge?>(null) }
-    var isSaved by remember(id, mangaMode) { mutableStateOf(LibraryStore.contains(context, if (mangaMode) "Manga" else "Anime", id, "AniList")) }
+    var isSaved by remember(id, mangaMode, providerName) { mutableStateOf(LibraryStore.contains(context, if (mangaMode) "Manga" else "Anime", id, providerName)) }
     var showLibraryStatus by remember(id, mangaMode) { mutableStateOf(false) }
     var showOpinionDialog by remember(id) { mutableStateOf(false) }
     var showSignInPrompt by remember(id) { mutableStateOf(false) }
@@ -89,15 +89,16 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,onSignIn:()->Unit = {}) {
         }
     }
 
-    LaunchedEffect(id) {
-        val api=AniListRepository()
+    LaunchedEffect(id, providerName, mangaMode) {
+        val provider = CatalogueProvider.from(providerName)
+        val api = CatalogueProviderRepository(provider)
         try {
-            media=api.getMedia(id)
-            chars=media?.characters?.edges.orEmpty()
-            hasMore=chars.size>=18
-            if(media==null) error="AniList could not find this entry."
-        } catch(t:Throwable){ error=t.message ?: "Entry details could not be loaded." }
-        finally { api.close(); loading=false }
+            media = api.getMedia(id, mangaMode)
+            chars = media?.characters?.edges.orEmpty()
+            hasMore = chars.size >= 18
+            if (media == null) error = "$providerName could not find this entry."
+        } catch (t: Throwable) { error = t.message ?: "Entry details could not be loaded." }
+        finally { api.close(); loading = false }
     }
     if(loading && media==null) {
         Box(Modifier.fillMaxSize().background(Color.Black),contentAlignment=Alignment.Center){CircularProgressIndicator(color=EAccent)}
@@ -143,7 +144,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,onSignIn:()->Unit = {}) {
             1 -> LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(start=14.dp, top=14.dp, end=14.dp, bottom=144.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
                 item {
                     Row(verticalAlignment=Alignment.CenterVertically){
-                        Column(Modifier.weight(1f)){Text("Characters",color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold);Text("Profiles and roles from AniList",color=EMuted,fontSize=11.sp)}
+                        Column(Modifier.weight(1f)){Text("Characters",color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold);Text("Character information from $providerName",color=EMuted,fontSize=11.sp)}
                         Text("${chars.size} loaded",color=EAccent,fontSize=11.sp)
                     }
                 }
@@ -346,7 +347,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,onSignIn:()->Unit = {}) {
             onSelect = { status ->
                 LibraryStore.save(context, LibraryEntry(
                     id = item.id, type = type, title = item.title.display,
-                    provider = "AniList", providerId = item.id.toString(),
+                    provider = providerName, providerId = item.id.toString(),
                     cover = item.coverImage?.imageUrl.orEmpty(), format = item.format.orEmpty(),
                     status = status, progress = current?.progress ?: 0,
                     total = (if (mangaMode) item.chapters else item.episodes) ?: current?.total ?: 0,
@@ -357,7 +358,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,onSignIn:()->Unit = {}) {
                 showLibraryStatus = false
             },
             onRemove = if (current != null) ({
-                LibraryStore.remove(context, type, item.id, "AniList")
+                LibraryStore.remove(context, type, item.id, providerName)
                 isSaved = false
                 showLibraryStatus = false
             }) else null,
@@ -478,7 +479,7 @@ private fun ColumnScope.EntryMetadata(m:AniListDetail,manga:Boolean) {
                 }.padding(vertical=4.dp)){Text(link.site,color=Color.White,fontSize=12.sp)}}
             }
         }
-        item{Text("Metadata provided by AniList. Missing fields are not estimated.",color=EMuted,fontSize=10.sp)}
+        item{Text("Metadata provided by $providerName. Missing fields are not estimated.",color=EMuted,fontSize=10.sp)}
     }
 }
 
