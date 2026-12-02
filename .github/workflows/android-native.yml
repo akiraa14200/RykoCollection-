@@ -1,4 +1,5 @@
 name: Build RykoCollection Native Android
+run-name: RykoCollection native APK (${{ github.ref_name }})
 
 on:
   workflow_dispatch:
