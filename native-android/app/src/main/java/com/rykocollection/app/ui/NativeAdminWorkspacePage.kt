@@ -27,6 +27,7 @@ import io.github.jan.supabase.postgrest.query.Count
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
 
+// Egress optimization: keep each admin tab's data requests isolated to that section.
 private val AdminBg = Color(0xFF000000)
 private val AdminPanel = Color(0xFF101015)
 private val AdminCard = Color(0xFF15151B)
