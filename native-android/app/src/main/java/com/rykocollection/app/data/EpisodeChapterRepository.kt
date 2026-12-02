@@ -120,9 +120,9 @@ class EpisodeChapterRepository(context: Context) {
         }.getOrDefault(false)
     }
 
-    suspend fun animeEpisodes(anilistId: Int): EpisodeChapterPage {
+    suspend fun animeEpisodes(anilistId: Int, forceRefresh: Boolean = false): EpisodeChapterPage {
         val key = "anizip:$anilistId"
-        cachedPage(key)?.let { if (isFresh(key)) return it }
+        cachedPage(key)?.let { if (!forceRefresh && isFresh(key)) return it }
         val root = client.get("https://api.ani.zip/v1/episodes") {
             parameter("anilist_id", anilistId)
         }.body<JsonObject>()
@@ -148,10 +148,10 @@ class EpisodeChapterRepository(context: Context) {
         return EpisodeChapterPage(items, total, false).also { save(key, it) }
     }
 
-    suspend fun mangaUpdatesReleases(title: String, page: Int = 0): EpisodeChapterPage {
+    suspend fun mangaUpdatesReleases(title: String, page: Int = 0, forceRefresh: Boolean = false): EpisodeChapterPage {
         val normalized = title.trim().lowercase().replace(Regex("[^a-z0-9]+"), "_").take(80)
         val key = "mangaupdates:$normalized:$page"
-        cachedPage(key)?.let { if (isFresh(key)) return it }
+        cachedPage(key)?.let { if (!forceRefresh && isFresh(key)) return it }
 
         val payload = buildJsonObject {
             put("search", title)
