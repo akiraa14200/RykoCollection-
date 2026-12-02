@@ -57,6 +57,8 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,onSignIn:()->Unit = {}) {
     var showLibraryStatus by remember(id, mangaMode) { mutableStateOf(false) }
     var showOpinionDialog by remember(id) { mutableStateOf(false) }
     var showSignInPrompt by remember(id) { mutableStateOf(false) }
+    var showPlatformDialog by remember(id) { mutableStateOf(false) }
+    var platformChoices by remember(id) { mutableStateOf<List<AniListExternalLink>>(emptyList()) }
     var selectedOpinion by remember(id) { mutableIntStateOf(0) }
     var opinionMessage by remember { mutableStateOf<String?>(null) }
     var savingOpinion by remember { mutableStateOf(false) }
@@ -110,7 +112,16 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,onSignIn:()->Unit = {}) {
         return
     }
     Column(Modifier.fillMaxSize().background(Color.Black)) {
-        EntryHero(item, mangaMode, saved = isSaved, hasOpinion = hasOpinion, onSave = {
+        EntryHero(item, mangaMode, saved = isSaved, hasOpinion = hasOpinion, onReadWatch = {
+            val choices = officialPlatformLinks(item, mangaMode)
+            if (choices.size > 1) {
+                platformChoices = choices
+                showPlatformDialog = true
+            } else {
+                val destination = choices.firstOrNull()?.url ?: googlePlatformSearch(item.title.display, mangaMode)
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(destination))) }
+            }
+        }, onSave = {
             showLibraryStatus = true
         }, onOpinion = {
             val signedIn = BuildConfig.SUPABASE_PUBLISHABLE_KEY.isNotBlank() && runCatching { SupabaseProvider.client.auth.currentUserOrNull() != null }.getOrDefault(false)
@@ -176,6 +187,27 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,onSignIn:()->Unit = {}) {
         }
     }
     selected?.let { CharacterDialog(it){selected=null} }
+
+    if (showPlatformDialog) {
+        AlertDialog(
+            onDismissRequest = { showPlatformDialog = false },
+            containerColor = Color(0xFF191820),
+            title = { Text(if (mangaMode) "Read on" else "Watch on", color = Color.White, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    platformChoices.forEach { link ->
+                        TextButton(onClick = {
+                            showPlatformDialog = false
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.url))) }
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text(link.site.ifBlank { "Open platform" }, color = EAccent)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showPlatformDialog = false }) { Text("Close", color = EMuted) } }
+        )
+    }
 
     if (showSignInPrompt) {
         AlertDialog(
@@ -305,7 +337,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,onSignIn:()->Unit = {}) {
 }
 
 @Composable
-private fun EntryHero(m:AniListDetail,manga:Boolean,saved:Boolean,hasOpinion:Boolean,onSave:()->Unit,onOpinion:()->Unit,onShare:()->Unit) {
+private fun EntryHero(m:AniListDetail,manga:Boolean,saved:Boolean,hasOpinion:Boolean,onReadWatch:()->Unit,onSave:()->Unit,onOpinion:()->Unit,onShare:()->Unit) {
     Box(Modifier.fillMaxWidth().height(276.dp).background(ESurface)){
         AsyncImage(m.bannerImage ?: m.coverImage?.imageUrl,m.title.display,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x44000000),Color(0xFF08080C)))))
@@ -325,6 +357,9 @@ private fun EntryHero(m:AniListDetail,manga:Boolean,saved:Boolean,hasOpinion:Boo
                     TextButton(onClick={
                         context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://anilist.co/" + (if(manga) "manga" else "anime") + "/" + m.id)))
                     }){Text("AniList ↗",color=Color.White,fontSize=9.sp)}
+                    TextButton(onClick=onReadWatch, contentPadding=PaddingValues(horizontal=3.dp, vertical=0.dp)) {
+                        Text(if (manga) "READ ↗" else "WATCH ↗", color=EAccent, fontSize=9.sp, fontWeight=FontWeight.Bold)
+                    }
                 }
             }
         }
@@ -464,4 +499,34 @@ private fun CharacterDialog(edge:AniListCharacterEdge,onClose:()->Unit){
 }
 @Composable private fun EEmpty(text:String){Text(text,color=EMuted,fontSize=12.sp,modifier=Modifier.fillMaxWidth().rykoGlass(12.dp).padding(14.dp))}
 private fun clean(v:String?)=v.orEmpty().replace(Regex("<[^>]*>")," ").replace("&mdash;","—").replace("&amp;","&").replace(Regex("\\s+")," ").trim()
+
+private fun officialPlatformLinks(media: AniListDetail, manga: Boolean): List<AniListExternalLink> {
+    val mangaPlatformHints = listOf(
+        "webtoon", "tapas", "tappytoon", "lezhin", "manta", "pocket comics",
+        "mangaplus", "manga plus", "viz", "k manga", "kodansha", "comikey",
+        "azuki", "bookwalker", "yen press", "seven seas", "j-novel", "crunchyroll"
+    )
+    return media.externalLinks
+        .asSequence()
+        .filter { it.url.startsWith("https://", ignoreCase = true) }
+        .filter { link ->
+            if (!manga) {
+                link.type.equals("STREAMING", ignoreCase = true)
+            } else {
+                link.type.equals("INFO", ignoreCase = true) &&
+                    mangaPlatformHints.any { hint ->
+                        link.site.contains(hint, ignoreCase = true) ||
+                            link.url.contains(hint.replace(" ", ""), ignoreCase = true)
+                    }
+            }
+        }
+        .distinctBy { it.url }
+        .toList()
+}
+
+private fun googlePlatformSearch(title: String, manga: Boolean): String {
+    val query = if (manga) "$title official manga read" else "$title official anime watch"
+    return "https://www.google.com/search?q=" + Uri.encode(query)
+}
+
 private fun countdown(s:Long):String{if(s<=0)return "Soon";val d=s/86400;val h=s%86400/3600;val m=s%3600/60;return if(d>0)"${d}d ${h}h" else if(h>0)"${h}h ${m}m" else "${m}m"}
