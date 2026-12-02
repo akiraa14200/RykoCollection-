@@ -270,10 +270,11 @@ class AniListRepository {
         return request(query, buildJsonObject {}).data?.Page?.media.orEmpty()
     }
 
-    suspend fun popularVideoTrailers(): List<AniListMedia> {
+    suspend fun popularVideoTrailers(page: Int = 1): List<AniListMedia> {
+        val safePage = page.coerceAtLeast(1)
         val query = """
             query {
-              Page(page: 1, perPage: 30) {
+              Page(page: $safePage, perPage: 50) {
                 media(type: ANIME, sort: TRENDING_DESC, isAdult: false) {
                   id title { english romaji native }
                   coverImage { large extraLarge }
