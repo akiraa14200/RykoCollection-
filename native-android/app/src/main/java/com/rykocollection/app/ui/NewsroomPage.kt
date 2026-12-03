@@ -141,7 +141,7 @@ fun NativeNewsroomPage() {
                 OutlinedTextField(value=search,onValueChange={search=it},modifier=Modifier.fillMaxWidth().rykoGlass(16.dp, Color(0xD91B1B1F), 0.22f),singleLine=true,placeholder={Text("Search news, releases, events…",color=NewsMuted)},leadingIcon={Icon(Icons.Default.Search,null,tint=NewsAccent)},colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedBorderColor=NewsAccent,unfocusedBorderColor=Color(0xFF29292F),cursorColor=NewsAccent),shape=RoundedCornerShape(15.dp))
             }
             item { Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).rykoGlass(14.dp, Color(0xB31B1B1F), 0.18f).padding(7.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){categories.forEach{c->FilterChip(selected=category==c,onClick={category=c},label={Text(c,fontSize=10.sp)})}} }
-            if (category == "All" && search.isBlank() && filtered.isNotEmpty()) {
+            if (search.isBlank() && filtered.isNotEmpty()) {
                 item {
                     val featuredStories = filtered.take(6)
                     val carouselState = rememberLazyListState()
