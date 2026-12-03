@@ -244,10 +244,22 @@ class AniListSyncRepository(private val context: Context) {
             }
         } ?: 0.0
         val mutation = """
-            mutation(${'$'}mediaId: Int!, ${'$'}status: MediaListStatus!, ${'$'}score: Float, ${'$'}progress: Int, ${'$'}repeat: Int, ${'$'}notes: String) {
-              SaveMediaListEntry(mediaId: ${'$'}mediaId, status: ${'$'}status, score: ${'$'}score, progress: ${'$'}progress, repeat: ${'$'}repeat, notes: ${'$'}notes) {
-                id updatedAt
-              }
+            mutation(
+              $mediaId: Int!, $status: MediaListStatus!, $score: Float,
+              $progress: Int, $progressVolumes: Int, $repeat: Int,
+              $priority: Int, $isPrivate: Boolean, $hiddenFromStatusLists: Boolean,
+              $notes: String, $customLists: [String: Boolean],
+              $advancedScores: [Float], $startedAt: FuzzyDateInput,
+              $completedAt: FuzzyDateInput
+            ) {
+              SaveMediaListEntry(
+                mediaId: $mediaId, status: $status, score: $score,
+                progress: $progress, progressVolumes: $progressVolumes,
+                repeat: $repeat, priority: $priority, private: $isPrivate,
+                hiddenFromStatusLists: $hiddenFromStatusLists, notes: $notes,
+                customLists: $customLists, advancedScores: $advancedScores,
+                startedAt: $startedAt, completedAt: $completedAt
+              ) { id updatedAt }
             }
         """.trimIndent()
         val variables = buildJsonObject {
@@ -255,9 +267,36 @@ class AniListSyncRepository(private val context: Context) {
             put("status", statusToAni(entry.status))
             put("score", score)
             put("progress", entry.progress)
+            put("progressVolumes", entry.progressVolumes)
             put("repeat", entry.repeatCount)
-            if (entry.notes == null) put("notes", kotlinx.serialization.json.JsonNull)
-            else put("notes", entry.notes)
+            put("priority", entry.priority)
+            put("isPrivate", entry.isPrivate)
+            put("hiddenFromStatusLists", entry.hiddenFromStatusLists)
+            put("notes", entry.notes?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull)
+            put("customLists", buildJsonObject { entry.customLists.forEach { put(it, true) } })
+            put("advancedScores", kotlinx.serialization.json.JsonArray(entry.advancedScores.map { value ->
+                val converted = when (scoreFormat) {
+                    "POINT_10", "POINT_10_DECIMAL" -> value / 10.0
+                    "POINT_5" -> value / 20.0
+                    "POINT_3" -> value / 100.0 * 3.0
+                    else -> value
+                }
+                kotlinx.serialization.json.JsonPrimitive(converted)
+            }))
+            put("startedAt", entry.startedAtYear?.let { year ->
+                buildJsonObject {
+                    put("year", year)
+                    entry.startedAtMonth?.let { put("month", it) }
+                    entry.startedAtDay?.let { put("day", it) }
+                }
+            } ?: kotlinx.serialization.json.JsonNull)
+            put("completedAt", entry.completedAtYear?.let { year ->
+                buildJsonObject {
+                    put("year", year)
+                    entry.completedAtMonth?.let { put("month", it) }
+                    entry.completedAtDay?.let { put("day", it) }
+                }
+            } ?: kotlinx.serialization.json.JsonNull)
         }
         val response: AniSyncMutationEnvelope = client.post(ANI_GRAPHQL) {
             contentType(ContentType.Application.Json)
