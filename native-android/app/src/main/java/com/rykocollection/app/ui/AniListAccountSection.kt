@@ -1,5 +1,7 @@
 package com.rykocollection.app.ui
 
+import com.rykocollection.app.BuildConfig
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
