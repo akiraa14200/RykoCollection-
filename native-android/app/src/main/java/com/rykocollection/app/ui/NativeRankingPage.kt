@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.rykocollection.app.data.SupabaseProvider
-import com.rykocollection.app.data.AniListRankingRepository
+import com.rykocollection.app.data.TenraiRankingRepository
 import com.rykocollection.app.data.AniListRankMedia
 import io.github.jan.supabase.postgrest.from
 import kotlinx.coroutines.launch
@@ -205,14 +205,14 @@ private fun ManhwaRankCard(row: ManhwaRankRow) {
 
 @Composable
 fun NativeRankingPage() {
-    var source by remember { mutableStateOf("AniList") }
+    var source by remember { mutableStateOf("MAL (Tenrai)") }
     Column(Modifier.fillMaxSize().background(Color(0xFF08080C))) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
                 .clip(RoundedCornerShape(16.dp)).background(Color(0xFF19191F)).padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            listOf("AniList", "Ryko Community").forEach { label ->
+            listOf("MAL (Tenrai)", "Ryko Community").forEach { label ->
                 Box(
                     Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
                         .background(if (source == label) Color(0xFF393247) else Color.Transparent)
@@ -225,13 +225,13 @@ fun NativeRankingPage() {
             }
         }
         Box(Modifier.weight(1f)) {
-            if (source == "AniList") AniListRankingContent() else NativeCommunityRankingPage()
+            if (source == "MAL (Tenrai)") TenraiRankingContent() else NativeCommunityRankingPage()
         }
     }
 }
 
 @Composable
-private fun AniListRankingContent() {
+private fun TenraiRankingContent() {
     var manga by remember { mutableStateOf(false) }
     var sort by remember { mutableStateOf("TOP_RATED") }
     var retry by remember { mutableIntStateOf(0) }
@@ -243,9 +243,9 @@ private fun AniListRankingContent() {
         loading = true
         error = null
         try {
-            rows = AniListRankingRepository().rankedMedia(manga, sort)
+            rows = TenraiRankingRepository().rankedMedia(manga, sort)
         } catch (t: Throwable) {
-            error = t.message ?: "AniList rankings could not be loaded."
+            error = t.message ?: "MAL rankings could not be loaded."
         } finally {
             loading = false
         }
@@ -263,10 +263,10 @@ private fun AniListRankingContent() {
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Text("ANILIST COMMUNITY", color = RankAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+                Text("MYANIMELIST COMMUNITY", color = RankAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
                 Text(if (manga) "Top Manga" else "Top Anime", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Ranked using AniList community average scores and popularity.", color = Color(0xFFD4D0DF), fontSize = 11.sp)
-                Text("Ratings are AniList community scores, not your personal score.", color = RankMuted, fontSize = 9.sp)
+                Text("Ranked using MyAnimeList community scores and member counts via Tenrai.", color = Color(0xFFD4D0DF), fontSize = 11.sp)
+                Text("These are MAL community ratings, not your personal rating.", color = RankMuted, fontSize = 9.sp)
             }
         }
         item {
@@ -306,10 +306,10 @@ private fun AniListRankingContent() {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("ANILIST LEADERBOARD", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                    Text(if (sort == "TOP_RATED") "Titles with more than 1,000 list entries" else "Community metadata · Updated from AniList", color = RankMuted, fontSize = 9.sp)
+                    Text("MAL LEADERBOARD", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                    Text(if (sort == "TOP_RATED") "Titles with more than 1,000 list entries" else "Community metadata · Served by Tenrai", color = RankMuted, fontSize = 9.sp)
                 }
-                IconButton(onClick = { retry++ }) { Icon(Icons.Default.Refresh, "Refresh AniList rankings", tint = RankAccent) }
+                IconButton(onClick = { retry++ }) { Icon(Icons.Default.Refresh, "Refresh MAL rankings", tint = RankAccent) }
             }
         }
         if (loading) {
@@ -317,7 +317,7 @@ private fun AniListRankingContent() {
         } else if (error != null) {
             item {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF1B1A22)).padding(18.dp)) {
-                    Text("AniList rankings unavailable", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("MAL rankings unavailable", color = Color.White, fontWeight = FontWeight.Bold)
                     Text(error.orEmpty(), color = RankMuted, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp))
                     TextButton(onClick = { retry++ }) { Text("Try again", color = RankAccent) }
                 }
@@ -326,11 +326,11 @@ private fun AniListRankingContent() {
             item { Text("No ranked titles were returned.", color = RankMuted, modifier = Modifier.fillMaxWidth().padding(24.dp)) }
         } else {
             items(rows, key = { it.id }) { row ->
-                AniListRankCard(row = row, rank = rows.indexOf(row) + 1)
+                MalRankCard(row = row, rank = rows.indexOf(row) + 1)
             }
         }
         item {
-            Text("Source: AniList GraphQL API. Average score is the community rating; popularity is the number of users who have this title on their lists.", color = RankMuted, fontSize = 9.sp, lineHeight = 14.sp)
+            Text("Source: Tenrai API (unofficial MyAnimeList catalogue). Score is the MAL community average; members is the number of MAL users with the title on their lists.", color = RankMuted, fontSize = 9.sp, lineHeight = 14.sp)
         }
     }
 }
