@@ -108,6 +108,7 @@ import com.rykocollection.app.data.CatalogueProvider
 import com.rykocollection.app.data.CatalogueProviderRepository
 import com.rykocollection.app.data.CatalogueProviderStore
 import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.rememberHazeState
@@ -180,7 +181,7 @@ fun RykoApp() {
             if (visitedTabs.contains(MainTab.HOME)) {
                 Box(Modifier.fillMaxSize().rykoPageTransition(tab == MainTab.HOME && selectedEntry == null && extraPage == null).zIndex(if (tab == MainTab.HOME && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.HOME && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
                     CompositionLocalProvider(LocalRykoHazeState provides null) {
-                        Box(Modifier.fillMaxSize()) { NativeHome(mangaMode, catalogueProvider, onEntry = { id, provider -> selectedEntry = id; selectedEntryProvider = provider }, onDiscover = { tab = MainTab.BROWSE; if (!visitedTabs.contains(MainTab.BROWSE)) visitedTabs.add(MainTab.BROWSE) }) }
+                        Box(Modifier.fillMaxSize()) { NativeHome(mangaMode, catalogueProvider, hazeState, onEntry = { id, provider -> selectedEntry = id; selectedEntryProvider = provider }, onDiscover = { tab = MainTab.BROWSE; if (!visitedTabs.contains(MainTab.BROWSE)) visitedTabs.add(MainTab.BROWSE) }) }
                     }
                 }
             }
@@ -240,7 +241,7 @@ fun RykoApp() {
             }
 
             if (tab != MainTab.VIDEO && tab != MainTab.BROWSE) {
-                CompositionLocalProvider(LocalRykoHazeState provides if (tab == MainTab.HOME) null else hazeState) {
+                CompositionLocalProvider(LocalRykoHazeState provides hazeState) {
                 Row(
                         modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
                             .statusBarsPadding().padding(horizontal = 12.dp, vertical = 7.dp)
@@ -282,7 +283,7 @@ fun RykoApp() {
             CompositionLocalProvider(LocalRykoHazeState provides when (tab) {
                     MainTab.BROWSE -> browseHazeState
                     MainTab.VIDEO -> videoHazeState
-                    MainTab.HOME -> null
+                    MainTab.HOME -> hazeState
                     else -> hazeState
                 }) {
                 RykoBottomNavigation(
@@ -396,6 +397,7 @@ private fun RykoBottomNavigation(
 private fun NativeHome(
     mangaMode: Boolean,
     catalogueProvider: CatalogueProvider,
+    hazeState: HazeState,
     onEntry: (Int, String) -> Unit,
     onDiscover: () -> Unit
 ) {
@@ -510,7 +512,7 @@ private fun NativeHome(
     val slides = featured.take(5)
     LazyColumn(
         state = homeListState,
-        modifier = Modifier.fillMaxSize().background(
+        modifier = Modifier.fillMaxSize().hazeSource(hazeState).background(
             Brush.verticalGradient(listOf(Color(0xFF090D12), Color(0xFF08090D), Color.Black), endY = 1500f)
         ),
         contentPadding = PaddingValues(top = 109.dp, bottom = 144.dp),
@@ -800,16 +802,20 @@ private fun HomePortraitCard(media: AniListMedia, modifier: Modifier = Modifier,
 
 @Composable
 private fun HomeSkeletonRows() {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // Static placeholders belong to the vertical Home feed, not nested horizontal
+    // LazyRows. They render immediately and never wait for catalogue/network state.
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         repeat(2) { row ->
-            LazyRow(
-                modifier = Modifier.fillMaxWidth().height(250.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            Row(
+                Modifier.fillMaxWidth().height(214.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(3, key = { "home-skeleton-$row-$it" }, contentType = { "home-skeleton-card" }) {
+                repeat(3) { column ->
                     Column(
-                        Modifier.width(150.dp).clip(RoundedCornerShape(16.dp))
+                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
                             .background(Color(0xFF101820)).padding(7.dp),
                         verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
@@ -817,8 +823,10 @@ private fun HomeSkeletonRows() {
                             Modifier.fillMaxWidth().aspectRatio(3f / 4f)
                                 .clip(RoundedCornerShape(11.dp)).background(Color(0xFF24313A))
                         )
-                        Box(Modifier.fillMaxWidth(0.86f).height(11.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF293640)))
-                        Box(Modifier.fillMaxWidth(0.38f).height(8.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF202C35)))
+                        Box(Modifier.fillMaxWidth(if ((row + column) % 2 == 0) 0.86f else 0.72f)
+                            .height(11.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF293640)))
+                        Box(Modifier.fillMaxWidth(0.38f).height(8.dp)
+                            .clip(RoundedCornerShape(5.dp)).background(Color(0xFF202C35)))
                     }
                 }
             }
