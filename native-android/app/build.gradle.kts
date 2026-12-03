@@ -5,14 +5,15 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-// Public catalogue requests use the Cloudflare proxy. Authenticated requests
-// remain authenticated; the Worker bypasses caching for all private endpoints.
 val supabaseUrl = providers.gradleProperty("SUPABASE_URL").orNull?.takeIf { it.isNotBlank() }
     ?: providers.environmentVariable("SUPABASE_URL").orNull?.takeIf { it.isNotBlank() }
     ?: "https://rykocollection-egress-cache.rykocollection.workers.dev"
 val supabasePublishableKey = providers.gradleProperty("SUPABASE_PUBLISHABLE_KEY").orNull?.takeIf { it.isNotBlank() }
     ?: providers.environmentVariable("SUPABASE_PUBLISHABLE_KEY").orNull?.takeIf { it.isNotBlank() }
     ?: "sb_publishable_XrJYTYAGNjlfPsWlP1SfUg_-yr9HBrq"
+val anilistClientId = providers.gradleProperty("ANILIST_CLIENT_ID").orNull?.takeIf { it.isNotBlank() }
+    ?: providers.environmentVariable("ANILIST_CLIENT_ID").orNull?.takeIf { it.isNotBlank() }
+    ?: ""
 
 android {
     namespace = "com.rykocollection.app"
@@ -27,23 +28,16 @@ android {
 
         buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"$supabasePublishableKey\"")
+        buildConfigField("String", "ANILIST_CLIENT_ID", "\"$anilistClientId\"")
     }
 
-    buildFeatures {
-        compose = true
-        buildConfig = true
-    }
-
+    buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-    packaging {
-        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
-    }
+    kotlinOptions { jvmTarget = "17" }
+    packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 }
 
 dependencies {
@@ -61,14 +55,12 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
-
-    // Source-backed backdrop blur, compatible with the current Android build toolchain.
     implementation("dev.chrisbanes.haze:haze:1.7.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
-
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("com.pierfrancescosoffritti.androidyoutubeplayer:core:13.0.0")
 
+    implementation("androidx.security:security-crypto:1.1.0")
     implementation(platform("io.github.jan-tennert.supabase:bom:3.5.0"))
     implementation("io.github.jan-tennert.supabase:auth-kt")
     implementation("io.github.jan-tennert.supabase:postgrest-kt")
