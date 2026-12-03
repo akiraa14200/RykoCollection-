@@ -129,8 +129,6 @@ fun AniListAccountSection() {
     var token by remember { mutableStateOf(AniListAuthStore.token(context)) }
     var viewer by remember { mutableStateOf<AniAccountViewer?>(null) }
     var loading by remember { mutableStateOf(false) }
-    var syncing by remember { mutableStateOf(false) }
-    var syncMessage by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(lifecycleOwner) {
@@ -147,23 +145,15 @@ fun AniListAccountSection() {
     LaunchedEffect(token, refresh) {
         viewer = null
         error = null
-        syncMessage = null
         val activeToken = token ?: return@LaunchedEffect
         loading = true
         try {
             viewer = loadAniListViewer(activeToken)
             loading = false
-            syncing = true
-            syncMessage = try {
-                AniListSyncRepository(context).sync().summary
-            } catch (t: Throwable) {
-                "Library sync could not finish: ${t.message ?: "Please retry."}"
-            }
         } catch (t: Throwable) {
             error = t.message ?: "Could not load your AniList profile."
         } finally {
             loading = false
-            syncing = false
         }
     }
 
@@ -174,7 +164,7 @@ fun AniListAccountSection() {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("ANILIST CONNECTION", color = AniAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("Sync your anime & manga", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("Connect your AniList profile", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
             Text("AniList", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
         }
@@ -203,23 +193,12 @@ fun AniListAccountSection() {
                         token = null
                         viewer = null
                         error = null
-                        syncMessage = null
-                    }) { Text("Disconnect", color = Color(0xFFFFA6AE), fontSize = 11.sp) }
+                                    }) { Text("Disconnect", color = Color(0xFFFFA6AE), fontSize = 11.sp) }
                 }
-                Text("Your AniList anime and manga lists sync with entries saved through the AniList provider only.", color = AniMuted, fontSize = 10.sp, lineHeight = 15.sp)
-                syncMessage?.let { Text(it, color = if (it.startsWith("AniList sync complete")) Color(0xFF8DDBA4) else Color(0xFFFFD18A), fontSize = 10.sp, lineHeight = 15.sp) }
-                Button(
-                    onClick = { refresh++ },
-                    enabled = !syncing,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0x332D8B57), contentColor = Color.White)
-                ) {
-                    if (syncing) CircularProgressIndicator(Modifier.size(15.dp), color = Color.White, strokeWidth = 2.dp)
-                    else Text("Sync now")
-                }
+                Text("Your AniList profile is connected. Personal list import and write-back are not enabled.", color = AniMuted, fontSize = 10.sp, lineHeight = 15.sp)
             }
             else -> {
-                Text("Connect your AniList account to enable personal anime and manga list features. Ryko login remains separate.", color = AniMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                Text("Connect your AniList account to link your profile with RykoCollection. No separate Ryko login is required.", color = AniMuted, fontSize = 11.sp, lineHeight = 16.sp)
                 if (BuildConfig.ANILIST_CLIENT_ID.isBlank()) {
                     Text("AniList app registration is required before connecting. Add ANILIST_CLIENT_ID to the Android build configuration.", color = Color(0xFFFFD18A), fontSize = 10.sp, lineHeight = 15.sp)
                     Button(onClick = {
