@@ -241,7 +241,7 @@ private suspend fun fetchAccountDashboard(token: String): AccountViewer = withCo
 }
 
 @Composable
-fun AniListAccountDashboard(onEntry: (Int, Boolean) -> Unit) {
+fun AniListAccountDashboard(isActive: Boolean = true, onEntry: (Int, Boolean) -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var token by remember { mutableStateOf(AniListAuthStore.token(context)) }
@@ -263,15 +263,15 @@ fun AniListAccountDashboard(onEntry: (Int, Boolean) -> Unit) {
         showCalendar = prefs.getBoolean("show_calendar", true)
     }
 
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
+    DisposableEffect(lifecycleOwner, isActive) {
+        val observer = if (isActive) LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 token = AniListAuthStore.token(context)
                 refresh++
             }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        } else null
+        observer?.let(lifecycleOwner.lifecycle::addObserver)
+        onDispose { observer?.let(lifecycleOwner.lifecycle::removeObserver) }
     }
 
     LaunchedEffect(token, refresh) {
@@ -292,7 +292,7 @@ fun AniListAccountDashboard(onEntry: (Int, Boolean) -> Unit) {
     }
 
     if (token == null) {
-        AniListAccountSection()
+        AniListAccountSection(isActive = isActive)
         return
     }
 
