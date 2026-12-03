@@ -179,31 +179,31 @@ class AniListSyncRepository(private val context: Context) {
                         LibraryStore.save(context, remoteEntry.toLibraryEntry(localType, scoreFormat))
                         imported++
                     } else {
-                        val baseRemoteTime = localEntry.remoteUpdatedAt
-                        val localChanged = localEntry.updatedAt > baseRemoteTime * 1000L
-                        val remoteChanged = remoteEntry.updatedAt > baseRemoteTime
-                        val localTime = localEntry.updatedAt
-                        val remoteTime = remoteEntry.updatedAt * 1000L
-                        when {
-                            !localChanged && remoteChanged -> {
+                        when (AniListSyncPolicy.decide(
+                            baseRemoteTime = localEntry.remoteUpdatedAt,
+                            localUpdatedAt = localEntry.updatedAt,
+                            remoteUpdatedAt = remoteEntry.updatedAt
+                        )) {
+                            AniListSyncDecision.NO_CHANGE -> Unit
+                            AniListSyncDecision.IMPORT_REMOTE -> {
                                 LibraryStore.save(context, remoteEntry.toLibraryEntry(localType, scoreFormat, localEntry.savedAt))
                                 imported++
                             }
-                            localChanged && !remoteChanged -> {
+                            AniListSyncDecision.UPLOAD_LOCAL -> {
                                 val saved = saveEntry(client, token, localEntry, scoreFormat, listOptions)
                                 markSyncedIfUnchanged(localType, localEntry, saved)
                                 uploaded++
                             }
-                            localChanged && remoteChanged -> {
+                            AniListSyncDecision.CONFLICT_UPLOAD_LOCAL -> {
                                 conflicts++
-                                if (localTime >= remoteTime) {
-                                    val saved = saveEntry(client, token, localEntry, scoreFormat, listOptions)
-                                    markSyncedIfUnchanged(localType, localEntry, saved)
-                                    uploaded++
-                                } else {
-                                    LibraryStore.save(context, remoteEntry.toLibraryEntry(localType, scoreFormat, localEntry.savedAt))
-                                    imported++
-                                }
+                                val saved = saveEntry(client, token, localEntry, scoreFormat, listOptions)
+                                markSyncedIfUnchanged(localType, localEntry, saved)
+                                uploaded++
+                            }
+                            AniListSyncDecision.CONFLICT_IMPORT_REMOTE -> {
+                                conflicts++
+                                LibraryStore.save(context, remoteEntry.toLibraryEntry(localType, scoreFormat, localEntry.savedAt))
+                                imported++
                             }
                         }
                     }
