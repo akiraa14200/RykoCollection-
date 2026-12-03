@@ -22,7 +22,7 @@ object LibraryMigration {
         val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getBoolean(KEY_V1_COMPLETE, false)) return@withContext 0
 
-        val legacyEntries = LibraryStore.entries(appContext)
+        val legacyEntries = LibraryStore.legacyEntries(appContext)
         val entities = legacyEntries.map { entry ->
             LibraryEntryEntity(
                 mediaType = entry.type,
