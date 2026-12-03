@@ -124,9 +124,13 @@ class AniListSyncRepository(private val context: Context) {
         val dao = LibraryDatabase.get(context).aniListSyncConflictDao()
         val conflict = dao.pending().firstOrNull { it.id == conflictId } ?: return false
         val savedLocalSnapshot = Json.decodeFromString<LibraryEntry>(conflict.localSnapshotJson)
-        val local = LibraryStore.entries(context, conflict.mediaType).firstOrNull {
+        val currentLocal = LibraryStore.entries(context, conflict.mediaType).firstOrNull {
             it.provider.equals(conflict.provider, true) && it.providerId == conflict.providerId
-        } ?: savedLocalSnapshot
+        }
+        if (currentLocal != null && currentLocal.updatedAt != savedLocalSnapshot.updatedAt) {
+            throw IllegalStateException("This entry changed again. Sync once more before resolving this conflict.")
+        }
+        val local = currentLocal ?: savedLocalSnapshot
         if (keepLocal) {
             val token = AniListAuthStore.token(context) ?: throw IllegalStateException("Connect AniList before resolving conflicts.")
             val client = newClient()
@@ -135,7 +139,9 @@ class AniListSyncRepository(private val context: Context) {
                 val options = viewer.mediaListOptions
                 val listOptions = if (local.type == "Anime") options?.animeList else options?.mangaList
                 val saved = saveEntry(client, token, local, options?.scoreFormat ?: local.scoreFormat, listOptions)
-                markSyncedIfUnchanged(local.type, local, saved)
+                if (!markSyncedIfUnchanged(local.type, local, saved)) {
+                    throw IllegalStateException("The local entry changed while resolving. The conflict has been kept.")
+                }
             } finally { client.close() }
         } else {
             LibraryStore.save(context, Json.decodeFromString<LibraryEntry>(conflict.remoteSnapshotJson))
@@ -301,21 +307,21 @@ class AniListSyncRepository(private val context: Context) {
         localType: String,
         snapshot: LibraryEntry,
         saved: AniSyncSavedEntry
-    ) {
+    ): Boolean {
         val current = LibraryStore.entries(context, localType).firstOrNull {
             it.provider.equals("AniList", true) && it.providerId == snapshot.providerId
-        } ?: return
-        if (current.updatedAt == snapshot.updatedAt) {
-            LibraryStore.save(
-                context,
-                current.copy(
-                    updatedAt = saved.updatedAt * 1000L,
-                    remoteUpdatedAt = saved.updatedAt,
-                    lastSyncedAt = System.currentTimeMillis(),
-                    anilistEntryId = saved.id
-                )
+        } ?: return false
+        if (current.updatedAt != snapshot.updatedAt) return false
+        LibraryStore.save(
+            context,
+            current.copy(
+                updatedAt = saved.updatedAt * 1000L,
+                remoteUpdatedAt = saved.updatedAt,
+                lastSyncedAt = System.currentTimeMillis(),
+                anilistEntryId = saved.id
             )
-        }
+        )
+        return true
     }
 
     private suspend fun deleteEntry(client: HttpClient, token: String, entryId: Int) {
