@@ -45,6 +45,9 @@ class MainActivity : ComponentActivity() {
             val roomReady = LibraryStore.initialize(applicationContext)
             if (!roomReady) {
                 Log.w("RykoLibrary", "Room is unavailable. The app is showing the preserved legacy Library for this session.")
+            } else {
+                runCatching { com.rykocollection.app.ui.AniListSyncScheduler.schedule(applicationContext) }
+                    .onFailure { Log.w("RykoAniList", "Could not schedule periodic AniList sync.", it) }
             }
 
             setContent {
