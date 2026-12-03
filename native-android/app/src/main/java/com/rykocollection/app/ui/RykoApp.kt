@@ -179,8 +179,10 @@ fun RykoApp() {
 
             // Keep visited tabs composed while hidden so their data and scroll state survive tab changes.
             if (visitedTabs.contains(MainTab.HOME)) {
-                Box(Modifier.fillMaxSize().hazeSource(hazeState).rykoPageTransition(tab == MainTab.HOME && selectedEntry == null && extraPage == null).zIndex(if (tab == MainTab.HOME && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.HOME && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
-                    Box(Modifier.fillMaxSize()) { NativeHome(mangaMode, catalogueProvider, onEntry = { id, provider -> selectedEntry = id; selectedEntryProvider = provider }, onDiscover = { tab = MainTab.BROWSE; if (!visitedTabs.contains(MainTab.BROWSE)) visitedTabs.add(MainTab.BROWSE) }) }
+                Box(Modifier.fillMaxSize().rykoPageTransition(tab == MainTab.HOME && selectedEntry == null && extraPage == null).zIndex(if (tab == MainTab.HOME && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.HOME && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
+                    CompositionLocalProvider(LocalRykoHazeState provides null) {
+                        Box(Modifier.fillMaxSize()) { NativeHome(mangaMode, catalogueProvider, onEntry = { id, provider -> selectedEntry = id; selectedEntryProvider = provider }, onDiscover = { tab = MainTab.BROWSE; if (!visitedTabs.contains(MainTab.BROWSE)) visitedTabs.add(MainTab.BROWSE) }) }
+                    }
                 }
             }
             if (visitedTabs.contains(MainTab.BROWSE)) {
@@ -239,6 +241,7 @@ fun RykoApp() {
             }
 
             if (tab != MainTab.VIDEO && tab != MainTab.BROWSE) {
+                CompositionLocalProvider(LocalRykoHazeState provides if (tab == MainTab.HOME) null else hazeState) {
                 Row(
                         modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
                             .statusBarsPadding().padding(horizontal = 12.dp, vertical = 7.dp)
@@ -272,6 +275,7 @@ fun RykoApp() {
                             }
                         }
                     }
+                }
             }
 
 
@@ -279,6 +283,7 @@ fun RykoApp() {
             CompositionLocalProvider(LocalRykoHazeState provides when (tab) {
                     MainTab.BROWSE -> browseHazeState
                     MainTab.VIDEO -> videoHazeState
+                    MainTab.HOME -> null
                     else -> hazeState
                 }) {
                 RykoBottomNavigation(
@@ -513,7 +518,7 @@ private fun NativeHome(
         verticalArrangement = Arrangement.spacedBy(22.dp)
     ) {
         if (slides.isNotEmpty()) {
-            item(key = "home_featured_carousel") {
+            item(key = "home_featured_carousel", contentType = "home-featured") {
                 val pagerState = rememberPagerState(pageCount = { slides.size })
                 LaunchedEffect(slides.size, mangaMode, catalogueProvider) {
                     if (slides.size > 1) while (true) {
@@ -563,10 +568,10 @@ private fun NativeHome(
                 }
             }
         } else if (loading) {
-            item { FeaturedSkeleton() }
+            item(key = "home_featured_skeleton", contentType = "home-featured-skeleton") { FeaturedSkeleton() }
         }
 
-        item(key = "home_genre_filter") {
+        item(key = "home_genre_filter", contentType = "home-genre-filter") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -590,7 +595,7 @@ private fun NativeHome(
         categories.forEach { category ->
             val genreItems = filteredCategories[category].orEmpty()
             val shown = genreItems.take(shownCounts[category] ?: 6)
-            item(key = "section_${category}_header") {
+            item(key = "section_${category}_header", contentType = "home-section-header") {
                 Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
                     HomeSectionTitle(category, "${genreItems.size} TITLES")
                     if (category == "New Releases") {
@@ -615,7 +620,24 @@ private fun NativeHome(
             val topRowItems = batches.flatMap { it.take(3) }
             val bottomRowItems = batches.flatMap { it.drop(3).take(3) }
             if (topRowItems.isNotEmpty() || bottomRowItems.isNotEmpty()) {
-                item(key = "section_${category}_independent_horizontal_rows") {
+                item(key = "section_${category}_independent_horizontal_rows", contentType = "home-category-rows") {
+                    val bottomRowState = rememberLazyListState()
+                    LaunchedEffect(bottomRowState, bottomRowItems.size, genreItems.size, shownCounts[category]) {
+                        if (shown.size < genreItems.size) {
+                            snapshotFlow {
+                                val layout = bottomRowState.layoutInfo
+                                val sentinel = layout.visibleItemsInfo.firstOrNull { it.index == bottomRowItems.size }
+                                sentinel != null && sentinel.offset + sentinel.size <= layout.viewportEndOffset
+                            }.collect { reachedEnd ->
+                                if (reachedEnd) {
+                                    val current = shownCounts[category] ?: 6
+                                    if (current < genreItems.size) {
+                                        shownCounts = shownCounts + (category to (current + 6).coerceAtMost(genreItems.size))
+                                    }
+                                }
+                            }
+                        }
+                    }
                     Column(
                         Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -633,6 +655,7 @@ private fun NativeHome(
                             }
                         }
                         LazyRow(
+                            state = bottomRowState,
                             modifier = Modifier.fillMaxWidth().height(250.dp),
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -645,14 +668,7 @@ private fun NativeHome(
                             }
                             if (shown.size < genreItems.size) {
                                 item(key = "section_${category}_horizontal_load_more") {
-                                    Box(
-                                        Modifier.width(72.dp).height(240.dp).onGloballyPositioned {
-                                            val current = shownCounts[category] ?: 6
-                                            if (current < genreItems.size) {
-                                                shownCounts = shownCounts + (category to (current + 6).coerceAtMost(genreItems.size))
-                                            }
-                                        }
-                                    )
+                                    Box(Modifier.width(96.dp).height(240.dp))
                                 }
                             }
                         }
@@ -675,7 +691,7 @@ private fun NativeHome(
         }
 
         if (!mangaMode && videos.isNotEmpty()) {
-            item(key = "home_trailers") {
+            item(key = "home_trailers", contentType = "home-trailer-section") {
                 Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
                     HomeSectionTitle("Watch trailers", "OFFICIAL YOUTUBE VIDEOS")
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -704,7 +720,7 @@ private fun NativeHome(
                 }
             }
         }
-        error?.let { message -> item(key = "home_error") { Text(message, color = Color(0xFFFF9C9C), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 18.dp)) } }
+        error?.let { message -> item(key = "home_error", contentType = "home-error") { Text(message, color = Color(0xFFFF9C9C), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 18.dp)) } }
     }
 }
 
