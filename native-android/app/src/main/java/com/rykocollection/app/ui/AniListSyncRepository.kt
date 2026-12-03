@@ -149,7 +149,7 @@ class AniListSyncRepository(private val context: Context) {
                 }
 
                 // Local AniList entries absent remotely are new local additions.
-                localEntries.filter { it.providerId.toIntOrNull() !in remoteByMediaId.keys }.forEach { entry ->
+                localEntries.filter { entry -> entry.providerId.toInt() !in remoteByMediaId.keys }.forEach { entry ->
                     val serverUpdatedAt = saveEntry(client, token, entry, scoreFormat)
                     markSyncedIfUnchanged(localType, entry, serverUpdatedAt)
                     uploaded++
