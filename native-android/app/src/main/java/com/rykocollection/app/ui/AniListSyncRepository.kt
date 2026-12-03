@@ -12,6 +12,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -37,9 +38,14 @@ data class AniListSyncResult(val imported: Int, val uploaded: Int, val conflicts
 @Serializable private data class AniSyncList(val entries: List<AniSyncEntry> = emptyList())
 @Serializable private data class AniSyncEntry(
     val id: Int, val mediaId: Int, val status: String? = null, val score: Double? = null,
-    val progress: Int = 0, val repeat: Int = 0, val notes: String? = null,
+    val progress: Int = 0, val progressVolumes: Int = 0, val advancedScores: List<Double> = emptyList(),
+    val repeat: Int = 0, val notes: String? = null, val priority: Int = 0,
+    @SerialName("private") val isPrivate: Boolean = false,
+    val hiddenFromStatusLists: Boolean = false, val customLists: List<String> = emptyList(),
+    val startedAt: AniSyncFuzzyDate? = null, val completedAt: AniSyncFuzzyDate? = null,
     val updatedAt: Long = 0, val media: AniSyncMedia
 )
+@Serializable private data class AniSyncFuzzyDate(val year: Int? = null, val month: Int? = null, val day: Int? = null)
 @Serializable private data class AniSyncMedia(
     val id: Int, val type: String? = null, val title: AniSyncTitle,
     val coverImage: AniSyncCover? = null, val format: String? = null,
@@ -232,7 +238,8 @@ class AniListSyncRepository(private val context: Context) {
             query(${'$'}userId: Int!, ${'$'}type: MediaType!, ${'$'}chunk: Int!, ${'$'}perChunk: Int!) {
               MediaListCollection(userId: ${'$'}userId, type: ${'$'}type, chunk: ${'$'}chunk, perChunk: ${'$'}perChunk) {
                 lists { entries {
-                  id mediaId status score progress repeat notes updatedAt
+                  id mediaId status score advancedScores progress progressVolumes repeat private hiddenFromStatusLists
+                  priority notes customLists updatedAt startedAt { year month day } completedAt { year month day }
                   media { id type title { english romaji native } coverImage { large extraLarge } format episodes chapters genres }
                 } }
                 hasNextChunk
@@ -281,7 +288,14 @@ class AniListSyncRepository(private val context: Context) {
         total = (if (localType == "Manga") media.chapters else media.episodes) ?: 0,
         savedAt = savedAtOverride ?: updatedAt * 1000L, genres = media.genres, provider = "AniList",
         providerId = media.id.toString(), score = scoreTo100(score, scoreFormat), notes = notes,
-        repeatCount = repeat, updatedAt = updatedAt * 1000L
+        repeatCount = repeat, updatedAt = updatedAt * 1000L,
+        progressVolumes = progressVolumes,
+        advancedScores = advancedScores.mapNotNull { scoreTo100(it, scoreFormat) },
+        startedAtYear = startedAt?.year, startedAtMonth = startedAt?.month, startedAtDay = startedAt?.day,
+        completedAtYear = completedAt?.year, completedAtMonth = completedAt?.month, completedAtDay = completedAt?.day,
+        priority = priority, isPrivate = isPrivate, hiddenFromStatusLists = hiddenFromStatusLists,
+        customLists = customLists, anilistEntryId = id, scoreFormat = scoreFormat,
+        remoteUpdatedAt = updatedAt, lastSyncedAt = System.currentTimeMillis()
     )
 
     private fun statusFromAni(status: String?, type: String): String = when (status) {
