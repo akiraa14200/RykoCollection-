@@ -67,6 +67,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -148,41 +149,62 @@ fun RykoApp() {
 
             // Keep visited tabs composed while hidden so their data and scroll state survive tab changes.
             if (visitedTabs.contains(MainTab.HOME)) {
-                Box(Modifier.fillMaxSize().hazeSource(hazeState).graphicsLayer { alpha = if (tab == MainTab.HOME && selectedEntry == null && extraPage == null) 1f else 0f }.zIndex(if (tab == MainTab.HOME && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.HOME && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
+                Box(Modifier.fillMaxSize().hazeSource(hazeState).rykoPageTransition(tab == MainTab.HOME && selectedEntry == null && extraPage == null).zIndex(if (tab == MainTab.HOME && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.HOME && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
                     Box(Modifier.fillMaxSize()) { NativeHome(mangaMode, catalogueProvider, onEntry = { id, provider -> selectedEntry = id; selectedEntryProvider = provider }) }
                 }
             }
             if (visitedTabs.contains(MainTab.BROWSE)) {
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (tab == MainTab.BROWSE && selectedEntry == null && extraPage == null) 1f else 0f }.zIndex(if (tab == MainTab.BROWSE && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.BROWSE && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
+                Box(Modifier.fillMaxSize().rykoPageTransition(tab == MainTab.BROWSE && selectedEntry == null && extraPage == null).zIndex(if (tab == MainTab.BROWSE && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.BROWSE && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
                     CompositionLocalProvider(LocalRykoHazeState provides browseHazeState) {
                         Box(Modifier.fillMaxSize()) { BrowsePage(mangaMode, catalogueProvider, onEntry = { id, provider -> selectedEntry = id; selectedEntryProvider = provider }) }
                     }
                 }
             }
             if (visitedTabs.contains(MainTab.VIDEO)) {
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (tab == MainTab.VIDEO && selectedEntry == null && extraPage == null) 1f else 0f }.zIndex(if (tab == MainTab.VIDEO && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.VIDEO && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
+                Box(Modifier.fillMaxSize().rykoPageTransition(tab == MainTab.VIDEO && selectedEntry == null && extraPage == null).zIndex(if (tab == MainTab.VIDEO && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.VIDEO && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
                     CompositionLocalProvider(LocalRykoHazeState provides videoHazeState) {
                         NativeRykoTube()
                     }
                 }
             }
             if (visitedTabs.contains(MainTab.LIBRARY)) {
-                Box(Modifier.fillMaxSize().hazeSource(hazeState).graphicsLayer { alpha = if (tab == MainTab.LIBRARY && selectedEntry == null && extraPage == null) 1f else 0f }.zIndex(if (tab == MainTab.LIBRARY && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.LIBRARY && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
+                Box(Modifier.fillMaxSize().hazeSource(hazeState).rykoPageTransition(tab == MainTab.LIBRARY && selectedEntry == null && extraPage == null).zIndex(if (tab == MainTab.LIBRARY && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.LIBRARY && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
                     Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativeLibraryPage(refreshToken = libraryRefreshToken, onOpenEntry = { entry -> selectedEntry = entry.id; selectedEntryProvider = entry.provider; mangaMode = entry.type == "Manga" }) }
                 }
             }
             if (visitedTabs.contains(MainTab.ACCOUNT)) {
-                Box(Modifier.fillMaxSize().hazeSource(hazeState).graphicsLayer { alpha = if (tab == MainTab.ACCOUNT && selectedEntry == null && extraPage == null) 1f else 0f }.zIndex(if (tab == MainTab.ACCOUNT && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.ACCOUNT && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
+                Box(Modifier.fillMaxSize().hazeSource(hazeState).rykoPageTransition(tab == MainTab.ACCOUNT && selectedEntry == null && extraPage == null).zIndex(if (tab == MainTab.ACCOUNT && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.ACCOUNT && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
                     Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativeAccountPage { id, isManga -> selectedEntry = id; selectedEntryProvider = "AniList"; mangaMode = isManga } }
                 }
             }
 
-            if (selectedEntry != null) Box(Modifier.fillMaxSize().hazeSource(hazeState)) { Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); EntryDetails(selectedEntry!!, mangaMode, selectedEntryProvider) { selectedEntry = null; tab = MainTab.ACCOUNT } } }
-            else when (extraPage) {
-                ExtraPage.TRENDING -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) { Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativeRankingPage() } }
-                ExtraPage.NEWS -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) { Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativeNewsroomPage() } }
-                ExtraPage.SETTINGS -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) { Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); CatalogueSettingsPage(onProviderChanged = { catalogueProvider = it }) } }
-                null -> Unit
+            androidx.compose.animation.AnimatedContent(
+                targetState = selectedEntry to extraPage,
+                transitionSpec = {
+                    androidx.compose.animation.fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                        androidx.compose.animation.slideInHorizontally(tween(240)) { it / 16 } togetherWith
+                        androidx.compose.animation.fadeOut(tween(160))
+                },
+                label = "rykoPageNavigation"
+            ) { state ->
+                val (entryId, page) = state
+                when {
+                    entryId != null -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
+                        Column(Modifier.fillMaxSize()) {
+                            Spacer(Modifier.height(109.dp))
+                            EntryDetails(entryId, mangaMode, selectedEntryProvider) { selectedEntry = null; tab = MainTab.ACCOUNT }
+                        }
+                    }
+                    page == ExtraPage.TRENDING -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
+                        Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativeRankingPage() }
+                    }
+                    page == ExtraPage.NEWS -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
+                        Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativeNewsroomPage() }
+                    }
+                    page == ExtraPage.SETTINGS -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
+                        Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); CatalogueSettingsPage(onProviderChanged = { catalogueProvider = it }) }
+                    }
+                }
             }
 
             if (tab != MainTab.VIDEO && tab != MainTab.BROWSE) {
@@ -255,6 +277,31 @@ fun RykoApp() {
 }
 }
 
+
+@Composable
+private fun Modifier.rykoPageTransition(visible: Boolean): Modifier {
+    val alpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = tween(230, easing = FastOutSlowInEasing),
+        label = "rykoPageAlpha"
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (visible) 1f else 0.985f,
+        animationSpec = tween(230, easing = FastOutSlowInEasing),
+        label = "rykoPageScale"
+    )
+    val slide by animateFloatAsState(
+        targetValue = if (visible) 0f else 14f,
+        animationSpec = tween(230, easing = FastOutSlowInEasing),
+        label = "rykoPageSlide"
+    )
+    return this.graphicsLayer {
+        this.alpha = alpha
+        scaleX = scale
+        scaleY = scale
+        translationX = slide
+    }
+}
 
 @Composable
 private fun RykoBottomNavigation(
