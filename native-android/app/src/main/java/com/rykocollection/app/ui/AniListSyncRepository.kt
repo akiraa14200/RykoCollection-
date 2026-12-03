@@ -28,10 +28,11 @@ private const val ANI_GRAPHQL = "https://graphql.anilist.co"
     val MediaListCollection: AniSyncCollection? = null,
 )
 
-@Serializable private data class AniSyncMutationData(val SaveMediaListEntry: AniSyncSavedEntry? = null)
+@Serializable private data class AniSyncMutationData(val SaveMediaListEntry: AniSyncSavedEntry? = null, val DeleteMediaListEntry: AniSyncDeleted? = null)
+@Serializable private data class AniSyncDeleted(val deleted: Boolean = false)
 @Serializable private data class AniSyncMutationEnvelope(val data: AniSyncMutationData? = null, val errors: List<AniSyncError> = emptyList())
 @Serializable private data class AniSyncSavedEntry(val id: Int = 0, val updatedAt: Long = 0)
-data class AniListSyncResult(val imported: Int, val uploaded: Int, val conflicts: Int)
+data class AniListSyncResult(val imported: Int, val uploaded: Int, val conflicts: Int, val failedDeletions: Int = 0)
 @Serializable private data class AniSyncViewer(val id: Int, val mediaListOptions: AniSyncListOptions? = null)
 @Serializable private data class AniSyncListOptions(val scoreFormat: String? = null)
 @Serializable private data class AniSyncCollection(val lists: List<AniSyncList> = emptyList(), val hasNextChunk: Boolean = false)
@@ -108,6 +109,7 @@ class AniListSyncRepository(private val context: Context) {
             var imported = 0
             var uploaded = 0
             var conflicts = 0
+            var failedDeletions = 0
 
             // Fetch each complete remote list before changing local data. This is
             // important: importing first can erase a newer local edit before it
@@ -160,8 +162,33 @@ class AniListSyncRepository(private val context: Context) {
                     markSyncedIfUnchanged(localType, entry, serverUpdatedAt)
                     uploaded++
                 }
+
+                // Process durable local deletion records only after the complete
+                // remote list is fetched, so we can resolve media IDs to AniList
+                // list-entry IDs safely. Failed deletes remain queued for retry.
+                val database = com.rykocollection.app.data.LibraryDatabase.get(context)
+                val deletionDao = database.aniListDeletionDao()
+                deletionDao.pending()
+                    .filter { it.mediaType == localType && it.provider.equals("AniList", true) }
+                    .forEach { deletion ->
+                        try {
+                            val mediaId = deletion.providerId.toIntOrNull()
+                            val remoteEntryId = deletion.anilistEntryId
+                                ?: mediaId?.let { remoteByMediaId[it]?.id }
+                            if (remoteEntryId != null) {
+                                deleteEntry(client, token, remoteEntryId)
+                            }
+                            // If it is already absent remotely, the desired state
+                            // is already reached and the tombstone can be cleared.
+                            deletionDao.complete(deletion.id)
+                        } catch (error: Throwable) {
+                            if (error is kotlinx.coroutines.CancellationException) throw error
+                            deletionDao.recordFailure(deletion.id, error.message ?: "AniList deletion failed")
+                            failedDeletions++
+                        }
+                    }
             }
-            return AniListSyncResult(imported, uploaded, conflicts)
+            return AniListSyncResult(imported, uploaded, conflicts, failedDeletions)
         } finally {
             client.close()
         }
@@ -179,6 +206,24 @@ class AniListSyncRepository(private val context: Context) {
         } ?: return
         if (current.updatedAt == snapshot.updatedAt) {
             LibraryStore.save(context, current.copy(updatedAt = serverUpdatedAt * 1000L))
+        }
+    }
+
+    private suspend fun deleteEntry(client: HttpClient, token: String, entryId: Int) {
+        val mutation = """
+            mutation($id: Int!) {
+              DeleteMediaListEntry(id: $id) { deleted }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject { put("id", entryId) }
+        val response: AniSyncMutationEnvelope = client.post(ANI_GRAPHQL) {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $token")
+            setBody(AniSyncRequest(mutation, variables))
+        }.body()
+        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        if (response.data?.DeleteMediaListEntry?.deleted != true) {
+            throw IllegalStateException("AniList did not confirm deleting list entry $entryId.")
         }
     }
 
