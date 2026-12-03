@@ -84,7 +84,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -627,7 +626,10 @@ private fun NativeHome(
                             snapshotFlow {
                                 val layout = bottomRowState.layoutInfo
                                 val sentinel = layout.visibleItemsInfo.firstOrNull { it.index == bottomRowItems.size }
-                                sentinel != null && sentinel.offset + sentinel.size <= layout.viewportEndOffset
+                                val userSwiped = bottomRowState.firstVisibleItemIndex > 0 ||
+                                    bottomRowState.firstVisibleItemScrollOffset > 0
+                                userSwiped && sentinel != null &&
+                                    sentinel.offset + sentinel.size <= layout.viewportEndOffset
                             }.collect { reachedEnd ->
                                 if (reachedEnd) {
                                     val current = shownCounts[category] ?: 6
@@ -667,7 +669,7 @@ private fun NativeHome(
                                 }
                             }
                             if (shown.size < genreItems.size) {
-                                item(key = "section_${category}_horizontal_load_more") {
+                                item(key = "section_${category}_horizontal_load_more", contentType = "home-load-more") {
                                     Box(Modifier.width(96.dp).height(240.dp))
                                 }
                             }
