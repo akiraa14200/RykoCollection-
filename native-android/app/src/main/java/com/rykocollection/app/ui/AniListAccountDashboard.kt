@@ -627,7 +627,6 @@ private fun AccountCalendarSection(activities: List<AccountActivity>) {
     }
 }
 
-@Composable
 private data class AccountAchievement(val name: String, val description: String, val current: Int, val target: Int)
 
 @Composable
