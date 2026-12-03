@@ -326,22 +326,8 @@ class AniListSyncRepository(private val context: Context) {
 
     private suspend fun deleteEntry(client: HttpClient, token: String, entryId: Int) {
         val mutation = """
-            mutation(
-              ${'$'}entryId: Int, ${'$'}mediaId: Int!, ${'$'}status: MediaListStatus!, ${'$'}score: Float,
-              ${'$'}progress: Int, ${'$'}progressVolumes: Int, ${'$'}repeat: Int,
-              ${'$'}priority: Int, ${'$'}private: Boolean, ${'$'}hiddenFromStatusLists: Boolean,
-              ${'$'}notes: String, ${'$'}customLists: [String],
-              ${'$'}advancedScores: [Float], ${'$'}startedAt: FuzzyDateInput,
-              ${'$'}completedAt: FuzzyDateInput
-            ) {
-              SaveMediaListEntry(
-                id: ${'$'}entryId, mediaId: ${'$'}mediaId, status: ${'$'}status, score: ${'$'}score,
-                progress: ${'$'}progress, progressVolumes: ${'$'}progressVolumes,
-                repeat: ${'$'}repeat, priority: ${'$'}priority, private: ${'$'}private,
-                hiddenFromStatusLists: ${'$'}hiddenFromStatusLists, notes: ${'$'}notes,
-                customLists: ${'$'}customLists, advancedScores: ${'$'}advancedScores,
-                startedAt: ${'$'}startedAt, completedAt: ${'$'}completedAt
-              ) { id updatedAt }
+            mutation(${'$'}id: Int!) {
+              DeleteMediaListEntry(id: ${'$'}id) { deleted }
             }
         """.trimIndent()
         val variables = buildJsonObject { put("id", entryId) }
@@ -379,7 +365,7 @@ class AniListSyncRepository(private val context: Context) {
         val customLists = entry.customLists.filterValues { it }.keys.toList()
         val mutation = """
             mutation(
-              ${'$'}mediaId: Int!, ${'$'}status: MediaListStatus!, ${'$'}score: Float,
+              ${'$'}entryId: Int, ${'$'}mediaId: Int!, ${'$'}status: MediaListStatus!, ${'$'}score: Float,
               ${'$'}progress: Int, ${'$'}progressVolumes: Int, ${'$'}repeat: Int,
               ${'$'}priority: Int, ${'$'}private: Boolean, ${'$'}hiddenFromStatusLists: Boolean,
               ${'$'}notes: String, ${'$'}customLists: [String],
@@ -387,7 +373,7 @@ class AniListSyncRepository(private val context: Context) {
               ${'$'}completedAt: FuzzyDateInput
             ) {
               SaveMediaListEntry(
-                mediaId: ${'$'}mediaId, status: ${'$'}status, score: ${'$'}score,
+                id: ${'$'}entryId, mediaId: ${'$'}mediaId, status: ${'$'}status, score: ${'$'}score,
                 progress: ${'$'}progress, progressVolumes: ${'$'}progressVolumes,
                 repeat: ${'$'}repeat, priority: ${'$'}priority, private: ${'$'}private,
                 hiddenFromStatusLists: ${'$'}hiddenFromStatusLists, notes: ${'$'}notes,
