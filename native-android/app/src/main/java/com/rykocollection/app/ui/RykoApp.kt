@@ -569,7 +569,7 @@ private fun NativeHome(
                             if (shown.size < genreItems.size) {
                                 item(key = "section_${category}_horizontal_load_more") {
                                     Box(
-                                        Modifier.width(3.dp).height(238.dp).onGloballyPositioned {
+                                        Modifier.width(72.dp).height(238.dp).onGloballyPositioned {
                                             val current = shownCounts[category] ?: 6
                                             if (current < genreItems.size) {
                                                 shownCounts = shownCounts + (category to (current + 6).coerceAtMost(genreItems.size))
