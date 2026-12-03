@@ -207,6 +207,11 @@ class AniListSyncRepository(private val context: Context) {
 
                 remoteEntries.forEach { remoteEntry ->
                     val localEntry = localByMediaId[remoteEntry.mediaId]
+                    val conflictKey = localType + ":AniList:" + remoteEntry.mediaId
+                    if (conflictKey in unresolvedKeys) {
+                        conflicts++
+                        return@forEach
+                    }
                     if (localEntry == null) {
                         LibraryStore.save(context, remoteEntry.toLibraryEntry(localType, scoreFormat))
                         imported++
