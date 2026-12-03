@@ -5,6 +5,7 @@ import androidx.room.Dao
 import androidx.room.ColumnInfo
 import androidx.room.Database
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
@@ -79,13 +80,41 @@ interface LibraryEntryDao {
     suspend fun count(): Int
 }
 
+@Entity(tableName = "anilist_sync_deletions", indices = [Index(value = ["mediaType", "provider", "providerId"], unique = true)])
+data class AniListDeletionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val mediaType: String,
+    val provider: String,
+    val providerId: String,
+    val anilistEntryId: Int?,
+    val queuedAt: Long,
+    val attempts: Int = 0,
+    val lastError: String? = null
+)
+
+@Dao
+interface AniListDeletionDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun enqueue(deletion: AniListDeletionEntity)
+
+    @Query("SELECT * FROM anilist_sync_deletions ORDER BY queuedAt ASC")
+    suspend fun pending(): List<AniListDeletionEntity>
+
+    @Query("DELETE FROM anilist_sync_deletions WHERE id = :id")
+    suspend fun complete(id: Long)
+
+    @Query("UPDATE anilist_sync_deletions SET attempts = attempts + 1, lastError = :error WHERE id = :id")
+    suspend fun recordFailure(id: Long, error: String)
+}
+
 @Database(
-    entities = [LibraryEntryEntity::class],
-    version = 2,
+    entities = [LibraryEntryEntity::class, AniListDeletionEntity::class],
+    version = 3,
     exportSchema = false
 )
 abstract class LibraryDatabase : RoomDatabase() {
     abstract fun libraryEntryDao(): LibraryEntryDao
+    abstract fun aniListDeletionDao(): AniListDeletionDao
 
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -110,6 +139,13 @@ abstract class LibraryDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS anilist_sync_deletions (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, mediaType TEXT NOT NULL, provider TEXT NOT NULL, providerId TEXT NOT NULL, anilistEntryId INTEGER, queuedAt INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, lastError TEXT)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_anilist_sync_deletions_mediaType_provider_providerId ON anilist_sync_deletions(mediaType, provider, providerId)")
+            }
+        }
+
         @Volatile private var INSTANCE: LibraryDatabase? = null
 
         fun get(context: Context): LibraryDatabase =
@@ -118,7 +154,7 @@ abstract class LibraryDatabase : RoomDatabase() {
                     context.applicationContext,
                     LibraryDatabase::class.java,
                     "ryko_library.db"
-                ).addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
             }
     }
 }
