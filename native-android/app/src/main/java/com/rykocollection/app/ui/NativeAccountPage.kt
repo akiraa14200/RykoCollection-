@@ -33,10 +33,13 @@ private data class AdminMembershipRecord(@SerialName("user_id") val userId: Stri
 @Composable
 fun NativeAccountPage() {
     if (BuildConfig.SUPABASE_PUBLISHABLE_KEY.isBlank()) {
-        AccountMessage(
-            "Connect Ryko to Supabase",
-            "Authentication is implemented, but this build has no Supabase publishable key. Add SUPABASE_PUBLISHABLE_KEY to the Android build environment to enable accounts."
-        )
+        Column(Modifier.fillMaxSize().background(Color(0xFF08080C)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            AniListAccountSection()
+            AccountMessage(
+                "Connect Ryko to Supabase",
+                "Ryko sign-in needs a Supabase publishable key. AniList connection is available independently."
+            )
+        }
         return
     }
 
@@ -82,10 +85,7 @@ fun NativeAccountPage() {
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(
-                    Modifier.size(42.dp).background(Color(0xFF302332), RoundedCornerShape(13.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
+                Box(Modifier.size(42.dp).background(Color(0xFF302332), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
                     Text("▶", color = Color(0xFFFF365D), fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -93,11 +93,9 @@ fun NativeAccountPage() {
                     Text("Your space, connected.", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
                 }
             }
-            Text(
-                "Manage your profile, saved titles and optional YouTube connection in one place.",
-                color = AccountMuted, fontSize = 11.sp, lineHeight = 16.sp
-            )
+            Text("Manage your profile, saved titles and optional YouTube connection in one place.", color = AccountMuted, fontSize = 11.sp, lineHeight = 16.sp)
         }
+        AniListAccountSection()
         when (val current = status) {
             SessionStatus.Initializing -> Box(Modifier.fillMaxWidth().padding(35.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = AccountAccent)
@@ -171,87 +169,50 @@ fun NativeAccountPage() {
                     Text(if (createAccount) "CREATE ACCOUNT" else "WELCOME BACK", color = AccountAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Text(if (createAccount) "Join the Ryko community" else "Sign in to Ryko", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     OutlinedButton(
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
-                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth().height(50.dp), enabled = !busy,
                         onClick = {
                             scope.launch {
-                                busy = true
-                                message = null
+                                busy = true; message = null
                                 try {
                                     client.auth.signInWith(Google)
                                     message = "Continue with Google in the secure sign-in tab. RykoCollection will reopen when sign-in is complete."
-                                } catch (t: Throwable) {
-                                    message = t.message ?: "Google sign-in couldn't start. Please try again."
-                                } finally { busy = false }
+                                } catch (t: Throwable) { message = t.message ?: "Google sign-in couldn't start. Please try again." }
+                                finally { busy = false }
                             }
                         },
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
                     ) {
-                        if (busy) {
-                            CircularProgressIndicator(Modifier.size(17.dp), color = AccountAccent, strokeWidth = 2.dp)
-                        } else {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    Modifier.size(23.dp).background(Color.White, RoundedCornerShape(7.dp)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text("G", color = Color(0xFF4285F4), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-                                }
-                                Spacer(Modifier.width(10.dp))
-                                Text("Continue with Google", fontWeight = FontWeight.SemiBold)
+                        if (busy) CircularProgressIndicator(Modifier.size(17.dp), color = AccountAccent, strokeWidth = 2.dp)
+                        else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(23.dp).background(Color.White, RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
+                                Text("G", color = Color(0xFF4285F4), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                             }
+                            Spacer(Modifier.width(10.dp)); Text("Continue with Google", fontWeight = FontWeight.SemiBold)
                         }
                     }
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         HorizontalDivider(Modifier.weight(1f), color = Color(0xFF34313D))
                         Text("OR CONTINUE WITH EMAIL", color = AccountMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         HorizontalDivider(Modifier.weight(1f), color = Color(0xFF34313D))
                     }
-                    OutlinedTextField(
-                        value = email, onValueChange = { email = it.trim() },
-                        modifier = Modifier.fillMaxWidth(), singleLine = true,
-                        label = { Text("Email") }, shape = RoundedCornerShape(13.dp)
-                    )
-                    OutlinedTextField(
-                        value = password, onValueChange = { password = it },
-                        modifier = Modifier.fillMaxWidth(), singleLine = true,
-                        label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(),
-                        shape = RoundedCornerShape(13.dp)
-                    )
+                    OutlinedTextField(value = email, onValueChange = { email = it.trim() }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Email") }, shape = RoundedCornerShape(13.dp))
+                    OutlinedTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), shape = RoundedCornerShape(13.dp))
                     Button(
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !busy && email.contains("@") && password.length >= 6,
+                        modifier = Modifier.fillMaxWidth(), enabled = !busy && email.contains("@") && password.length >= 6,
                         onClick = {
                             scope.launch {
-                                busy = true
-                                message = null
+                                busy = true; message = null
                                 try {
                                     if (createAccount) {
-                                        val result = client.auth.signUpWith(Email) {
-                                            this.email = email
-                                            this.password = password
-                                        }
-                                        message = if (result == null) "Account created and signed in."
-                                            else "Account created. Check your email to confirm, then sign in."
+                                        val result = client.auth.signUpWith(Email) { this.email = email; this.password = password }
+                                        message = if (result == null) "Account created and signed in." else "Account created. Check your email to confirm, then sign in."
                                     } else {
-                                        client.auth.signInWith(Email) {
-                                            this.email = email
-                                            this.password = password
-                                        }
+                                        client.auth.signInWith(Email) { this.email = email; this.password = password }
                                         message = "You are signed in."
                                     }
-                                } catch (t: Throwable) {
-                                    message = t.message ?: "Authentication failed. Please try again."
-                                } finally { busy = false }
+                                } catch (t: Throwable) { message = t.message ?: "Authentication failed. Please try again." }
+                                finally { busy = false }
                             }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = AccountAccent, contentColor = Color(0xFF17151F))
@@ -262,39 +223,28 @@ fun NativeAccountPage() {
                     TextButton(onClick = { createAccount = !createAccount; message = null }) {
                         Text(if (createAccount) "Already have an account? Sign in" else "New to Ryko? Create account", color = AccountAccent)
                     }
-                    if (!createAccount) {
-                        TextButton(
-                            enabled = !busy && email.contains("@"),
-                            onClick = {
-                                scope.launch {
-                                    busy = true
-                                    message = null
-                                    try {
-                                        client.auth.resetPasswordForEmail(email)
-                                        message = "Password reset instructions sent if this email is registered."
-                                    } catch (t: Throwable) { message = t.message ?: "Could not send reset email." }
-                                    finally { busy = false }
-                                }
+                    if (!createAccount) TextButton(
+                        enabled = !busy && email.contains("@"),
+                        onClick = {
+                            scope.launch {
+                                busy = true; message = null
+                                try { client.auth.resetPasswordForEmail(email); message = "Password reset instructions sent if this email is registered." }
+                                catch (t: Throwable) { message = t.message ?: "Could not send reset email." }
+                                finally { busy = false }
                             }
-                        ) { Text("Forgot password?", color = AccountMuted) }
-                    }
+                        }
+                    ) { Text("Forgot password?", color = AccountMuted) }
                 }
             }
         }
-        message?.let {
-            Text(it, color = if (it.contains("failed", true) || it.contains("error", true)) Color(0xFFFFA6AE) else AccountAccent, fontSize = 11.sp, lineHeight = 16.sp)
-        }
+        message?.let { Text(it, color = if (it.contains("failed", true) || it.contains("error", true)) Color(0xFFFFA6AE) else AccountAccent, fontSize = 11.sp, lineHeight = 16.sp) }
         Text("Authentication and sessions are managed securely by Supabase Auth. Passwords are never stored in Ryko.", color = AccountMuted, fontSize = 10.sp, lineHeight = 15.sp)
     }
 }
 
 @Composable
 private fun AccountMessage(title: String, body: String) {
-    Column(
-        Modifier.fillMaxSize().background(Color(0xFF08080C)).padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
+    Column(Modifier.fillMaxSize().background(Color(0xFF08080C)).padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Text(body, color = AccountMuted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 9.dp))
     }
