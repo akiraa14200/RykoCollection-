@@ -5,6 +5,7 @@ import com.rykocollection.app.ui.LibraryStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Idempotently copies the legacy SharedPreferences library into Room.
@@ -42,7 +43,7 @@ object LibraryMigration {
                 repeatCount = entry.repeatCount,
                 updatedAt = entry.updatedAt,
                 progressVolumes = entry.progressVolumes,
-                advancedScoresJson = JSONArray(entry.advancedScores).toString(),
+                advancedScoresJson = JSONObject(entry.advancedScores).toString(),
                 startedAtYear = entry.startedAtYear,
                 startedAtMonth = entry.startedAtMonth,
                 startedAtDay = entry.startedAtDay,
@@ -52,7 +53,7 @@ object LibraryMigration {
                 priority = entry.priority,
                 isPrivate = entry.isPrivate,
                 hiddenFromStatusLists = entry.hiddenFromStatusLists,
-                customListsJson = JSONArray(entry.customLists).toString(),
+                customListsJson = JSONObject(entry.customLists).toString(),
                 anilistEntryId = entry.anilistEntryId,
                 scoreFormat = entry.scoreFormat,
                 remoteUpdatedAt = entry.remoteUpdatedAt,
