@@ -261,7 +261,7 @@ private fun rankMainFeed(
 }
 
 @Composable
-fun NativeRykoTube() {
+fun NativeRykoTube(isActive: Boolean = true) {
     var videos by remember { mutableStateOf(TubeFeedCache.videos) }
     var loading by remember { mutableStateOf(videos.isEmpty()) }
     var loadingMore by remember { mutableStateOf(false) }
@@ -366,7 +366,7 @@ fun NativeRykoTube() {
             TubePlayer(selected!!, rankRelatedVideos(selected!!, filtered, context), filtered.filter { it.short }) { selected = null }
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxSize().hazeSource(tubeHazeState ?: error("RykoTube HazeState is missing")).background(Color.Black),
+                modifier = Modifier.fillMaxSize().then(tubeHazeState?.takeIf { isActive }?.let { Modifier.hazeSource(it) } ?: Modifier).background(Color.Black),
                 contentPadding = PaddingValues(start = 0.dp, end = 0.dp, top = 140.dp, bottom = 144.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -432,7 +432,7 @@ fun NativeRykoTube() {
                                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                                         Text(if (rowIndex == 0) "Shorts" else "More Shorts", color = Color(0xFFA99BFF), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                                         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 4.dp)) {
-                                                            items(shortBatch, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }) { selected = video } }
+                                                            items(shortBatch, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }, isActive = isActive) { selected = video } }
                                                         }
                                                     }
                                                 }
@@ -445,7 +445,7 @@ fun NativeRykoTube() {
                                                 item(key = "regular-heading-$regularIndex") {
                                                     Text(if (regularIndex == 0) "Recommended videos" else "More videos", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                                 }
-                                                items(batch, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }) { selected = video } }
+                                                items(batch, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }, isActive = isActive) { selected = video } }
                                                 regularIndex += batch.size
                                                 if (shortIndex < shorts.size) {
                                                     val batchSize = 6 + ((shorts[shortIndex].id.hashCode().toUInt().toLong() % 5L).toInt())
@@ -454,7 +454,7 @@ fun NativeRykoTube() {
                                                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                                             Text("Shorts", color = Color(0xFFA99BFF), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                                             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 4.dp)) {
-                                                                items(shortBatch, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }) { selected = video } }
+                                                                items(shortBatch, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }, isActive = isActive) { selected = video } }
                                                             }
                                                         }
                                                     }
@@ -466,13 +466,13 @@ fun NativeRykoTube() {
                                                     item(key = "shorts-only-row-$rowIndex") {
                                                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                                             Text(if (rowIndex == 0) "Shorts" else "More Shorts", color = Color(0xFFA99BFF), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                                                            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(shortBatch, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }) { selected = video } } }
+                                                            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(shortBatch, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }, isActive = isActive) { selected = video } } }
                                                         }
                                                     }
                                                 }
                                             }
                                         } else {
-                                            items(regular, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }) { selected = video } }
+                                            items(regular, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }, isActive = isActive) { selected = video } }
                                         }
                                         if (hasMore) {
                                             item(key = "load-more") {
@@ -562,9 +562,9 @@ fun NativeRykoTube() {
 }
 
 @Composable
-private fun TubeVideoCard(video: TubeVideo, onImpression: (() -> Unit)? = null, onClick: () -> Unit) {
+private fun TubeVideoCard(video: TubeVideo, onImpression: (() -> Unit)? = null, isActive: Boolean = true, onClick: () -> Unit) {
     val context = LocalContext.current
-    LaunchedEffect(video.id) { onImpression?.invoke() }
+    LaunchedEffect(video.id, isActive) { if (isActive) onImpression?.invoke() }
     var menuExpanded by remember(video.id) { mutableStateOf(false) }
     var saved by remember(video.id) {
         mutableStateOf(
@@ -827,7 +827,7 @@ fun NativeLibraryVideos(
                     Text("${visibleVideos.size} shown · ${videos.size} saved", color = Color(0xFFAAA8B5), fontSize = 11.sp)
                 }
             }
-            items(visibleVideos, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }) { selected = video } }
+            items(visibleVideos, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }, isActive = isActive) { selected = video } }
         }
     }
 }
