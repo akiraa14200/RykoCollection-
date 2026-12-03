@@ -532,38 +532,51 @@ private fun NativeHome(
                 }
             }
             val gridItems = if (category == "New Releases" && shown.isNotEmpty()) shown.drop(1) else shown
-            val columns = gridItems.chunked(2)
-            if (columns.isNotEmpty()) {
-                item(key = "section_${category}_horizontal_grid") {
-                    LazyRow(
-                        modifier = Modifier.fillMaxWidth().height(426.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.Top
+            // Each row is its own LazyRow, so horizontal gestures never move the other row.
+            // Distribute each six-title batch evenly while keeping already-shown items stable.
+            val batches = gridItems.chunked(6)
+            val topRowItems = batches.flatMap { it.take(3) }
+            val bottomRowItems = batches.flatMap { it.drop(3).take(3) }
+            if (topRowItems.isNotEmpty() || bottomRowItems.isNotEmpty()) {
+                item(key = "section_${category}_independent_horizontal_rows") {
+                    Column(
+                        Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        items(columns, key = { column -> "${category}_${column.firstOrNull()?.id ?: 0}" }) { column ->
-                            Column(
-                                Modifier.width(108.dp),
-                                verticalArrangement = Arrangement.spacedBy(9.dp)
-                            ) {
-                                column.forEach { media ->
-                                    HomePortraitCard(media, Modifier.fillMaxWidth()) {
-                                        onEntry(media.id, catalogueProvider.label)
-                                    }
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth().height(248.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            items(topRowItems, key = { media -> "${category}_top_${media.id}" }) { media ->
+                                HomePortraitCard(media, Modifier.width(132.dp)) {
+                                    onEntry(media.id, catalogueProvider.label)
                                 }
-                                if (column.size == 1) Spacer(Modifier.height(1.dp))
                             }
                         }
-                        if (shown.size < genreItems.size) {
-                            item(key = "section_${category}_horizontal_load_more") {
-                                Box(
-                                    Modifier.width(2.dp).height(410.dp).onGloballyPositioned {
-                                        val current = shownCounts[category] ?: 6
-                                        if (current < genreItems.size) {
-                                            shownCounts = shownCounts + (category to (current + 6).coerceAtMost(genreItems.size))
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth().height(248.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            items(bottomRowItems, key = { media -> "${category}_bottom_${media.id}" }) { media ->
+                                HomePortraitCard(media, Modifier.width(132.dp)) {
+                                    onEntry(media.id, catalogueProvider.label)
+                                }
+                            }
+                            if (shown.size < genreItems.size) {
+                                item(key = "section_${category}_horizontal_load_more") {
+                                    Box(
+                                        Modifier.width(3.dp).height(238.dp).onGloballyPositioned {
+                                            val current = shownCounts[category] ?: 6
+                                            if (current < genreItems.size) {
+                                                shownCounts = shownCounts + (category to (current + 6).coerceAtMost(genreItems.size))
+                                            }
                                         }
-                                    }
-                                )
+                                    )
+                                }
                             }
                         }
                     }
