@@ -39,6 +39,7 @@ private val LibraryMuted = Color(0xFFAAA8B5)
 fun NativeLibraryPage(refreshToken: Int = 0, onOpenEntry: (LibraryEntry) -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val storeRevision = LibraryStore.revision.intValue
     var selectedType by remember { mutableIntStateOf(0) }
     var selectedStatus by remember { mutableStateOf("All") }
     var search by remember { mutableStateOf("") }
@@ -59,7 +60,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, onOpenEntry: (LibraryEntry) -> Unit
         "Manga" -> listOf("All", "Reading", "Plan to Read", "Completed", "On Hold", "Dropped", "Repeating")
         else -> listOf("All", "Videos", "Shorts")
     }
-    val allEntries = remember(refreshKey, selectedType, refreshToken) {
+    val allEntries = remember(refreshKey, selectedType, refreshToken, storeRevision) {
         if (mediaType == "Videos") emptyList() else LibraryStore.entries(context, mediaType)
     }
     val hasCustomOrder = mediaType != "Videos" && LibraryStore.hasCustomOrder(context, mediaType)
