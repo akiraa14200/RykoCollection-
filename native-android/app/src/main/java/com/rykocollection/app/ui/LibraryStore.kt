@@ -14,8 +14,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlinx.serialization.Serializable
 import java.util.concurrent.Executors
 
+@Serializable
 data class LibraryEntry(
     val id: Int,
     val type: String,
