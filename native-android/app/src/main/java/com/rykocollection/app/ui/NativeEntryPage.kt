@@ -24,16 +24,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
-import com.rykocollection.app.BuildConfig
 import com.rykocollection.app.data.*
-import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.intOrNull
-import io.github.jan.supabase.postgrest.postgrest
 
 private val EBg=Color(0xFF080808)
 private val ESurface=Color(0xB31B1B1F)
@@ -56,7 +48,6 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
     var isSaved by remember(id, mangaMode, providerName) { mutableStateOf(LibraryStore.contains(context, if (mangaMode) "Manga" else "Anime", id, providerName)) }
     var showLibraryStatus by remember(id, mangaMode, providerName) { mutableStateOf(false) }
     var showOpinionDialog by remember(id) { mutableStateOf(false) }
-    var showSignInPrompt by remember(id) { mutableStateOf(false) }
     var showPlatformDialog by remember(id) { mutableStateOf(false) }
     var platformChoices by remember(id) { mutableStateOf<List<AniListExternalLink>>(emptyList()) }
     var selectedOpinion by remember(id) { mutableIntStateOf(0) }
@@ -65,29 +56,12 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
     var hasOpinion by remember(id, mangaMode) { mutableStateOf(false) }
 
     LaunchedEffect(id, mangaMode, providerName) {
-        if (providerName != "AniList") { hasOpinion = false; selectedOpinion = 0; return@LaunchedEffect }
-        val user = runCatching { SupabaseProvider.client.auth.currentUserOrNull()?.id }.getOrNull()
-        if (user != null) {
-            runCatching {
-                val rows = SupabaseProvider.client.postgrest["ryko_media_opinions"].select {
-                    filter {
-                        eq("user_id", user)
-                        eq("anilist_media_id", id)
-                        eq("media_type", if (mangaMode) "manga" else "anime")
-                    }
-                }.decodeList<JsonObject>()
-                val existingOpinion = rows.firstOrNull()?.get("opinion")?.jsonPrimitive?.intOrNull ?: 0
-                selectedOpinion = existingOpinion.takeIf { it in 1..5 } ?: 0
-                hasOpinion = existingOpinion in 1..5
-                opinionMessage = null
-            }.onFailure {
-                hasOpinion = false
-                opinionMessage = "Couldn't load your saved opinion. ${it.message ?: ""}".trim()
-            }
-        } else {
-            hasOpinion = false
-            selectedOpinion = 0
-        }
+        val key = "opinion:${providerName.lowercase()}:${if (mangaMode) "manga" else "anime"}:$id"
+        val saved = context.getSharedPreferences("ryko_local_opinions", android.content.Context.MODE_PRIVATE)
+            .getInt(key, 0)
+        selectedOpinion = saved.takeIf { it in 1..5 } ?: 0
+        hasOpinion = saved in 1..5
+        opinionMessage = null
     }
 
     LaunchedEffect(id, providerName, mangaMode) {
@@ -126,8 +100,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
         }, onSave = {
             showLibraryStatus = true
         }, onOpinion = {
-            val signedIn = BuildConfig.SUPABASE_PUBLISHABLE_KEY.isNotBlank() && runCatching { SupabaseProvider.client.auth.currentUserOrNull() != null }.getOrDefault(false)
-            if (signedIn) showOpinionDialog = true else showSignInPrompt = true
+            showOpinionDialog = true
         }) {
             val share=Intent(Intent.ACTION_SEND).apply {
                 type="text/plain"
@@ -240,21 +213,6 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
         }
     }
 
-    if (showSignInPrompt) {
-        AlertDialog(
-            onDismissRequest = { showSignInPrompt = false },
-            containerColor = Color(0xFF191820),
-            title = { Text("Sign in to share your opinion", color = Color.White, fontWeight = FontWeight.Bold) },
-            text = { Text("Your opinion is saved to your Ryko account and counts toward the separate anime or manga community rankings.", color = EMuted, fontSize = 12.sp) },
-            confirmButton = {
-                TextButton(onClick = { showSignInPrompt = false; onSignIn() }) {
-                    Text("Go to Account", color = EAccent)
-                }
-            },
-            dismissButton = { TextButton(onClick = { showSignInPrompt = false }) { Text("Not now", color = EMuted) } }
-        )
-    }
-
     if (showOpinionDialog) {
         Dialog(onDismissRequest = { if (!savingOpinion) showOpinionDialog = false }) {
             Column(
@@ -291,33 +249,11 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                                 savingOpinion = true
                                 opinionMessage = null
                                 try {
-                                    val userId = SupabaseProvider.client.auth.currentUserOrNull()?.id
-                                        ?: error("Please sign in again before saving your opinion.")
-                                    SupabaseProvider.client.postgrest["ryko_media_opinions"].upsert(
-                                        buildJsonObject {
-                                            put("user_id", userId)
-                                            put("media_type", if (mangaMode) "manga" else "anime")
-                                            put("anilist_media_id", item.id)
-                                            put("media_title", item.title.display)
-                                            put("cover_url", item.coverImage?.imageUrl)
-                                            put("opinion", selectedOpinion)
-                                        }
-                                    ) {
-                                        onConflict = "media_type,anilist_media_id,user_id"
-                                    }
-                                    val confirmed = SupabaseProvider.client.postgrest["ryko_media_opinions"].select {
-                                        filter {
-                                            eq("user_id", userId)
-                                            eq("anilist_media_id", item.id)
-                                            eq("media_type", if (mangaMode) "manga" else "anime")
-                                        }
-                                    }.decodeList<JsonObject>().firstOrNull()
-                                        ?.get("opinion")?.jsonPrimitive?.intOrNull
-                                    check(confirmed == selectedOpinion) {
-                                        "Supabase did not confirm the saved opinion. Please try again."
-                                    }
+                                    val key = "opinion:${providerName.lowercase()}:${if (mangaMode) "manga" else "anime"}:${item.id}"
+                                    context.getSharedPreferences("ryko_local_opinions", android.content.Context.MODE_PRIVATE)
+                                        .edit().putInt(key, selectedOpinion).apply()
                                     hasOpinion = true
-                                    opinionMessage = null
+                                    opinionMessage = "Saved on this device only."
                                     showOpinionDialog = false
                                 } catch (t: Throwable) {
                                     opinionMessage = t.message ?: "Your opinion could not be saved. Please try again."
@@ -357,17 +293,13 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                     repeatCount = current?.repeatCount ?: 0
                 )
                 LibraryStore.save(context, savedEntry)
-                if (providerName.equals("AniList", ignoreCase = true)) {
-                    scope.launch { runCatching { AniListSyncRepository(context).pushEntry(savedEntry) } }
-                }
                 isSaved = true
                 showLibraryStatus = false
             },
             selectedScore = current?.score,
-            onScoreSave = if (current != null && providerName.equals("AniList", ignoreCase = true)) ({ score ->
+            onScoreSave = if (current != null) ({ score ->
                 val updated = current.copy(score = score)
                 LibraryStore.update(context, updated)
-                scope.launch { runCatching { AniListSyncRepository(context).pushEntry(updated) } }
                 showLibraryStatus = false
             }) else null,
             onRemove = if (current != null) ({
