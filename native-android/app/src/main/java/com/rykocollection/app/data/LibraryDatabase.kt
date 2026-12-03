@@ -88,7 +88,7 @@ data class AniListDeletionEntity(
     val providerId: String,
     val anilistEntryId: Int?,
     val queuedAt: Long,
-    val attempts: Int = 0,
+    @ColumnInfo(defaultValue = "0") val attempts: Int = 0,
     val lastError: String? = null
 )
 
