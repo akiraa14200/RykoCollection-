@@ -366,6 +366,7 @@ fun AniListAccountDashboard(isActive: Boolean = true, onEntry: (Int, Boolean) ->
                             val result = AniListSyncRepository(context).syncMyList()
                             syncMessage = "Sync complete · ${result.imported} imported · ${result.uploaded} uploaded"
                             if (result.conflicts > 0) syncMessage += " · ${result.conflicts} newer remote entries kept"
+                            if (result.failedDeletions > 0) syncMessage += " · ${result.failedDeletions} deletions queued for retry"
                             refresh++
                         } catch (t: Throwable) {
                             syncMessage = t.message ?: "AniList sync failed. Please try again."
