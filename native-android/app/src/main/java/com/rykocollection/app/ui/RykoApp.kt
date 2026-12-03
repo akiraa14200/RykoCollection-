@@ -377,8 +377,6 @@ private fun NativeHome(
     var shownCounts by remember(mangaMode, catalogueProvider) { mutableStateOf(emptyMap<String, Int>()) }
     var refreshKey by remember(mangaMode, catalogueProvider) { mutableStateOf(0) }
     val context = LocalContext.current
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val screenHeightPx = with(density) { androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp.toPx() }
     val categories = listOf("Trending", "Weekly Releases", "New Releases", "Popular", "Top Rated", "Upcoming")
     val genres = listOf("All", "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Mystery", "Psychological", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural")
 
@@ -534,14 +532,40 @@ private fun NativeHome(
                 }
             }
             val gridItems = if (category == "New Releases" && shown.isNotEmpty()) shown.drop(1) else shown
-            val rows = gridItems.chunked(2)
-            rows.forEachIndexed { rowIndex, row ->
-                item(key = "section_${category}_row_${rowIndex}") {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-                        row.forEach { media ->
-                            HomePortraitCard(media, Modifier.weight(1f)) { onEntry(media.id, catalogueProvider.label) }
+            val columns = gridItems.chunked(2)
+            if (columns.isNotEmpty()) {
+                item(key = "section_${category}_horizontal_grid") {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth().height(426.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        items(columns, key = { column -> "${category}_${column.firstOrNull()?.id ?: 0}" }) { column ->
+                            Column(
+                                Modifier.width(108.dp),
+                                verticalArrangement = Arrangement.spacedBy(9.dp)
+                            ) {
+                                column.forEach { media ->
+                                    HomePortraitCard(media, Modifier.fillMaxWidth()) {
+                                        onEntry(media.id, catalogueProvider.label)
+                                    }
+                                }
+                                if (column.size == 1) Spacer(Modifier.height(1.dp))
+                            }
                         }
-                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                        if (shown.size < genreItems.size) {
+                            item(key = "section_${category}_horizontal_load_more") {
+                                Box(
+                                    Modifier.width(2.dp).height(410.dp).onGloballyPositioned {
+                                        val current = shownCounts[category] ?: 6
+                                        if (current < genreItems.size) {
+                                            shownCounts = shownCounts + (category to (current + 6).coerceAtMost(genreItems.size))
+                                        }
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -550,17 +574,6 @@ private fun NativeHome(
                     Text(if (loading) "Loading titles…" else "No titles are available in this category for the selected genre.",
                         color = Color(0xFF9DAAB5), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 18.dp).fillMaxWidth()
                             .rykoGlass(16.dp, Color(0xFF172027), 0.24f).padding(16.dp))
-                }
-            }
-            if (shown.size < genreItems.size) {
-                item(key = "section_${category}_load_trigger") {
-                    Box(Modifier.fillMaxWidth().height(2.dp).onGloballyPositioned { coordinates ->
-                        val bounds = coordinates.boundsInWindow()
-                        if (bounds.bottom > 0f && bounds.bottom < screenHeightPx * 1.08f) {
-                            val current = shownCounts[category] ?: 6
-                            if (current < genreItems.size) shownCounts = shownCounts + (category to (current + 6).coerceAtMost(genreItems.size))
-                        }
-                    })
                 }
             }
         }
