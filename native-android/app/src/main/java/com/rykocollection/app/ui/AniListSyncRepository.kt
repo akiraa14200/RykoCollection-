@@ -148,13 +148,15 @@ class AniListSyncRepository(private val context: Context) {
             val viewer = fetchViewer(client, token)
             val scoreFormat = viewer.mediaListOptions?.scoreFormat ?: "POINT_100"
             var importedOrUpdated = 0
+            val unresolved = LibraryDatabase.get(context).aniListSyncConflictDao().pending().map { it.mediaType + ":" + it.provider + ":" + it.providerId }.toSet()
             listOf("ANIME" to "Anime", "MANGA" to "Manga").forEach { (apiType, localType) ->
                 val remoteEntries = fetchEntries(client, token, viewer.id, apiType)
                 remoteEntries.forEach { remoteEntry ->
                     val existing = LibraryStore.entries(context, localType).firstOrNull {
                         it.provider.equals("AniList", true) && it.providerId == remoteEntry.mediaId.toString()
                     }
-                    if (existing == null || remoteEntry.updatedAt * 1000L > existing.updatedAt) {
+                    val conflictKey = localType + ":AniList:" + remoteEntry.mediaId
+                    if (conflictKey !in unresolved && (existing == null || remoteEntry.updatedAt * 1000L > existing.updatedAt)) {
                         LibraryStore.save(
                             context,
                             remoteEntry.toLibraryEntry(localType, scoreFormat, existing?.savedAt)
@@ -171,7 +173,7 @@ class AniListSyncRepository(private val context: Context) {
 
     /**
      * Three-way timestamp comparison against the last confirmed AniList revision.
-     * Both-side changes are counted as conflicts; the newer timestamp wins.
+     * Both-side changes are stored for explicit user resolution.
      */
     suspend fun syncMyList(): AniListSyncResult {
         val token = AniListAuthStore.token(context)
