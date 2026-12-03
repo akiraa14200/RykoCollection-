@@ -44,7 +44,8 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
     var selectedType by remember { mutableIntStateOf(0) }
     var selectedStatus by remember { mutableStateOf("All") }
     var search by remember { mutableStateOf("") }
-    var newestFirst by remember { mutableStateOf(true) }
+    var sortMode by remember { mutableStateOf("Recently updated") }
+    var sortMenuExpanded by remember { mutableStateOf(false) }
     var reorderMode by remember { mutableStateOf(false) }
     var refreshKey by remember { mutableIntStateOf(0) }
     fun persistEntry(entry: LibraryEntry) {
@@ -61,16 +62,31 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
     val allEntries = remember(refreshKey, selectedType, refreshToken, storeRevision) {
         if (mediaType == "Videos") emptyList() else LibraryStore.entries(context, mediaType)
     }
+    val counts = remember(allEntries) { allEntries.groupingBy(LibraryEntry::status).eachCount() }
     val hasCustomOrder = mediaType != "Videos" && LibraryStore.hasCustomOrder(context, mediaType)
-    val filtered = remember(allEntries, selectedStatus, search, hasCustomOrder, reorderMode, newestFirst) {
-        allEntries
+    val sortOptions = listOf("Recently updated", "Recently added", "Title A–Z", "Highest score", "Most progress") +
+        if (hasCustomOrder) listOf("Custom order") else emptyList()
+    val filtered = remember(allEntries, selectedStatus, search, hasCustomOrder, reorderMode, sortMode) {
+        val matching = allEntries
             .filter { selectedStatus == "All" || it.status == selectedStatus }
-            .filter { search.isBlank() || it.title.contains(search, ignoreCase = true) || it.format.contains(search, ignoreCase = true) }
-            .let {
-                if (hasCustomOrder || reorderMode) it
-                else if (newestFirst) it.sortedByDescending(LibraryEntry::savedAt)
-                else it.sortedBy { entry -> entry.title.lowercase() }
+            .filter {
+                search.isBlank() || it.title.contains(search, ignoreCase = true) ||
+                    it.format.contains(search, ignoreCase = true) ||
+                    it.genres.any { genre -> genre.contains(search, ignoreCase = true) }
             }
+        when {
+            sortMode == "Custom order" && hasCustomOrder -> matching
+            reorderMode -> matching
+            sortMode == "Recently added" -> matching.sortedByDescending { it.savedAt }
+            sortMode == "Title A–Z" -> matching.sortedBy { it.title.lowercase() }
+            sortMode == "Highest score" -> matching.sortedByDescending { it.score ?: -1.0 }
+            sortMode == "Most progress" -> matching.sortedByDescending { it.progress }
+            else -> matching.sortedByDescending { it.updatedAt }
+        }
+    }
+    val continueEntry = remember(allEntries, mediaType) {
+        val activeStatus = if (mediaType == "Manga") "Reading" else "Watching"
+        allEntries.filter { it.status == activeStatus }.maxByOrNull { it.updatedAt }
     }
 
     Column(Modifier.fillMaxSize().background(LibraryBg)) {
@@ -118,7 +134,11 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
                     Box(
                         Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
                             .background(if (selectedType == index) Color(0xFF34313F) else Color.Transparent)
-                            .clickable { selectedType = index; selectedStatus = "All" }
+                            .clickable {
+                                selectedType = index
+                                selectedStatus = "All"
+                                sortMode = if (LibraryStore.hasCustomOrder(context, label)) "Custom order" else "Recently updated"
+                            }
                             .padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -131,7 +151,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
                         FilterChip(
                             selected = selectedStatus == status,
                             onClick = { selectedStatus = status },
-                            label = { Text(status, fontSize = 11.sp) },
+                            label = { Text("$status · ${if (status == "All") allEntries.size else counts[status] ?: 0}", fontSize = 11.sp) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = Color(0xFF34313F),
                                 selectedLabelColor = Color.White,
@@ -150,13 +170,46 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
                 modifier = Modifier.weight(1f)
             )
             else -> {
-                val counts = allEntries.groupingBy(LibraryEntry::status).eachCount()
+                LibraryCollectionSummary(
+                    total = allEntries.size,
+                    active = counts[if (mediaType == "Manga") "Reading" else "Watching"] ?: 0,
+                    completed = counts["Completed"] ?: 0
+                )
+                if (continueEntry != null && search.isBlank() && selectedStatus == "All") {
+                    LibraryContinueCard(
+                        entry = continueEntry,
+                        onOpen = { onOpenEntry(continueEntry) },
+                        onProgress = { delta ->
+                            val maximum = continueEntry.total.takeIf { it > 0 } ?: Int.MAX_VALUE
+                            persistEntry(continueEntry.copy(progress = (continueEntry.progress + delta).coerceIn(0, maximum)))
+                        }
+                    )
+                }
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    Modifier.fillMaxWidth().padding(horizontal = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("${allEntries.size} titles", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Text("${counts.values.sum()} saved", color = LibraryMuted, fontSize = 11.sp)
+                    Text("${filtered.size} titles", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Box {
+                        TextButton(onClick = { sortMenuExpanded = true }) {
+                            Icon(Icons.Default.Sort, null, tint = LibraryAccent, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(sortMode, color = LibraryAccent, fontSize = 11.sp)
+                        }
+                        DropdownMenu(expanded = sortMenuExpanded, onDismissRequest = { sortMenuExpanded = false }) {
+                            sortOptions.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option) },
+                                    onClick = {
+                                        sortMode = option
+                                        sortMenuExpanded = false
+                                        if (option != "Custom order") reorderMode = false
+                                    }
+                                )
+                            }
+                        }
+                    }
                 }
                 if (reorderMode && (search.isNotBlank() || selectedStatus != "All")) {
                     Text("Clear search and select All to rearrange your full list.",
@@ -207,6 +260,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
                                         val moved = current.removeAt(index)
                                         current.add(target, moved)
                                         LibraryStore.saveOrder(context, mediaType, current.map { "${it.provider}:${it.providerId}" })
+                                        sortMode = "Custom order"
                                         refreshKey++
                                     }
                                 }
@@ -214,6 +268,87 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryCollectionSummary(total: Int, active: Int, completed: Int) {
+    Column(
+        Modifier.fillMaxWidth().rykoGlass(19.dp, Color(0xD91B1B1F), 0.32f).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(11.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("COLLECTION OVERVIEW", color = LibraryMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text("RYKO LIBRARY", color = LibraryAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            LibrarySummaryMetric("TOTAL TITLES", total)
+            LibrarySummaryMetric("IN PROGRESS", active)
+            LibrarySummaryMetric("COMPLETED", completed)
+        }
+        val completion = if (total > 0) completed.toFloat() / total.toFloat() else 0f
+        LinearProgressIndicator(
+            progress = { completion },
+            modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)),
+            color = LibraryAccent,
+            trackColor = Color(0xFF34343A)
+        )
+        Text(
+            if (total > 0) "${(completion * 100).toInt()}% completed" else "Add titles to start building your collection",
+            color = LibraryMuted,
+            fontSize = 10.sp
+        )
+    }
+}
+
+@Composable
+private fun LibrarySummaryMetric(label: String, value: Int) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(value.toString(), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+        Text(label, color = LibraryMuted, fontSize = 9.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun LibraryContinueCard(entry: LibraryEntry, onOpen: () -> Unit, onProgress: (Int) -> Unit) {
+    val progressLabel = if (entry.type == "Manga") "CHAPTER ${entry.progress}" else "EPISODE ${entry.progress}"
+    val totalLabel = if (entry.total > 0) " / ${entry.total}" else ""
+    val fraction = if (entry.total > 0) (entry.progress.toFloat() / entry.total).coerceIn(0f, 1f) else 0f
+    Row(
+        Modifier.fillMaxWidth().rykoGlass(19.dp, Color(0xD91B1B1F), 0.38f)
+            .clickable { onOpen() }.padding(11.dp),
+        horizontalArrangement = Arrangement.spacedBy(11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AsyncImage(
+            entry.cover.takeIf(String::isNotBlank),
+            entry.title,
+            Modifier.width(58.dp).height(79.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF29292F)),
+            contentScale = ContentScale.Crop
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                if (entry.type == "Manga") "CONTINUE READING" else "CONTINUE WATCHING",
+                color = LibraryAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp
+            )
+            Text(entry.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(progressLabel + totalLabel, color = LibraryMuted, fontSize = 10.sp)
+            LinearProgressIndicator(
+                progress = { fraction },
+                modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),
+                color = LibraryAccent,
+                trackColor = Color(0xFF34343A)
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { onProgress(-1) }, modifier = Modifier.size(28.dp), enabled = entry.progress > 0) {
+                    Icon(Icons.Default.Remove, "Decrease progress", tint = LibraryMuted, modifier = Modifier.size(15.dp))
+                }
+                IconButton(onClick = { onProgress(1) }, modifier = Modifier.size(28.dp), enabled = entry.total <= 0 || entry.progress < entry.total) {
+                    Icon(Icons.Default.Add, "Increase progress", tint = LibraryAccent, modifier = Modifier.size(15.dp))
+                }
+                Text("Quick update", color = LibraryMuted, fontSize = 9.sp)
             }
         }
     }
