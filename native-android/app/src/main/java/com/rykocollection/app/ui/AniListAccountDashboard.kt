@@ -72,7 +72,13 @@ private data class AccountGraphEnvelope(
 private data class AccountGraphError(val message: String = "AniList request failed")
 
 @Serializable
-private data class AccountGraphData(val Viewer: AccountViewer? = null)
+private data class AccountGraphData(
+    val Viewer: AccountViewer? = null,
+    val Page: AccountActivityPage? = null
+)
+
+@Serializable
+private data class AccountActivityPage(val activities: List<AccountActivity> = emptyList())
 
 @Serializable
 private data class AccountViewer(
@@ -169,7 +175,15 @@ private suspend fun fetchAccountDashboard(token: String): AccountViewer = withCo
             json(Json { ignoreUnknownKeys = true; isLenient = true })
         }
     }
-    val query = """
+
+    suspend fun request(query: String): AccountGraphEnvelope =
+        client.post("https://graphql.anilist.co") {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $token")
+            setBody(AccountGraphRequest(query))
+        }.body()
+
+    val profileQuery = """
         query {
           Viewer {
             id
@@ -186,26 +200,41 @@ private suspend fun fetchAccountDashboard(token: String): AccountViewer = withCo
               manga { nodes { id title { userPreferred } coverImage { large } } }
               characters { nodes { id name { full } image { large } } }
             }
-            activities(page: 1, perPage: 30) {
-              ... on ListActivity {
-                id
-                status
-                progress
-                createdAt
-                media { id title { userPreferred } coverImage { large } }
-              }
-            }
           }
         }
     """.trimIndent()
+
     try {
-        val response: AccountGraphEnvelope = client.post("https://graphql.anilist.co") {
-            contentType(ContentType.Application.Json)
-            header("Authorization", "Bearer $token")
-            setBody(AccountGraphRequest(query))
-        }.body()
-        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
-        response.data?.Viewer ?: throw IllegalStateException("AniList did not return your profile.")
+        val profileResponse = request(profileQuery)
+        profileResponse.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        val profile = profileResponse.data?.Viewer
+            ?: throw IllegalStateException("AniList did not return your profile.")
+
+        // AniList exposes activities on the top-level Page query, not on User.
+        // Keep profile loading independent so an activity-feed issue cannot hide the account.
+        val activityQuery = """
+            query {
+              Page(page: 1, perPage: 30) {
+                activities(userId: ${profile.id}, sort: ID_DESC) {
+                  ... on ListActivity {
+                    id
+                    status
+                    progress
+                    createdAt
+                    media { id title { userPreferred } coverImage { large } }
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+
+        val activities = runCatching {
+            val activityResponse = request(activityQuery)
+            if (activityResponse.errors.isNotEmpty()) emptyList()
+            else activityResponse.data?.Page?.activities.orEmpty()
+        }.getOrDefault(emptyList())
+
+        profile.copy(activities = activities)
     } finally {
         client.close()
     }
