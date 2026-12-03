@@ -1,7 +1,6 @@
 package com.rykocollection.app.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -28,7 +27,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Tune
@@ -433,6 +431,7 @@ private fun NativeHome(
     var loading by remember(mangaMode, catalogueProvider) { mutableStateOf(true) }
     var error by remember(mangaMode, catalogueProvider) { mutableStateOf<String?>(null) }
     var selectedGenre by remember(mangaMode) { mutableStateOf("All") }
+    var shownCounts by remember(mangaMode, catalogueProvider) { mutableStateOf(emptyMap<String, Int>()) }
     var refreshKey by remember(mangaMode, catalogueProvider) { mutableStateOf(0) }
     val context = LocalContext.current
     val categories = listOf("Trending", "Weekly Releases", "New Releases", "Popular", "Top Rated", "Upcoming")
@@ -444,6 +443,7 @@ private fun NativeHome(
         if (cached != null) {
             categoryLists = cached.categories
             featured = cached.featured
+            shownCounts = categories.associateWith { 6 }
             loading = false
             error = null
             return@LaunchedEffect
@@ -493,6 +493,7 @@ private fun NativeHome(
             categoryLists = result.first
             featured = result.second
             HomeMemoryCache.put(homeCacheKey, result.first, result.second)
+            shownCounts = categories.associateWith { 6 }
             if (categoryLists.values.all { it.isEmpty() }) error = "The catalogue returned no titles. Check your connection or catalogue provider."
         } catch (t: Throwable) {
             if (t is kotlinx.coroutines.CancellationException) throw t
@@ -504,9 +505,7 @@ private fun NativeHome(
         }
     }
 
-    val homeListState = rememberLazyListState(
-        cacheWindow = LazyLayoutCacheWindow(aheadFraction = 0.65f, behindFraction = 0.1f)
-    )
+    val homeListState = rememberLazyListState()
     var videosRequested by remember(mangaMode, catalogueProvider) { mutableStateOf(false) }
     LaunchedEffect(homeListState, mangaMode, catalogueProvider, isActive) {
         if (!isActive || mangaMode || catalogueProvider != CatalogueProvider.ANILIST) return@LaunchedEffect
@@ -630,22 +629,108 @@ private fun NativeHome(
         categories.forEach { category ->
             val genreItems = filteredCategories[category].orEmpty()
             val shown = genreItems.take(shownCounts[category] ?: 6)
-            item(key = "section_${category}_hea    categories.forEach { category ->
-        item(key = "home_category_${category}", contentType = "home-category-section") {
-            HomeCategorySection(
-                category = category,
-                media = filteredCategories[category].orEmpty(),
-                weeklyRelease = categoryLists["Weekly Releases"].orEmpty().firstOrNull(),
-                selectedGenre = selectedGenre,
-                loading = loading,
-                catalogueLabel = catalogueProvider.label,
-                onEntry = onEntry,
-                onDiscover = onDiscover
-            )
+            item(key = "section_${category}_header", contentType = "home-section-header") {
+                Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    HomeSectionTitle(category, "${genreItems.size} TITLES")
+                    if (category == "New Releases") {
+                        val featuredRelease = shown.firstOrNull()
+                        if (featuredRelease != null) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                                HomePortraitCard(featuredRelease, Modifier.weight(1.08f)) { onEntry(featuredRelease.id, catalogueProvider.label) }
+                                Column(Modifier.weight(0.92f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    val next = categoryLists["Weekly Releases"].orEmpty().firstOrNull()
+                                    HomeInfoTile("COUNTDOWN", next?.title?.display ?: "Weekly schedule", "Check upcoming episodes", Icons.Default.Tune, Modifier.weight(1f))
+                                    HomeInfoTile("DISCOVER", "Explore catalogue", "Find your next series", Icons.Default.Explore, Modifier.weight(1f), onDiscover)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            val gridItems = if (category == "New Releases" && shown.isNotEmpty()) shown.drop(1) else shown
+            // Each row is its own LazyRow, so horizontal gestures never move the other row.
+            // Distribute each six-title batch evenly while keeping already-shown items stable.
+            val batches = gridItems.chunked(6)
+            val topRowItems = batches.flatMap { it.take(3) }
+            val bottomRowItems = batches.flatMap { it.drop(3).take(3) }
+            if (topRowItems.isNotEmpty() || bottomRowItems.isNotEmpty()) {
+                item(key = "section_${category}_independent_horizontal_rows", contentType = "home-category-rows") {
+                    val bottomRowState = rememberLazyListState()
+                    LaunchedEffect(bottomRowState, bottomRowItems.size, genreItems.size, shownCounts[category]) {
+                        if (shown.size < genreItems.size) {
+                            snapshotFlow {
+                                val layout = bottomRowState.layoutInfo
+                                val sentinel = layout.visibleItemsInfo.firstOrNull { it.index == bottomRowItems.size }
+                                val userSwiped = bottomRowState.firstVisibleItemIndex > 0 ||
+                                    bottomRowState.firstVisibleItemScrollOffset > 0
+                                userSwiped && sentinel != null &&
+                                    sentinel.offset + sentinel.size <= layout.viewportEndOffset
+                            }.collect { reachedEnd ->
+                                if (reachedEnd) {
+                                    val current = shownCounts[category] ?: 6
+                                    if (current < genreItems.size) {
+                                        shownCounts = shownCounts + (category to (current + 6).coerceAtMost(genreItems.size))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Column(
+                        Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth().height(250.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            items(topRowItems, key = { media -> "${category}_top_${media.id}" }, contentType = { "home-media-card" }) { media ->
+                                HomePortraitCard(media, Modifier.width(150.dp)) {
+                                    onEntry(media.id, catalogueProvider.label)
+                                }
+                            }
+                        }
+                        LazyRow(
+                            state = bottomRowState,
+                            modifier = Modifier.fillMaxWidth().height(250.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            items(bottomRowItems, key = { media -> "${category}_bottom_${media.id}" }, contentType = { "home-media-card" }) { media ->
+                                HomePortraitCard(media, Modifier.width(150.dp)) {
+                                    onEntry(media.id, catalogueProvider.label)
+                                }
+                            }
+                            if (shown.size < genreItems.size) {
+                                item(key = "section_${category}_horizontal_load_more", contentType = "home-load-more") {
+                                    Box(Modifier.width(96.dp).height(240.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (genreItems.isEmpty()) {
+                if (loading) {
+                    item(key = "section_${category}_skeletons", contentType = "home-skeleton-row") {
+                        HomeSkeletonRows()
+                    }
+                } else {
+                    item(key = "section_${category}_empty", contentType = "home-empty-state") {
+                        Text("No titles are available in this category for the selected genre.",
+                            color = Color(0xFF9DAAB5), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 18.dp).fillMaxWidth()
+                                .background(Color(0xFF172027), RoundedCornerShape(16.dp)).padding(16.dp))
+                    }
+                }
+            }
         }
-    }
 
-     HomeSectionTitle("Watch trailers", "OFFICIAL YOUTUBE VIDEOS")
+        if (!mangaMode && videos.isNotEmpty()) {
+            item(key = "home_trailers", contentType = "home-trailer-section") {
+                Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    HomeSectionTitle("Watch trailers", "OFFICIAL YOUTUBE VIDEOS")
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         items(videos, key = { it.id }, contentType = { "home-trailer" }) { media ->
                             Column(Modifier.width(292.dp).clip(RoundedCornerShape(17.dp)).rykoGlass(17.dp, Color(0xFF182027), 0.3f)
@@ -680,15 +765,7 @@ private fun NativeHome(
 private fun HomePortraitCard(media: AniListMedia, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val imageUrl = media.coverImage?.imageUrl ?: media.bannerImage
     var imageFailed by remember(media.id, imageUrl) { mutableStateOf(imageUrl.isNullOrBlank()) }
-    val cardShape = remember { RoundedCornerShape(16.dp) }
-    val imageShape = remember { RoundedCornerShape(11.dp) }
-    val posterOverlay = remember {
-        Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC05080B)))
-    }
-    val formatLabel = remember(media.format) { media.format?.replace("_", " ") ?: "TITLE" }
-    val scoreLabel = remember(media.averageScore) {
-        media.averageScore?.let { "★ ${"%.1f".format(it / 10.0)}" }
-    }
+    val cardShape = RoundedCornerShape(16.dp)
     Column(
         modifier.clip(cardShape)
             .background(Color(0xFF101820))
@@ -699,7 +776,7 @@ private fun HomePortraitCard(media: AniListMedia, modifier: Modifier = Modifier,
     ) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(3f / 4f)
-                .clip(imageShape)
+                .clip(RoundedCornerShape(11.dp))
                 .background(Color(0xFF24313A)),
             contentAlignment = Alignment.Center
         ) {
@@ -719,18 +796,18 @@ private fun HomePortraitCard(media: AniListMedia, modifier: Modifier = Modifier,
             }
             Box(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                    .background(posterOverlay)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC05080B))))
                     .padding(horizontal = 7.dp, vertical = 7.dp)
             ) {
                 Text(
-                    formatLabel,
+                    media.format?.replace("_", " ") ?: "TITLE",
                     color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
-            scoreLabel?.let { label ->
+            media.averageScore?.let { score ->
                 Text(
-                    label,
+                    "★ ${"%.1f".format(score / 10.0)}",
                     Modifier.align(Alignment.TopEnd).padding(6.dp)
                         .clip(RoundedCornerShape(7.dp)).background(Color(0xD910151B))
                         .padding(horizontal = 6.dp, vertical = 4.dp),
@@ -823,132 +900,7 @@ private fun HomeSectionTitle(title: String, eyebrow: String) {
 
 @Composable
 private fun SkeletonBlock(modifier: Modifier = Modifier) {
-    val transition = androidx.compose.animation.core.rememberInfiniteTransition(l@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun HomeCategorySection(
-    category: String,
-    media: List<AniListMedia>,
-    weeklyRelease: AniListMedia?,
-    selectedGenre: String,
-    loading: Boolean,
-    catalogueLabel: String,
-    onEntry: (Int, String) -> Unit,
-    onDiscover: () -> Unit
-) {
-    // Each category owns its paging and horizontal scroll state. Loading another
-    // batch therefore does not update NativeHome or invalidate sibling sections.
-    var visibleCount by remember(category, selectedGenre, media.size) { mutableStateOf(6) }
-    val shown = media.take(visibleCount)
-    val gridItems = if (category == "New Releases" && shown.isNotEmpty()) shown.drop(1) else shown
-    val batches = gridItems.chunked(6)
-    val topRowItems = batches.flatMap { it.take(3) }
-    val bottomRowItems = batches.flatMap { it.drop(3).take(3) }
-    val topRowState = rememberLazyListState(
-        cacheWindow = LazyLayoutCacheWindow(aheadFraction = 0.35f, behindFraction = 0f)
-    )
-    val bottomRowState = rememberLazyListState(
-        cacheWindow = LazyLayoutCacheWindow(aheadFraction = 0.35f, behindFraction = 0f)
-    )
-
-    LaunchedEffect(category, selectedGenre) {
-        bottomRowState.scrollToItem(0)
-    }
-
-    LaunchedEffect(bottomRowState, bottomRowItems.size, media.size, visibleCount) {
-        if (visibleCount >= media.size || bottomRowItems.isEmpty()) return@LaunchedEffect
-        snapshotFlow {
-            val layout = bottomRowState.layoutInfo
-            val lastVisible = layout.visibleItemsInfo.lastOrNull()?.index ?: -1
-            val userScrolled = bottomRowState.firstVisibleItemIndex > 0 ||
-                bottomRowState.firstVisibleItemScrollOffset > 0
-            lastVisible to userScrolled
-        }.collect { (lastVisible, userScrolled) ->
-            if (userScrolled && lastVisible >= bottomRowItems.size && visibleCount < media.size) {
-                visibleCount = (visibleCount + 6).coerceAtMost(media.size)
-            }
-        }
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-        HomeSectionTitle(category, "${media.size} TITLES")
-        if (category == "New Releases" && shown.isNotEmpty()) {
-            val featuredRelease = shown.first()
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                HomePortraitCard(featuredRelease, Modifier.weight(1.08f)) {
-                    onEntry(featuredRelease.id, catalogueLabel)
-                }
-                Column(Modifier.weight(0.92f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val next = weeklyRelease
-                    HomeInfoTile(
-                        "COUNTDOWN", next?.title?.display ?: "Weekly schedule",
-                        "Check upcoming episodes", Icons.Default.Tune, Modifier.weight(1f)
-                    )
-                    HomeInfoTile(
-                        "DISCOVER", "Explore catalogue", "Find your next series",
-                        Icons.Default.Explore, Modifier.weight(1f), onDiscover
-                    )
-                }
-            }
-        }
-
-        if (topRowItems.isNotEmpty() || bottomRowItems.isNotEmpty()) {
-            LazyRow(
-                state = topRowState,
-                modifier = Modifier.fillMaxWidth().height(250.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                items(
-                    topRowItems,
-                    key = { item -> "${category}_top_${item.id}" },
-                    contentType = { "home-media-card" }
-                ) { item ->
-                    HomePortraitCard(item, Modifier.width(150.dp)) {
-                        onEntry(item.id, catalogueLabel)
-                    }
-                }
-            }
-            LazyRow(
-                state = bottomRowState,
-                modifier = Modifier.fillMaxWidth().height(250.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                items(
-                    bottomRowItems,
-                    key = { item -> "${category}_bottom_${item.id}" },
-                    contentType = { "home-media-card" }
-                ) { item ->
-                    HomePortraitCard(item, Modifier.width(150.dp)) {
-                        onEntry(item.id, catalogueLabel)
-                    }
-                }
-                if (shown.size < media.size) {
-                    item(key = "section_${category}_load_more", contentType = "home-load-more") {
-                        Box(Modifier.width(96.dp).height(240.dp))
-                    }
-                }
-            }
-        } else if (loading) {
-            HomeSkeletonRows()
-        } else {
-            Text(
-                "No titles are available in this category for the selected genre.",
-                color = Color(0xFF9DAAB5), fontSize = 12.sp,
-                modifier = Modifier.padding(horizontal = 18.dp).fillMaxWidth()
-                    .background(Color(0xFF172027), RoundedCornerShape(16.dp)).padding(16.dp)
-            )
-        }
-    }
-}
-
-abel = "skeleton")
+    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "skeleton")
     val alpha by transition.animateFloat(
         initialValue = 0.32f,
         targetValue = 0.72f,
