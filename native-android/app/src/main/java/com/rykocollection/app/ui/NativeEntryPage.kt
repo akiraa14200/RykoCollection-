@@ -184,7 +184,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                     }
                 }
             }
-            2 -> EntryMetadata(item,mangaMode)
+            2 -> EntryMetadata(item,mangaMode,providerName)
             3 -> EntryEpisodeChapterSection(item, mangaMode)
             else -> EntryCommentsPlaceholder()
         }
@@ -445,7 +445,7 @@ private fun ColumnScope.EntryOverview(m:AniListDetail,manga:Boolean) {
 }
 
 @Composable
-private fun ColumnScope.EntryMetadata(m:AniListDetail,manga:Boolean) {
+private fun ColumnScope.EntryMetadata(m:AniListDetail,manga:Boolean,providerName:String) {
     LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(start=16.dp, top=16.dp, end=16.dp, bottom=144.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         item{Text("METADATA",color=EAccent,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.4.sp)}
         item{EInfo("Type",m.format)}
