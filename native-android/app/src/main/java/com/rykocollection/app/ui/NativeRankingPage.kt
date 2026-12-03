@@ -336,7 +336,7 @@ private fun TenraiRankingContent() {
 }
 
 @Composable
-private fun AniListRankCard(row: AniListRankMedia, rank: Int) {
+private fun MalRankCard(row: AniListRankMedia, rank: Int) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
             .background(Color(0xFF17171D)).padding(10.dp),
@@ -356,10 +356,10 @@ private fun AniListRankCard(row: AniListRankMedia, rank: Int) {
             Text(row.title.display, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(listOfNotNull(row.format?.replace('_', ' '), row.seasonYear?.toString(), row.status?.replace('_', ' ')).joinToString(" · "), color = RankMuted, fontSize = 9.sp, maxLines = 1)
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(row.averageScore?.let { "$it" } ?: "—", color = RankAccent, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                Text(" / 100 community score", color = RankMuted, fontSize = 9.sp, modifier = Modifier.padding(bottom = 3.dp))
+                Text(row.averageScore?.let { String.format("%.1f", it / 10f) } ?: "—", color = RankAccent, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                Text(" / 10 MAL score", color = RankMuted, fontSize = 9.sp, modifier = Modifier.padding(bottom = 3.dp))
             }
-            Text("Popularity · ${row.popularity?.toString() ?: "—"}", color = RankMuted, fontSize = 9.sp)
+            Text("MAL members · ${row.popularity?.toString() ?: "—"}", color = RankMuted, fontSize = 9.sp)
         }
     }
 }
