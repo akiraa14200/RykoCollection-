@@ -149,23 +149,23 @@ private fun TenraiRankingContent() {
                 item { Text("No titles match your search.", color = RankMuted, modifier = Modifier.fillMaxWidth().padding(24.dp)) }
             } else {
                 if (search.isBlank() && visibleRows.size >= 3) {
+                    item { RankSpotlightCard(visibleRows.first(), 1) }
                     item {
-                        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                            Text("TOP THREE", color = RankAccent, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
-                                visibleRows.take(3).forEachIndexed { index, entry ->
-                                    Column(Modifier.weight(1f).clip(RoundedCornerShape(15.dp)).background(Color(0xFF191820)).padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text("#${index + 1}", color = if (index == 0) Color(0xFFFFD77A) else RankAccent, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-                                        AsyncImage(model = entry.coverImage?.url, contentDescription = entry.title.display, modifier = Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(9.dp)))
-                                        Text(entry.title.display, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
-                                        Text(entry.averageScore?.let { String.format("%.1f", it / 10f) } ?: "—", color = RankAccent, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-                                    }
-                                }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            visibleRows.drop(1).take(2).forEachIndexed { index, entry ->
+                                RankRunnerUpCard(entry, index + 2, Modifier.weight(1f))
                             }
                         }
                     }
                 }
-                items(visibleRows, key = { it.id }) { row ->
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (search.isBlank()) "FULL LEADERBOARD" else "SEARCH RESULTS", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text("${visibleRows.size} titles", color = RankMuted, fontSize = 10.sp)
+                    }
+                }
+                items(if (search.isBlank() && visibleRows.size >= 3) visibleRows.drop(3) else visibleRows, key = { it.id }) { row ->
                     MalRankCard(row = row, rank = rows.indexOfFirst { it.id == row.id } + 1)
                 }
             }
@@ -177,30 +177,56 @@ private fun TenraiRankingContent() {
 }
 
 @Composable
+private fun RankSpotlightCard(row: AniListRankMedia, rank: Int) {
+    Box(Modifier.fillMaxWidth().height(238.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF24202F))) {
+        AsyncImage(model = row.coverImage?.url, contentDescription = row.title.display, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x22000000), Color(0xF0000000)))))
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("MAL #$rank", color = Color(0xFF17130B), fontSize = 10.sp, fontWeight = FontWeight.Black, modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFFFFD77A)).padding(horizontal = 10.dp, vertical = 5.dp))
+                Text("TOP RATED", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+            }
+            Text(row.title.display, color = Color.White, fontSize = 23.sp, lineHeight = 27.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(row.averageScore?.let { String.format("%.1f", it / 10f) } ?: "—", color = Color(0xFFFFD77A), fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                Text(" / 10", color = Color.White, fontSize = 10.sp)
+                Spacer(Modifier.width(12.dp))
+                Text("${row.popularity?.toString() ?: "—"} MAL members", color = Color(0xFFE3E0E8), fontSize = 10.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RankRunnerUpCard(row: AniListRankMedia, rank: Int, modifier: Modifier = Modifier) {
+    Column(modifier.clip(RoundedCornerShape(17.dp)).background(Color(0xFF191820)).padding(9.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("#$rank · TOP THREE", color = RankAccent, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+        AsyncImage(model = row.coverImage?.url, contentDescription = row.title.display, modifier = Modifier.fillMaxWidth().height(118.dp).clip(RoundedCornerShape(11.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        Text(row.title.display, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(row.averageScore?.let { String.format("%.1f", it / 10f) } ?: "—", color = Color(0xFFFFD77A), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+@Composable
 private fun MalRankCard(row: AniListRankMedia, rank: Int) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-            .background(Color(0xFF17171D)).padding(10.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
+            .background(Color(0xFF15151B)).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(11.dp)
     ) {
-        Column(Modifier.width(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("#$rank", color = if (rank <= 3) Color(0xFFFFD77A) else RankMuted, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-            if (rank == 1) Text("TOP", color = Color(0xFFFFD77A), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.width(29.dp).height(76.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF24212D)), contentAlignment = Alignment.Center) {
+            Text(rank.toString().padStart(2, '0'), color = if (rank <= 10) Color(0xFFFFD77A) else RankMuted, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
         }
-        AsyncImage(
-            model = row.coverImage?.url,
-            contentDescription = row.title.display,
-            modifier = Modifier.width(65.dp).height(88.dp).clip(RoundedCornerShape(10.dp))
-        )
+        AsyncImage(model = row.coverImage?.url, contentDescription = row.title.display, modifier = Modifier.width(57.dp).height(76.dp).clip(RoundedCornerShape(10.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(row.title.display, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(listOfNotNull(row.format?.replace('_', ' '), row.seasonYear?.toString(), row.status?.replace('_', ' ')).joinToString(" · "), color = RankMuted, fontSize = 9.sp, maxLines = 1)
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(row.averageScore?.let { String.format("%.1f", it / 10f) } ?: "—", color = RankAccent, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                Text(" / 10 MAL score", color = RankMuted, fontSize = 9.sp, modifier = Modifier.padding(bottom = 3.dp))
-            }
-            Text("MAL members · ${row.popularity?.toString() ?: "—"}", color = RankMuted, fontSize = 9.sp)
+            Text(listOfNotNull(row.format?.replace('_', ' '), row.seasonYear?.toString(), row.status?.replace('_', ' ')).joinToString(" · ").ifBlank { "MyAnimeList title" }, color = RankMuted, fontSize = 9.sp, maxLines = 1)
+            Text("${row.popularity?.toString() ?: "—"} MAL members", color = RankMuted, fontSize = 9.sp)
+        }
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(row.averageScore?.let { String.format("%.1f", it / 10f) } ?: "—", color = Color(0xFFFFD77A), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+            Text("SCORE", color = RankMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         }
     }
 }
