@@ -1,6 +1,7 @@
 package com.rykocollection.app.ui
 
 import android.content.Context
+import android.util.Log
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -32,6 +33,7 @@ class AniListSyncWorker(
             Result.success()
         } catch (error: Throwable) {
             if (error is kotlinx.coroutines.CancellationException) throw error
+            Log.e("RykoAniListSync", "Background AniList two-way sync failed; WorkManager will retry.", error)
             Result.retry()
         }
     }
