@@ -628,19 +628,26 @@ private fun AccountCalendarSection(activities: List<AccountActivity>) {
 }
 
 @Composable
+private data class AccountAchievement(val name: String, val description: String, val current: Int, val target: Int)
+
+@Composable
 private fun AccountAchievementsSection(anime: AccountAnimeStats, manga: AccountMangaStats) {
     val completedAnime = anime.statuses.firstOrNull { it.status.equals("COMPLETED", true) }?.count ?: 0
     val achievements = listOf(
-        Triple("First steps", "Watch 10 episodes", anime.episodesWatched, 10),
-        Triple("Binge starter", "Watch 100 episodes", anime.episodesWatched, 100),
-        Triple("Anime regular", "Complete 10 anime", completedAnime, 10),
-        Triple("Page turner", "Read 100 chapters", manga.chaptersRead, 100)
+        AccountAchievement("First steps", "Watch 10 episodes", anime.episodesWatched, 10),
+        AccountAchievement("Binge starter", "Watch 100 episodes", anime.episodesWatched, 100),
+        AccountAchievement("Anime regular", "Complete 10 anime", completedAnime, 10),
+        AccountAchievement("Page turner", "Read 100 chapters", manga.chaptersRead, 100)
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         AccountSectionTitle("MILESTONES", "Achievements calculated from your AniList statistics")
         achievements.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                row.forEach { (name, description, current, target) ->
+                row.forEach { achievement ->
+                    val name = achievement.name
+                    val description = achievement.description
+                    val current = achievement.current
+                    val target = achievement.target
                     val progress = (current.toFloat() / target).coerceIn(0f, 1f)
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(17.dp)).background(AccountPanel).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = if (current >= target) AccountMint else AccountAccent, modifier = Modifier.size(20.dp))
