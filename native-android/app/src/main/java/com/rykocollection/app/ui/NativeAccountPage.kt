@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun NativeAccountPage(onEntry: (Int, Boolean) -> Unit) {
+fun NativeAccountPage(isActive: Boolean = true, onEntry: (Int, Boolean) -> Unit) {
     Column(
         Modifier.fillMaxSize().background(Color(0xFF10141D))
             .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -26,7 +26,7 @@ fun NativeAccountPage(onEntry: (Int, Boolean) -> Unit) {
             Text("Your anime journey, all in one place.", color = Color(0xFFB4BDCC), fontSize = 11.sp)
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            AniListAccountDashboard(onEntry = onEntry)
+            AniListAccountDashboard(isActive = isActive, onEntry = onEntry)
         }
     }
 }
