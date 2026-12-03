@@ -737,6 +737,7 @@ private fun TubePlayer(video: TubeVideo, recommendations: List<TubeVideo>, short
 @Composable
 fun NativeLibraryVideos(
     refreshToken: Int = 0,
+    isActive: Boolean = true,
     searchQuery: String = "",
     formatFilter: String = "All",
     modifier: Modifier = Modifier
@@ -751,11 +752,13 @@ fun NativeLibraryVideos(
     var error by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<TubeVideo?>(null) }
 
-    LaunchedEffect(refreshToken) {
+    LaunchedEffect(refreshToken, isActive) {
+        if (!isActive) return@LaunchedEffect
         savedIds = prefs.getStringSet("ids", emptySet()).orEmpty().toSet()
     }
 
-    LaunchedEffect(savedIds) {
+    LaunchedEffect(savedIds, isActive) {
+        if (!isActive) return@LaunchedEffect
         if (savedIds.isEmpty()) {
             videos = emptyList()
             loading = false
