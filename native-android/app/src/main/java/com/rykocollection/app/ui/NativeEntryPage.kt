@@ -368,6 +368,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                 val updated = current.copy(score = score)
                 LibraryStore.update(context, updated)
                 scope.launch { runCatching { AniListSyncRepository(context).pushEntry(updated) } }
+                showLibraryStatus = false
             }) else null,
             onRemove = if (current != null) ({
                 LibraryStore.remove(context, type, item.id, providerName)
