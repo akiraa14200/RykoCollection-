@@ -1,6 +1,7 @@
 package com.rykocollection.app.ui
 
 import android.content.Context
+import androidx.compose.runtime.mutableIntStateOf
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -24,6 +25,7 @@ data class LibraryEntry(
 )
 
 object LibraryStore {
+    val revision = mutableIntStateOf(0)
     private const val PREFS = "ryko_library_v1"
     private const val KEY_ENTRIES = "entries"
     private const val KEY_ANIME_ORDER = "anime_order"
@@ -147,5 +149,6 @@ object LibraryStore {
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY_ENTRIES, array.toString()).apply()
+        revision.intValue++
     }
 }
