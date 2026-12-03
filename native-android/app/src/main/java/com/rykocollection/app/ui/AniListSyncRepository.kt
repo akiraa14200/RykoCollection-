@@ -116,7 +116,7 @@ class AniListSyncRepository(private val context: Context) {
             ?: throw IllegalStateException("Connect your AniList account before importing your list.")
         val client = newClient()
         try {
-            val viewer = request(client, token, "query { Viewer { id } }")
+            val viewer = request(client, token, "query { Viewer { id mediaListOptions { scoreFormat } } }")
                 .data?.Viewer ?: throw IllegalStateException("AniList account could not be verified.")
             var importedOrUpdated = 0
             listOf("ANIME" to "Anime", "MANGA" to "Manga").forEach { (apiType, localType) ->
@@ -126,7 +126,7 @@ class AniListSyncRepository(private val context: Context) {
                         it.provider.equals("AniList", ignoreCase = true) &&
                             it.providerId == remoteEntry.media.id.toString()
                     }
-                    val incoming = remoteEntry.toLibraryEntry(localType, "POINT_100", existing?.savedAt)
+                    val incoming = remoteEntry.toLibraryEntry(localType, viewer.mediaListOptions?.scoreFormat ?: "POINT_100", existing?.savedAt)
                     if (existing == null || remoteEntry.updatedAt * 1000L >= existing.updatedAt) {
                         LibraryStore.save(context, incoming)
                         importedOrUpdated++
