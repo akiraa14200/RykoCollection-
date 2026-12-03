@@ -141,7 +141,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
             }
         }
         when(tab) {
-            0 -> EntryOverview(item,mangaMode)
+            0 -> EntryOverview(item,mangaMode,providerName)
             1 -> LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(start=14.dp, top=14.dp, end=14.dp, bottom=144.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
                 item {
                     Row(verticalAlignment=Alignment.CenterVertically){
@@ -407,12 +407,12 @@ private fun EntryHero(m:AniListDetail,manga:Boolean,providerName:String,saved:Bo
 }
 
 @Composable
-private fun ColumnScope.EntryOverview(m:AniListDetail,manga:Boolean) {
+private fun ColumnScope.EntryOverview(m:AniListDetail,manga:Boolean,providerName:String) {
     val context=LocalContext.current
     LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(start=16.dp, top=16.dp, end=16.dp, bottom=144.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
         item {
             Text("STORY",color=EAccent,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.4.sp)
-            Text(clean(m.description).ifBlank{"No synopsis has been provided by AniList."},color=Color(0xFFE0E0E0),fontSize=13.sp,lineHeight=20.sp,modifier=Modifier.fillMaxWidth().rykoGlass(16.dp, Color(0xD91B1B1F), 0.20f).padding(14.dp).padding(top=7.dp))
+            Text(clean(m.description).ifBlank{"No synopsis has been provided by $providerName."},color=Color(0xFFE0E0E0),fontSize=13.sp,lineHeight=20.sp,modifier=Modifier.fillMaxWidth().rykoGlass(16.dp, Color(0xD91B1B1F), 0.20f).padding(14.dp).padding(top=7.dp))
         }
         item {
             Text("OFFICIAL TRAILER",color=EAccent,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.4.sp)
@@ -431,7 +431,7 @@ private fun ColumnScope.EntryOverview(m:AniListDetail,manga:Boolean) {
                     Icon(Icons.Default.PlayCircle,null,tint=Color.White,modifier=Modifier.align(Alignment.Center).size(56.dp))
                 }
                 Text("Trailer supplied by AniList · YouTube",color=EMuted,fontSize=10.sp)
-            } else EEmpty("No official trailer is listed on AniList.")
+            } else EEmpty(if (providerName == "AniList") "No official trailer is listed on AniList." else "Trailer information is not supplied by $providerName.")
         }
         item {
             Text("ENTRY SNAPSHOT",color=EAccent,fontSize=10.sp,fontWeight=FontWeight.Bold)
