@@ -50,6 +50,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
     var refreshKey by remember { mutableIntStateOf(0) }
     fun persistEntry(entry: LibraryEntry) {
         LibraryStore.update(context, entry)
+        if (entry.provider.equals("AniList", ignoreCase = true)) AniListSyncScheduler.syncSoon(context)
         refreshKey++
     }
     val types = listOf("Anime", "Manga", "Videos")
@@ -241,6 +242,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
                                 onOpen = { onOpenEntry(entry) },
                                 onRemove = {
                                     LibraryStore.remove(context, entry.type, entry.id, entry.provider)
+                                    if (entry.provider.equals("AniList", ignoreCase = true)) AniListSyncScheduler.syncSoon(context)
                                     refreshKey++
                                 },
                                 onProgress = { delta ->
