@@ -189,7 +189,7 @@ class AniListRepository {
                 media(type: ${'$'}type, sort: TRENDING_DESC, isAdult: false) {
                   id title { english romaji native }
                   coverImage { large extraLarge }
-                  averageScore format seasonYear
+                  averageScore format seasonYear status genres
                 }
               }
             }
@@ -208,7 +208,7 @@ class AniListRepository {
                   id title { english romaji native }
                   coverImage { large extraLarge }
                   bannerImage
-                  averageScore format seasonYear description(asHtml: false)
+                  averageScore format seasonYear status genres description(asHtml: false)
                 }
               }
             }
@@ -234,6 +234,79 @@ class AniListRepository {
         val variables = buildJsonObject {
             put("type", if (manga) "MANGA" else "ANIME")
         }
+        return request(query, variables).data?.Page?.media.orEmpty()
+    }
+
+    suspend fun weeklyReleaseMedia(manga: Boolean = false): List<AniListMedia> {
+        if (manga) return recentlyUpdatedManga()
+        val from = (System.currentTimeMillis() / 1000L).toInt()
+        val until = from + 7 * 24 * 60 * 60
+        val query = """
+            query($from: Int!, $until: Int!) {
+              Page(page: 1, perPage: 24) {
+                airingSchedules(airingAt_greater: $from, airingAt_lesser: $until, sort: TIME) {
+                  media {
+                    id title { english romaji native }
+                    coverImage { large extraLarge }
+                    bannerImage averageScore format seasonYear status genres
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject {
+            put("from", from)
+            put("until", until)
+        }
+        return request(query, variables).data?.Page?.airingSchedules.orEmpty()
+            .map { it.media }.distinctBy { it.id }
+    }
+
+    suspend fun newReleases(manga: Boolean = false): List<AniListMedia> {
+        val query = """
+            query($type: MediaType!) {
+              Page(page: 1, perPage: 24) {
+                media(type: $type, sort: START_DATE_DESC, status: RELEASING, isAdult: false) {
+                  id title { english romaji native }
+                  coverImage { large extraLarge }
+                  bannerImage averageScore format seasonYear status genres
+                }
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject { put("type", if (manga) "MANGA" else "ANIME") }
+        return request(query, variables).data?.Page?.media.orEmpty()
+    }
+
+    suspend fun topRated(manga: Boolean = false): List<AniListMedia> {
+        val query = """
+            query($type: MediaType!) {
+              Page(page: 1, perPage: 24) {
+                media(type: $type, sort: SCORE_DESC, averageScore_greater: 70, isAdult: false) {
+                  id title { english romaji native }
+                  coverImage { large extraLarge }
+                  bannerImage averageScore format seasonYear status genres
+                }
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject { put("type", if (manga) "MANGA" else "ANIME") }
+        return request(query, variables).data?.Page?.media.orEmpty()
+    }
+
+    suspend fun upcomingMedia(manga: Boolean = false): List<AniListMedia> {
+        val query = """
+            query($type: MediaType!) {
+              Page(page: 1, perPage: 24) {
+                media(type: $type, status: NOT_YET_RELEASED, sort: POPULARITY_DESC, isAdult: false) {
+                  id title { english romaji native }
+                  coverImage { large extraLarge }
+                  bannerImage averageScore format seasonYear status genres
+                }
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject { put("type", if (manga) "MANGA" else "ANIME") }
         return request(query, variables).data?.Page?.media.orEmpty()
     }
 
@@ -263,7 +336,7 @@ class AniListRepository {
                 media(type: MANGA, sort: UPDATED_AT_DESC, isAdult: false) {
                   id title { english romaji native }
                   coverImage { large extraLarge }
-                  format chapters status
+                  format chapters status averageScore genres
                 }
               }
             }
@@ -280,7 +353,7 @@ class AniListRepository {
                   id title { english romaji native }
                   coverImage { large extraLarge }
                   trailer { id site thumbnail }
-                  averageScore
+                  averageScore bannerImage format seasonYear status genres
                 }
               }
             }
