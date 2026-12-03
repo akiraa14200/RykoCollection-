@@ -326,8 +326,22 @@ class AniListSyncRepository(private val context: Context) {
 
     private suspend fun deleteEntry(client: HttpClient, token: String, entryId: Int) {
         val mutation = """
-            mutation(${'$'}id: Int!) {
-              DeleteMediaListEntry(id: ${'$'}id) { deleted }
+            mutation(
+              ${'$'}entryId: Int, ${'$'}mediaId: Int!, ${'$'}status: MediaListStatus!, ${'$'}score: Float,
+              ${'$'}progress: Int, ${'$'}progressVolumes: Int, ${'$'}repeat: Int,
+              ${'$'}priority: Int, ${'$'}private: Boolean, ${'$'}hiddenFromStatusLists: Boolean,
+              ${'$'}notes: String, ${'$'}customLists: [String],
+              ${'$'}advancedScores: [Float], ${'$'}startedAt: FuzzyDateInput,
+              ${'$'}completedAt: FuzzyDateInput
+            ) {
+              SaveMediaListEntry(
+                id: ${'$'}entryId, mediaId: ${'$'}mediaId, status: ${'$'}status, score: ${'$'}score,
+                progress: ${'$'}progress, progressVolumes: ${'$'}progressVolumes,
+                repeat: ${'$'}repeat, priority: ${'$'}priority, private: ${'$'}private,
+                hiddenFromStatusLists: ${'$'}hiddenFromStatusLists, notes: ${'$'}notes,
+                customLists: ${'$'}customLists, advancedScores: ${'$'}advancedScores,
+                startedAt: ${'$'}startedAt, completedAt: ${'$'}completedAt
+              ) { id updatedAt }
             }
         """.trimIndent()
         val variables = buildJsonObject { put("id", entryId) }
@@ -383,7 +397,7 @@ class AniListSyncRepository(private val context: Context) {
             }
         """.trimIndent()
         val variables = buildJsonObject {
-            put("entryId", entry.anilistEntryId?.let(::JsonPrimitive) ?: JsonNull)
+            put("entryId", entry.anilistEntryId?.let { JsonPrimitive(it) } ?: JsonNull)
             put("mediaId", mediaId)
             put("status", statusToAni(entry.status))
             put("score", score)
