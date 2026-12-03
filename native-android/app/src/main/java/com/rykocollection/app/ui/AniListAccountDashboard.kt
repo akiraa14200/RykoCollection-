@@ -43,6 +43,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -249,6 +250,9 @@ fun AniListAccountDashboard(isActive: Boolean = true, onEntry: (Int, Boolean) ->
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
+    var syncing by remember { mutableStateOf(false) }
+    var syncMessage by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
     var showSettings by remember { mutableStateOf(false) }
     var showAnimeFavorites by remember { mutableStateOf(true) }
     var showMangaFavorites by remember { mutableStateOf(true) }
@@ -354,9 +358,27 @@ fun AniListAccountDashboard(isActive: Boolean = true, onEntry: (Int, Boolean) ->
             AccountHero(
                 profile = profile,
                 onSettings = { showSettings = true },
-                onRefresh = { refresh++ },
-                refreshing = loading
+                onRefresh = {
+                    if (!syncing) scope.launch {
+                        syncing = true
+                        syncMessage = null
+                        try {
+                            val result = AniListSyncRepository(context).syncMyList()
+                            syncMessage = "Sync complete · ${result.imported} imported · ${result.uploaded} uploaded"
+                            if (result.conflicts > 0) syncMessage += " · ${result.conflicts} newer remote entries kept"
+                            refresh++
+                        } catch (t: Throwable) {
+                            syncMessage = t.message ?: "AniList sync failed. Please try again."
+                        } finally {
+                            syncing = false
+                        }
+                    }
+                },
+                refreshing = loading || syncing
             )
+        }
+        if (syncMessage != null) item {
+            Text(syncMessage.orEmpty(), color = AccountSubtle, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 4.dp))
         }
         item { AccountStatsSection(anime, manga) }
         if (showAnimeFavorites) {
@@ -437,7 +459,7 @@ private fun AccountHero(
             horizontalArrangement = Arrangement.End
         ) {
             IconButton(onClick = onRefresh, enabled = !refreshing) {
-                Icon(Icons.Default.Refresh, contentDescription = "Refresh AniList data", tint = Color.White)
+                Icon(Icons.Default.Refresh, contentDescription = "Sync AniList library", tint = Color.White)
             }
             IconButton(onClick = onSettings) {
                 Icon(Icons.Default.Settings, contentDescription = "Account page settings", tint = Color.White)
