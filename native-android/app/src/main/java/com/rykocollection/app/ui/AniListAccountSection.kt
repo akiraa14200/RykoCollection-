@@ -129,6 +129,8 @@ fun AniListAccountSection() {
     var token by remember { mutableStateOf(AniListAuthStore.token(context)) }
     var viewer by remember { mutableStateOf<AniAccountViewer?>(null) }
     var loading by remember { mutableStateOf(false) }
+    var syncing by remember { mutableStateOf(false) }
+    var syncMessage by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(lifecycleOwner) {
@@ -145,14 +147,23 @@ fun AniListAccountSection() {
     LaunchedEffect(token, refresh) {
         viewer = null
         error = null
+        syncMessage = null
         val activeToken = token ?: return@LaunchedEffect
         loading = true
         try {
             viewer = loadAniListViewer(activeToken)
+            loading = false
+            syncing = true
+            syncMessage = try {
+                AniListSyncRepository(context).sync().summary
+            } catch (t: Throwable) {
+                "Library sync could not finish: ${t.message ?: "Please retry."}"
+            }
         } catch (t: Throwable) {
             error = t.message ?: "Could not load your AniList profile."
         } finally {
             loading = false
+            syncing = false
         }
     }
 
@@ -192,14 +203,20 @@ fun AniListAccountSection() {
                         token = null
                         viewer = null
                         error = null
+                        syncMessage = null
                     }) { Text("Disconnect", color = Color(0xFFFFA6AE), fontSize = 11.sp) }
                 }
-                Text("Your AniList authorization is active. Profile and list synchronization can now use this connection.", color = AniMuted, fontSize = 10.sp, lineHeight = 15.sp)
+                Text("Your AniList anime and manga lists sync with entries saved through the AniList provider only.", color = AniMuted, fontSize = 10.sp, lineHeight = 15.sp)
+                syncMessage?.let { Text(it, color = if (it.startsWith("AniList sync complete")) Color(0xFF8DDBA4) else Color(0xFFFFD18A), fontSize = 10.sp, lineHeight = 15.sp) }
                 Button(
                     onClick = { refresh++ },
+                    enabled = !syncing,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0x332D8B57), contentColor = Color.White)
-                ) { Text("Refresh connection") }
+                ) {
+                    if (syncing) CircularProgressIndicator(Modifier.size(15.dp), color = Color.White, strokeWidth = 2.dp)
+                    else Text("Sync now")
+                }
             }
             else -> {
                 Text("Connect your AniList account to enable personal anime and manga list features. Ryko login remains separate.", color = AniMuted, fontSize = 11.sp, lineHeight = 16.sp)
