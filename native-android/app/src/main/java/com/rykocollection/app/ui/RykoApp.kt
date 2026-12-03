@@ -309,39 +309,45 @@ private fun RykoBottomNavigation(
 
 @Composable
 private fun NativeHome(mangaMode: Boolean, catalogueProvider: CatalogueProvider, onEntry: (Int, String) -> Unit) {
-    var trending by remember(mangaMode) { mutableStateOf<List<AniListMedia>>(emptyList()) }
-    var featured by remember(mangaMode) { mutableStateOf<List<AniListMedia>>(emptyList()) }
-    var recommendations by remember(mangaMode) { mutableStateOf<List<AniListMedia>>(emptyList()) }
-    var episodes by remember(mangaMode) { mutableStateOf<List<com.rykocollection.app.data.AniListAiring>>(emptyList()) }
-    var updatedManga by remember(mangaMode) { mutableStateOf<List<AniListMedia>>(emptyList()) }
-    var videos by remember(mangaMode) { mutableStateOf<List<AniListMedia>>(emptyList()) }
-    var loading by remember(mangaMode) { mutableStateOf(true) }
-    var error by remember(mangaMode) { mutableStateOf<String?>(null) }
+    var trending by remember(mangaMode, catalogueProvider) { mutableStateOf<List<AniListMedia>>(emptyList()) }
+    var featured by remember(mangaMode, catalogueProvider) { mutableStateOf<List<AniListMedia>>(emptyList()) }
+    var recommendations by remember(mangaMode, catalogueProvider) { mutableStateOf<List<AniListMedia>>(emptyList()) }
+    var episodes by remember(mangaMode, catalogueProvider) { mutableStateOf<List<com.rykocollection.app.data.AniListAiring>>(emptyList()) }
+    var updatedManga by remember(mangaMode, catalogueProvider) { mutableStateOf<List<AniListMedia>>(emptyList()) }
+    var videos by remember(mangaMode, catalogueProvider) { mutableStateOf<List<AniListMedia>>(emptyList()) }
+    var loading by remember(mangaMode, catalogueProvider) { mutableStateOf(true) }
+    var error by remember(mangaMode, catalogueProvider) { mutableStateOf<String?>(null) }
     val context = LocalContext.current
 
     LaunchedEffect(mangaMode, catalogueProvider) {
         loading = true
         error = null
+        trending = emptyList()
+        featured = emptyList()
+        recommendations = emptyList()
+        episodes = emptyList()
+        updatedManga = emptyList()
+        videos = emptyList()
         val catalogue = CatalogueProviderRepository(catalogueProvider)
-        val extras = AniListRepository()
+        val extras = if (catalogueProvider == CatalogueProvider.ANILIST) AniListRepository() else null
         try {
             trending = catalogue.trendingMedia(mangaMode)
             recommendations = catalogue.popularRecommendations(mangaMode)
             featured = trending.take(5)
-            if (mangaMode) {
-                updatedManga = if (catalogueProvider == CatalogueProvider.ANILIST) extras.recentlyUpdatedManga() else emptyList()
-                episodes = emptyList()
-                videos = emptyList()
-            } else {
-                episodes = extras.latestAiringEpisodes()
-                videos = if (catalogueProvider == CatalogueProvider.ANILIST) extras.popularVideoTrailers() else emptyList()
-                updatedManga = emptyList()
+            if (catalogueProvider == CatalogueProvider.ANILIST) {
+                if (mangaMode) {
+                    updatedManga = extras?.recentlyUpdatedManga().orEmpty()
+                } else {
+                    episodes = extras?.latestAiringEpisodes().orEmpty()
+                    videos = extras?.popularVideoTrailers().orEmpty()
+                }
             }
         } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t
             error = t.message ?: "Some home sections could not be loaded."
         } finally {
             catalogue.close()
-            extras.close()
+            extras?.close()
             loading = false
         }
     }
@@ -594,9 +600,9 @@ private fun BrowsePage(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
     val context = LocalContext.current
     val historyKey = if (mangaMode) "browse_manga" else "browse_anime"
     var search by remember(mangaMode) { mutableStateOf("") }
-    var catalogue by remember(mangaMode) { mutableStateOf<List<AniListMedia>>(emptyList()) }
-    var loading by remember(mangaMode) { mutableStateOf(true) }
-    var error by remember(mangaMode) { mutableStateOf<String?>(null) }
+    var catalogue by remember(mangaMode, catalogueProvider) { mutableStateOf<List<AniListMedia>>(emptyList()) }
+    var loading by remember(mangaMode, catalogueProvider) { mutableStateOf(true) }
+    var error by remember(mangaMode, catalogueProvider) { mutableStateOf<String?>(null) }
     var filtersExpanded by remember { mutableStateOf(false) }
     var format by remember(mangaMode) { mutableStateOf("All") }
     var status by remember(mangaMode) { mutableStateOf("All") }
@@ -604,25 +610,30 @@ private fun BrowsePage(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
     var sort by remember(mangaMode) { mutableStateOf("Popular") }
     val history = remember(mangaMode) { readSearchHistory(context, historyKey) }
     val genres = listOf("All", "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural")
-    LaunchedEffect(mangaMode, catalogueProvider) {
-        loading = true
-        val repository = CatalogueProviderRepository(catalogueProvider)
-        try {
-            val trending = repository.trendingMedia(mangaMode)
-            val popular = repository.popularRecommendations(mangaMode)
-            catalogue = (trending + popular).distinctBy { it.id }.take(50)
-        } catch (t: Throwable) { error = t.message ?: "Catalogue could not be loaded." }
-        finally { repository.close(); loading = false }
-    }
     LaunchedEffect(mangaMode, search, catalogueProvider) {
-        if (search.trim().length < 2) return@LaunchedEffect
-        kotlinx.coroutines.delay(400)
-        loading = true; error = null
+        catalogue = emptyList()
+        loading = true
+        error = null
+        val term = search.trim()
+        if (term.length >= 2) kotlinx.coroutines.delay(400)
         val repository = CatalogueProviderRepository(catalogueProvider)
         try {
-            catalogue = repository.searchMedia(search, mangaMode).also { saveSearchHistory(context, historyKey, search) }
-        } catch (t: Throwable) { error = t.message ?: "Search failed." }
-        finally { repository.close(); loading = false }
+            catalogue = if (term.length >= 2) {
+                repository.searchMedia(term, mangaMode).also {
+                    saveSearchHistory(context, historyKey, term)
+                }
+            } else {
+                val trending = repository.trendingMedia(mangaMode)
+                val popular = repository.popularRecommendations(mangaMode)
+                (trending + popular).distinctBy { it.id }.take(50)
+            }
+        } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t
+            error = t.message ?: if (term.length >= 2) "Search failed." else "Catalogue could not be loaded."
+        } finally {
+            repository.close()
+            loading = false
+        }
     }
     val visible = catalogue.filter { media ->
         (format == "All" || media.format.equals(format, true)) &&
