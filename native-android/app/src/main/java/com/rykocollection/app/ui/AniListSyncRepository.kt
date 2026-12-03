@@ -2,6 +2,7 @@ package com.rykocollection.app.ui
 
 import android.content.Context
 import com.rykocollection.app.data.LibraryDatabase
+import com.rykocollection.app.data.AniListSyncConflictEntity
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.android.Android
@@ -15,6 +16,8 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonNull
@@ -115,6 +118,28 @@ data class AniListSyncResult(
 
 /** Syncs AniList-owned entries only. Other providers are never uploaded. */
 class AniListSyncRepository(private val context: Context) {
+    suspend fun pendingConflicts(): List<AniListSyncConflictEntity> = LibraryDatabase.get(context).aniListSyncConflictDao().pending()
+
+    suspend fun resolveConflict(conflictId: Long, keepLocal: Boolean): Boolean {
+        val dao = LibraryDatabase.get(context).aniListSyncConflictDao()
+        val conflict = dao.pending().firstOrNull { it.id == conflictId } ?: return false
+        val local = Json.decodeFromString<LibraryEntry>(conflict.localSnapshotJson)
+        if (keepLocal) {
+            val token = AniListAuthStore.token(context) ?: throw IllegalStateException("Connect AniList before resolving conflicts.")
+            val client = newClient()
+            try {
+                val viewer = fetchViewer(client, token)
+                val options = viewer.mediaListOptions
+                val listOptions = if (local.type == "Anime") options?.animeList else options?.mangaList
+                val saved = saveEntry(client, token, local, options?.scoreFormat ?: local.scoreFormat, listOptions)
+                markSyncedIfUnchanged(local.type, local, saved)
+            } finally { client.close() }
+        } else {
+            LibraryStore.save(context, Json.decodeFromString<LibraryEntry>(conflict.remoteSnapshotJson))
+        }
+        dao.complete(conflict.id)
+        return true
+    }
     suspend fun importMyList(): Int {
         val token = AniListAuthStore.token(context)
             ?: throw IllegalStateException("Connect your AniList account before importing your list.")
