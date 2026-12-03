@@ -31,7 +31,24 @@ data class LibraryEntry(
     val score: Double? = null,
     val notes: String? = null,
     val repeatCount: Int = 0,
-    val updatedAt: Long = savedAt
+    val updatedAt: Long = savedAt,
+    val progressVolumes: Int = 0,
+    val advancedScores: List<Double> = emptyList(),
+    val startedAtYear: Int? = null,
+    val startedAtMonth: Int? = null,
+    val startedAtDay: Int? = null,
+    val completedAtYear: Int? = null,
+    val completedAtMonth: Int? = null,
+    val completedAtDay: Int? = null,
+    val priority: Int = 0,
+    val isPrivate: Boolean = false,
+    val hiddenFromStatusLists: Boolean = false,
+    val customLists: List<String> = emptyList(),
+    val anilistEntryId: Int? = null,
+    val scoreFormat: String = "POINT_100",
+    val remoteUpdatedAt: Long = 0L,
+    val localRevision: Long = 0L,
+    val lastSyncedAt: Long = 0L
 )
 
 /**
@@ -220,7 +237,24 @@ object LibraryStore {
                     score = if (item.isNull("score")) null else item.optDouble("score"),
                     notes = item.optString("notes").takeIf { it.isNotBlank() },
                     repeatCount = item.optInt("repeatCount"),
-                    updatedAt = item.optLong("updatedAt", item.optLong("savedAt"))
+                    updatedAt = item.optLong("updatedAt", item.optLong("savedAt")),
+                    progressVolumes = item.optInt("progressVolumes"),
+                    advancedScores = item.optJSONArray("advancedScores")?.let { values -> (0 until values.length()).map { values.optDouble(it) } }.orEmpty(),
+                    startedAtYear = item.optInt("startedAtYear").takeIf { it > 0 },
+                    startedAtMonth = item.optInt("startedAtMonth").takeIf { it > 0 },
+                    startedAtDay = item.optInt("startedAtDay").takeIf { it > 0 },
+                    completedAtYear = item.optInt("completedAtYear").takeIf { it > 0 },
+                    completedAtMonth = item.optInt("completedAtMonth").takeIf { it > 0 },
+                    completedAtDay = item.optInt("completedAtDay").takeIf { it > 0 },
+                    priority = item.optInt("priority"),
+                    isPrivate = item.optBoolean("isPrivate"),
+                    hiddenFromStatusLists = item.optBoolean("hiddenFromStatusLists"),
+                    customLists = item.optJSONArray("customLists")?.let { values -> (0 until values.length()).mapNotNull { values.optString(it).takeIf(String::isNotBlank) } }.orEmpty(),
+                    anilistEntryId = item.optInt("anilistEntryId").takeIf { it > 0 },
+                    scoreFormat = item.optString("scoreFormat", "POINT_100"),
+                    remoteUpdatedAt = item.optLong("remoteUpdatedAt"),
+                    localRevision = item.optLong("localRevision"),
+                    lastSyncedAt = item.optLong("lastSyncedAt")
                 )
             }.getOrNull() ?: continue
             result.add(entry)
@@ -244,7 +278,24 @@ object LibraryStore {
         score = score,
         notes = notes,
         repeatCount = repeatCount,
-        updatedAt = updatedAt
+        updatedAt = updatedAt,
+        progressVolumes = progressVolumes,
+        advancedScoresJson = JSONArray(advancedScores).toString(),
+        startedAtYear = startedAtYear,
+        startedAtMonth = startedAtMonth,
+        startedAtDay = startedAtDay,
+        completedAtYear = completedAtYear,
+        completedAtMonth = completedAtMonth,
+        completedAtDay = completedAtDay,
+        priority = priority,
+        isPrivate = isPrivate,
+        hiddenFromStatusLists = hiddenFromStatusLists,
+        customListsJson = JSONArray(customLists).toString(),
+        anilistEntryId = anilistEntryId,
+        scoreFormat = scoreFormat,
+        remoteUpdatedAt = remoteUpdatedAt,
+        localRevision = localRevision,
+        lastSyncedAt = lastSyncedAt
     )
 
     private fun LibraryEntryEntity.toLibraryEntryOrNull(): LibraryEntry? = runCatching {
@@ -267,7 +318,24 @@ object LibraryStore {
             score = score,
             notes = notes,
             repeatCount = repeatCount,
-            updatedAt = updatedAt
+            updatedAt = updatedAt,
+            progressVolumes = progressVolumes,
+            advancedScores = runCatching { JSONArray(advancedScoresJson).let { values -> (0 until values.length()).map { values.optDouble(it) } } }.getOrDefault(emptyList()),
+            startedAtYear = startedAtYear,
+            startedAtMonth = startedAtMonth,
+            startedAtDay = startedAtDay,
+            completedAtYear = completedAtYear,
+            completedAtMonth = completedAtMonth,
+            completedAtDay = completedAtDay,
+            priority = priority,
+            isPrivate = isPrivate,
+            hiddenFromStatusLists = hiddenFromStatusLists,
+            customLists = runCatching { JSONArray(customListsJson).let { values -> (0 until values.length()).mapNotNull { values.optString(it).takeIf(String::isNotBlank) } } }.getOrDefault(emptyList()),
+            anilistEntryId = anilistEntryId,
+            scoreFormat = scoreFormat,
+            remoteUpdatedAt = remoteUpdatedAt,
+            localRevision = localRevision,
+            lastSyncedAt = lastSyncedAt
         )
     }.getOrNull()
 }
