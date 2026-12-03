@@ -338,26 +338,37 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
     if (showLibraryStatus) {
         val type = if (mangaMode) "Manga" else "Anime"
         val current = LibraryStore.entries(context, type).firstOrNull { it.provider.equals(providerName, true) && it.providerId == item.id.toString() }
-        val statuses = if (mangaMode) listOf("Plan to Read", "Reading", "Completed", "On Hold", "Dropped")
-            else listOf("Plan to Watch", "Watching", "Completed", "On Hold", "Dropped")
+        val statuses = if (mangaMode) listOf("Plan to Read", "Reading", "Completed", "On Hold", "Dropped", "Repeating")
+            else listOf("Plan to Watch", "Watching", "Completed", "On Hold", "Dropped", "Repeating")
         LibraryStatusDialog(
             title = item.title.display,
             subtitle = if (mangaMode) "Choose your reading status" else "Choose your watching status",
             statuses = statuses,
             selectedStatus = current?.status,
             onSelect = { status ->
-                LibraryStore.save(context, LibraryEntry(
+                val savedEntry = LibraryEntry(
                     id = item.id, type = type, title = item.title.display,
                     provider = providerName, providerId = item.id.toString(),
                     cover = item.coverImage?.imageUrl.orEmpty(), format = item.format.orEmpty(),
                     status = status, progress = current?.progress ?: 0,
                     total = (if (mangaMode) item.chapters else item.episodes) ?: current?.total ?: 0,
                     savedAt = current?.savedAt ?: System.currentTimeMillis(),
-                    genres = item.genres.distinct()
-                ))
+                    genres = item.genres.distinct(), score = current?.score, notes = current?.notes,
+                    repeatCount = current?.repeatCount ?: 0
+                )
+                LibraryStore.save(context, savedEntry)
+                if (providerName.equals("AniList", ignoreCase = true)) {
+                    scope.launch { runCatching { AniListSyncRepository(context).pushEntry(savedEntry) } }
+                }
                 isSaved = true
                 showLibraryStatus = false
             },
+            selectedScore = current?.score,
+            onScoreSave = if (current != null && providerName.equals("AniList", ignoreCase = true)) ({ score ->
+                val updated = current.copy(score = score)
+                LibraryStore.update(context, updated)
+                scope.launch { runCatching { AniListSyncRepository(context).pushEntry(updated) } }
+            }) else null,
             onRemove = if (current != null) ({
                 LibraryStore.remove(context, type, item.id, providerName)
                 isSaved = false
