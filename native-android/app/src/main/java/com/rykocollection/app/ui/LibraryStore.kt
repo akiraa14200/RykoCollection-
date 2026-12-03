@@ -1,9 +1,19 @@
 package com.rykocollection.app.ui
 
 import android.content.Context
+import android.util.Log
 import androidx.compose.runtime.mutableIntStateOf
+import com.rykocollection.app.data.LibraryDatabase
+import com.rykocollection.app.data.LibraryEntryEntity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.Executors
 
 data class LibraryEntry(
     val id: Int,
@@ -24,56 +34,85 @@ data class LibraryEntry(
     val updatedAt: Long = savedAt
 )
 
+/**
+ * Room is the source of truth for library entries.
+ *
+ * The old SharedPreferences JSON is read only by the one-time migration (and
+ * as a last-resort startup fallback if Room cannot be opened). It is never
+ * overwritten or cleared, so a failed migration cannot destroy user data.
+ * A small in-memory snapshot keeps the existing synchronous UI API intact;
+ * every mutation is written through to Room on a single ordered IO dispatcher.
+ */
 object LibraryStore {
     val revision = mutableIntStateOf(0)
+
     private const val PREFS = "ryko_library_v1"
     private const val KEY_ENTRIES = "entries"
     private const val KEY_ANIME_ORDER = "anime_order"
     private const val KEY_MANGA_ORDER = "manga_order"
+    private const val TAG = "RykoLibrary"
+
+    @Volatile private var initialized = false
+    private var cachedEntries: List<LibraryEntry> = emptyList()
+
+    private val persistenceDispatcher = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "ryko-library-room").apply { isDaemon = true }
+    }.asCoroutineDispatcher()
+    private val persistenceScope = CoroutineScope(SupervisorJob() + persistenceDispatcher)
+
+    /**
+     * Load the Room snapshot before rendering the app. If Room is temporarily
+     * unavailable, show the untouched legacy data rather than an empty list.
+     */
+    suspend fun initialize(context: Context): Boolean {
+        val appContext = context.applicationContext
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                val rows = LibraryDatabase.get(appContext).libraryEntryDao().getAll()
+                rows.mapNotNull { it.toLibraryEntryOrNull() }
+            }.fold(
+                onSuccess = { roomEntries ->
+                    synchronized(this@LibraryStore) {
+                        cachedEntries = roomEntries
+                        initialized = true
+                        revision.intValue++
+                    }
+                    true
+                },
+                onFailure = { error ->
+                    Log.e(TAG, "Room could not be opened; showing the preserved legacy Library for this session.", error)
+                    val legacy = readLegacyEntries(appContext)
+                    synchronized(this@LibraryStore) {
+                        cachedEntries = legacy
+                        initialized = true
+                        revision.intValue++
+                    }
+                    false
+                }
+            )
+        }
+    }
+
+    /** Used by the one-time migration; does not read the Room cache. */
+    fun legacyEntries(context: Context): List<LibraryEntry> = readLegacyEntries(context)
 
     @Synchronized
     fun entries(context: Context, type: String? = null): List<LibraryEntry> {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_ENTRIES, "[]") ?: "[]"
-        val array = runCatching { JSONArray(raw) }.getOrElse { JSONArray() }
-        val result = mutableListOf<LibraryEntry>()
-        for (index in 0 until array.length()) {
-            val item = array.optJSONObject(index) ?: continue
-            val entry = runCatching {
-                LibraryEntry(
-                    id = item.optInt("id"),
-                    type = item.optString("type"),
-                    title = item.optString("title"),
-                    cover = item.optString("cover"),
-                    format = item.optString("format"),
-                    status = item.optString("status"),
-                    progress = item.optInt("progress"),
-                    total = item.optInt("total"),
-                    savedAt = item.optLong("savedAt"),
-                    genres = item.optJSONArray("genres")?.let { values ->
-                        (0 until values.length()).mapNotNull { index -> values.optString(index).takeIf(String::isNotBlank) }
-                    }.orEmpty(),
-                    provider = item.optString("provider", "AniList").ifBlank { "AniList" },
-                    providerId = item.optString("providerId").ifBlank { item.optInt("id").toString() },
-                    score = if (item.isNull("score")) null else item.optDouble("score"),
-                    notes = item.optString("notes").takeIf { it.isNotBlank() },
-                    repeatCount = item.optInt("repeatCount"),
-                    updatedAt = item.optLong("updatedAt", item.optLong("savedAt"))
-                )
-            }.getOrNull() ?: continue
-            if (type == null || entry.type == type) result.add(entry)
-        }
+        check(initialized) { "LibraryStore.initialize must complete before the Library is accessed." }
+        val result = cachedEntries.filter { type == null || it.type == type }
         val orderKey = when (type) {
             "Anime" -> KEY_ANIME_ORDER
             "Manga" -> KEY_MANGA_ORDER
             else -> null
         }
         if (orderKey != null) {
-            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val rawOrder = prefs.getString(orderKey, null)
+            val rawOrder = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(orderKey, null)
             if (!rawOrder.isNullOrBlank()) {
                 val orderedIds = runCatching { JSONArray(rawOrder) }.getOrElse { JSONArray() }
-                val positions = (0 until orderedIds.length()).associate { index -> orderedIds.optString(index) to index }
+                val positions = (0 until orderedIds.length()).associate { index ->
+                    orderedIds.optString(index) to index
+                }
                 return result.sortedWith(compareBy<LibraryEntry> {
                     positions["${it.provider}:${it.providerId}"] ?: positions[it.id.toString()] ?: Int.MAX_VALUE
                 }.thenByDescending { it.savedAt })
@@ -105,50 +144,130 @@ object LibraryStore {
             .getString(key, null).isNullOrBlank()
     }
 
-    fun contains(context: Context, type: String, id: Int, provider: String = "AniList"): Boolean =
-        entries(context, type).any { it.provider.equals(provider, true) && it.providerId == id.toString() }
+    @Synchronized
+    fun contains(context: Context, type: String, id: Int, provider: String = "AniList"): Boolean {
+        check(initialized) { "LibraryStore.initialize must complete before the Library is accessed." }
+        return cachedEntries.any {
+            it.type == type && it.provider.equals(provider, true) && it.providerId == id.toString()
+        }
+    }
 
     @Synchronized
     fun save(context: Context, entry: LibraryEntry) {
-        val all = entries(context).filterNot { it.type == entry.type && it.provider.equals(entry.provider, true) && it.providerId == entry.providerId }.toMutableList()
-        all.add(entry)
-        persist(context, all)
+        check(initialized) { "LibraryStore.initialize must complete before the Library is modified." }
+        cachedEntries = cachedEntries
+            .filterNot { it.type == entry.type && it.provider.equals(entry.provider, true) && it.providerId == entry.providerId } +
+            entry
+        revision.intValue++
+        enqueueUpsert(context, entry)
     }
 
     @Synchronized
     fun remove(context: Context, type: String, id: Int, provider: String = "AniList") {
-        persist(context, entries(context).filterNot { it.type == type && it.provider.equals(provider, true) && it.providerId == id.toString() })
+        check(initialized) { "LibraryStore.initialize must complete before the Library is modified." }
+        val providerId = id.toString()
+        cachedEntries = cachedEntries.filterNot {
+            it.type == type && it.provider.equals(provider, true) && it.providerId == providerId
+        }
+        revision.intValue++
+        val appContext = context.applicationContext
+        persistenceScope.launch {
+            runCatching {
+                LibraryDatabase.get(appContext).libraryEntryDao().delete(type, provider, providerId)
+            }.onFailure { Log.e(TAG, "Could not delete a library entry from Room.", it) }
+        }
     }
 
-    @Synchronized
     fun update(context: Context, entry: LibraryEntry) {
         save(context, entry.copy(updatedAt = System.currentTimeMillis()))
     }
 
-    private fun persist(context: Context, entries: List<LibraryEntry>) {
-        val array = JSONArray()
-        entries.forEach { entry ->
-            array.put(JSONObject().apply {
-                put("id", entry.id)
-                put("type", entry.type)
-                put("title", entry.title)
-                put("cover", entry.cover)
-                put("format", entry.format)
-                put("status", entry.status)
-                put("progress", entry.progress)
-                put("total", entry.total)
-                put("savedAt", entry.savedAt)
-                put("genres", JSONArray(entry.genres.distinct()))
-                put("provider", entry.provider)
-                put("providerId", entry.providerId)
-                put("score", entry.score ?: JSONObject.NULL)
-                put("notes", entry.notes ?: JSONObject.NULL)
-                put("repeatCount", entry.repeatCount)
-                put("updatedAt", entry.updatedAt)
-            })
+    private fun enqueueUpsert(context: Context, entry: LibraryEntry) {
+        val appContext = context.applicationContext
+        val entity = entry.toEntity()
+        persistenceScope.launch {
+            runCatching {
+                LibraryDatabase.get(appContext).libraryEntryDao().upsert(entity)
+            }.onFailure { Log.e(TAG, "Could not save a library entry to Room.", it) }
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY_ENTRIES, array.toString()).apply()
-        revision.intValue++
     }
+
+    private fun readLegacyEntries(context: Context): List<LibraryEntry> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_ENTRIES, "[]") ?: "[]"
+        val array = runCatching { JSONArray(raw) }.getOrElse { JSONArray() }
+        val result = mutableListOf<LibraryEntry>()
+        for (index in 0 until array.length()) {
+            val item = array.optJSONObject(index) ?: continue
+            val entry = runCatching {
+                LibraryEntry(
+                    id = item.optInt("id"),
+                    type = item.optString("type"),
+                    title = item.optString("title"),
+                    cover = item.optString("cover"),
+                    format = item.optString("format"),
+                    status = item.optString("status"),
+                    progress = item.optInt("progress"),
+                    total = item.optInt("total"),
+                    savedAt = item.optLong("savedAt"),
+                    genres = item.optJSONArray("genres")?.let { values ->
+                        (0 until values.length()).mapNotNull { genreIndex ->
+                            values.optString(genreIndex).takeIf(String::isNotBlank)
+                        }
+                    }.orEmpty(),
+                    provider = item.optString("provider", "AniList").ifBlank { "AniList" },
+                    providerId = item.optString("providerId").ifBlank { item.optInt("id").toString() },
+                    score = if (item.isNull("score")) null else item.optDouble("score"),
+                    notes = item.optString("notes").takeIf { it.isNotBlank() },
+                    repeatCount = item.optInt("repeatCount"),
+                    updatedAt = item.optLong("updatedAt", item.optLong("savedAt"))
+                )
+            }.getOrNull() ?: continue
+            result.add(entry)
+        }
+        return result.sortedByDescending { it.savedAt }
+    }
+
+    private fun LibraryEntry.toEntity() = LibraryEntryEntity(
+        mediaType = type,
+        provider = provider,
+        providerId = providerId,
+        localId = id,
+        title = title,
+        cover = cover,
+        format = format,
+        status = status,
+        progress = progress,
+        total = total,
+        savedAt = savedAt,
+        genresJson = JSONArray(genres.distinct()).toString(),
+        score = score,
+        notes = notes,
+        repeatCount = repeatCount,
+        updatedAt = updatedAt
+    )
+
+    private fun LibraryEntryEntity.toLibraryEntryOrNull(): LibraryEntry? = runCatching {
+        LibraryEntry(
+            id = localId,
+            type = mediaType,
+            title = title,
+            cover = cover,
+            format = format,
+            status = status,
+            progress = progress,
+            total = total,
+            savedAt = savedAt,
+            genres = runCatching {
+                val values = JSONArray(genresJson)
+                (0 until values.length()).mapNotNull { values.optString(it).takeIf(String::isNotBlank) }
+            }.getOrDefault(emptyList()),
+            provider = provider,
+            providerId = providerId,
+            score = score,
+            notes = notes,
+            repeatCount = repeatCount,
+            updatedAt = updatedAt
+        )
+    }.getOrNull()
 }
