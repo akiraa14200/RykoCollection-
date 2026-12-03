@@ -317,34 +317,44 @@ private fun NativeHome(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
     var videos by remember(mangaMode, catalogueProvider) { mutableStateOf<List<AniListMedia>>(emptyList()) }
     var loading by remember(mangaMode, catalogueProvider) { mutableStateOf(true) }
     var error by remember(mangaMode, catalogueProvider) { mutableStateOf<String?>(null) }
+    var selectedGenre by remember(mangaMode) { mutableStateOf("For You") }
+    var refreshKey by remember(mangaMode, catalogueProvider) { mutableStateOf(0) }
     val context = LocalContext.current
+    val genres = listOf("For You", "Action", "Fantasy", "Adventure", "Romance", "Comedy", "Drama", "Sci-Fi")
 
-    LaunchedEffect(mangaMode, catalogueProvider) {
+    LaunchedEffect(mangaMode, catalogueProvider, refreshKey) {
         loading = true
         error = null
-        trending = emptyList()
-        featured = emptyList()
-        recommendations = emptyList()
-        episodes = emptyList()
-        updatedManga = emptyList()
-        videos = emptyList()
         val catalogue = CatalogueProviderRepository(catalogueProvider)
         val extras = if (catalogueProvider == CatalogueProvider.ANILIST) AniListRepository() else null
         try {
-            trending = catalogue.trendingMedia(mangaMode)
-            recommendations = catalogue.popularRecommendations(mangaMode)
-            featured = trending.take(5)
+            val nextTrending = catalogue.trendingMedia(mangaMode)
+            val nextRecommendations = catalogue.popularRecommendations(mangaMode)
+            trending = nextTrending
+            recommendations = nextRecommendations
+            val spotlight = if (catalogueProvider == CatalogueProvider.ANILIST) {
+                extras?.featuredMedia(mangaMode).orEmpty()
+            } else emptyList()
+            featured = (spotlight.ifEmpty { nextTrending }).distinctBy { it.id }.take(5)
+
             if (catalogueProvider == CatalogueProvider.ANILIST) {
                 if (mangaMode) {
                     updatedManga = extras?.recentlyUpdatedManga().orEmpty()
+                    episodes = emptyList()
+                    videos = emptyList()
                 } else {
                     episodes = extras?.latestAiringEpisodes().orEmpty()
                     videos = extras?.popularVideoTrailers().orEmpty()
+                    updatedManga = emptyList()
                 }
+            } else {
+                episodes = emptyList()
+                updatedManga = emptyList()
+                videos = emptyList()
             }
         } catch (t: Throwable) {
             if (t is kotlinx.coroutines.CancellationException) throw t
-            error = t.message ?: "Some home sections could not be loaded."
+            error = t.message ?: "Some discovery sections could not be loaded."
         } finally {
             catalogue.close()
             extras?.close()
@@ -352,35 +362,67 @@ private fun NativeHome(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
         }
     }
 
+    val filteredPicks = if (selectedGenre == "For You") recommendations else {
+        recommendations.filter { media -> media.genres.any { it.equals(selectedGenre, ignoreCase = true) } }
+    }
+
     LazyColumn(
-        Modifier.fillMaxSize().background(Color.Black),
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                listOf(Color(0xFF090D12), Color(0xFF08090D), Color.Black),
+                endY = 1500f
+            )
+        ),
         contentPadding = PaddingValues(top = 109.dp, bottom = 144.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp)
+        verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
+        item {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("YOUR NEXT OBSESSION", color = Color(0xFF8DE7D7), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.8.sp)
+                    Text(
+                        if (mangaMode) "Discover manga" else "Discover anime",
+                        color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Black,
+                        letterSpacing = (-0.8).sp
+                    )
+                    Text("Fresh picks, trending stories and things worth your time.", color = Color(0xFF9DAAB5), fontSize = 11.sp)
+                }
+                TextButton(onClick = { refreshKey++ }, enabled = !loading) {
+                    Text(if (loading) "Loading…" else "Refresh", color = Color(0xFFC5F36A), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+            }
+        }
+
         if (featured.isNotEmpty()) {
             item {
                 val slides = featured.take(5)
                 val pagerState = rememberPagerState(pageCount = { slides.size })
-                LaunchedEffect(slides.size) {
+                LaunchedEffect(slides.size, mangaMode, catalogueProvider) {
                     if (slides.size > 1) {
                         while (true) {
-                            kotlinx.coroutines.delay(4500)
+                            kotlinx.coroutines.delay(5200)
                             pagerState.animateScrollToPage((pagerState.currentPage + 1) % slides.size)
                         }
                     }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
                     HorizontalPager(
                         state = pagerState,
-                        contentPadding = PaddingValues(horizontal = 18.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp),
                         pageSpacing = 12.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) { page ->
                         val media = slides[page]
                         Card(
-                            Modifier.fillMaxWidth().height(252.dp).rykoGlass(18.dp, Color(0xD91B1B1F), 0.30f).clickable { onEntry(media.id, catalogueProvider.label) },
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xB31B1B1F))
+                            Modifier.fillMaxWidth().height(286.dp)
+                                .rykoGlass(24.dp, Color(0xD91B2228), 0.38f)
+                                .clip(RoundedCornerShape(24.dp))
+                                .clickable { onEntry(media.id, catalogueProvider.label) },
+                            shape = RoundedCornerShape(24.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xB31B2228))
                         ) {
                             Box(Modifier.fillMaxSize()) {
                                 AsyncImage(
@@ -389,31 +431,62 @@ private fun NativeHome(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
                                     Modifier.fillMaxSize(),
                                     contentScale = ContentScale.Crop
                                 )
-                                Column(
-                                    Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF508080C))))
-                                    .padding(horizontal = 15.dp, vertical = 12.dp)
+                                Box(
+                                    Modifier.fillMaxSize().background(
+                                        Brush.verticalGradient(
+                                            listOf(Color(0x18060A0E), Color(0x26060A0E), Color(0xF5080B10))
+                                        )
+                                    )
+                                )
+                                Row(
+                                    Modifier.align(Alignment.TopStart).padding(13.dp)
+                                        .clip(RoundedCornerShape(30.dp))
+                                        .background(Color(0xD9142025))
+                                        .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(30.dp))
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("RYKO SPOTLIGHT", color = Violet, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
-                                    Text(media.title.display, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(listOfNotNull(media.format, media.seasonYear?.toString(), media.averageScore?.let { "★ $it%" }).joinToString("  ·  "), color = Color(0xFFE0E0E0), fontSize = 10.sp)
-                                    Text(media.description?.replace(Regex("<[^>]*>"), "")?.replace("&mdash;", "—").orEmpty(), color = Color(0xFFE2E2E2), fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 14.sp, modifier = Modifier.padding(top = 5.dp))
-                                    Text("VIEW DETAILS  ›", color = Color(0xFFBDF56A), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 7.dp))
+                                    Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFC5F36A)))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("RYKO SPOTLIGHT", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+                                }
+                                Text(
+                                    "${(page + 1).toString().padStart(2, '0')} / ${slides.size.toString().padStart(2, '0')}",
+                                    Modifier.align(Alignment.TopEnd).padding(14.dp)
+                                        .clip(RoundedCornerShape(20.dp)).background(Color(0xB910151B))
+                                        .padding(horizontal = 9.dp, vertical = 6.dp),
+                                    color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold
+                                )
+                                Column(
+                                    Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 17.dp, vertical = 16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        listOfNotNull(media.format?.replace("_", " "), media.seasonYear?.toString(), media.averageScore?.let { "★ ${"%.1f".format(it / 10.0)}" }).joinToString("  ·  "),
+                                        color = Color(0xFFC5F36A), fontSize = 10.sp, fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        media.title.display, color = Color.White, fontSize = 24.sp,
+                                        fontWeight = FontWeight.Black, maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis, lineHeight = 27.sp
+                                    )
+                                    Text(
+                                        media.description?.replace(Regex("<[^>]*>"), "")?.replace("&mdash;", "—").orEmpty().ifBlank { "A standout story selected for your next watch or read." },
+                                        color = Color(0xFFE0E7EA), fontSize = 11.sp, maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis, lineHeight = 15.sp
+                                    )
+                                    Text("EXPLORE TITLE  →", color = Color(0xFF8DE7D7), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
                                 }
                             }
                         }
                     }
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                         repeat(slides.size) { index ->
                             Box(
                                 Modifier.padding(horizontal = 3.dp)
-                                    .size(if (pagerState.currentPage == index) 16.dp else 6.dp, 6.dp)
+                                    .size(if (pagerState.currentPage == index) 20.dp else 6.dp, 6.dp)
                                     .clip(RoundedCornerShape(50))
-                                    .background(if (pagerState.currentPage == index) Violet else Color(0xFF55555A))
+                                    .background(if (pagerState.currentPage == index) Color(0xFFC5F36A) else Color(0xFF48545D))
                             )
                         }
                     }
@@ -424,8 +497,8 @@ private fun NativeHome(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
         }
 
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                HomeSectionTitle("Trending now", "RIGHT NOW")
+            Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                HomeSectionTitle("Trending now", "THE COMMUNITY IS WATCHING")
                 if (trending.isEmpty() && loading) HomeLoading()
                 else LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(trending, key = { it.id }) { media -> NativeMediaCard(media) { onEntry(media.id, catalogueProvider.label) } }
@@ -435,10 +508,41 @@ private fun NativeHome(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                HomeSectionTitle("Popular picks", "DISCOVER")
-                if (recommendations.isEmpty() && loading) HomeLoading()
-                else LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(recommendations, key = { it.id }) { media -> NativeMediaCard(media) { onEntry(media.id, catalogueProvider.label) } }
+                HomeSectionTitle("Find your vibe", "PICK A GENRE")
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(genres) { genre ->
+                        FilterChip(
+                            selected = selectedGenre == genre,
+                            onClick = { selectedGenre = genre },
+                            label = { Text(genre, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+                            colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Color(0xFFC5F36A),
+                                selectedLabelColor = Color(0xFF101510),
+                                containerColor = Color(0xFF172027),
+                                labelColor = Color(0xFFD9E2E6)
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                HomeSectionTitle(if (selectedGenre == "For You") "Popular picks" else "$selectedGenre picks", "A LITTLE MORE TO EXPLORE")
+                if (filteredPicks.isEmpty() && loading) HomeLoading()
+                else if (filteredPicks.isEmpty()) {
+                    Text(
+                        "No ${selectedGenre.lowercase()} titles in this batch. Try another vibe.",
+                        color = Color(0xFF9DAAB5), fontSize = 12.sp,
+                        modifier = Modifier.padding(horizontal = 18.dp).fillMaxWidth()
+                            .rykoGlass(16.dp, Color(0xFF172027), 0.24f).padding(16.dp)
+                    )
+                } else LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(filteredPicks, key = { it.id }) { media -> NativeMediaCard(media) { onEntry(media.id, catalogueProvider.label) } }
                 }
             }
         }
@@ -446,7 +550,7 @@ private fun NativeHome(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
         if (mangaMode) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HomeSectionTitle("Recently updated manga", "LATEST CHAPTER ACTIVITY")
+                    HomeSectionTitle("Recently updated manga", "LATEST CATALOGUE ACTIVITY")
                     if (updatedManga.isEmpty() && loading) HomeLoading()
                     else LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(updatedManga, key = { it.id }) { media ->
@@ -458,8 +562,8 @@ private fun NativeHome(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
                                 AsyncImage(media.coverImage?.imageUrl, media.title.display, Modifier.size(58.dp, 78.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
                                 Column(Modifier.padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(media.title.display, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    Text("Latest catalogue update", color = Muted, fontSize = 10.sp)
-                                    Text(media.chapters?.let { "$it chapters listed" } ?: "Chapter details unavailable", color = Violet, fontSize = 10.sp)
+                                    Text("Latest catalogue update", color = Color(0xFF9DAAB5), fontSize = 10.sp)
+                                    Text(media.chapters?.let { "$it chapters listed" } ?: "Chapter details unavailable", color = Color(0xFF8DE7D7), fontSize = 10.sp)
                                 }
                             }
                         }
@@ -474,15 +578,16 @@ private fun NativeHome(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
                     else LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(episodes, key = { "${it.media.id}-${it.episode}" }) { airing ->
                             Row(
-                                Modifier.width(260.dp).clip(RoundedCornerShape(14.dp)).background(Surface)
+                                Modifier.width(260.dp).clip(RoundedCornerShape(16.dp))
+                                    .background(Color(0xFF172027))
                                     .clickable { onEntry(airing.media.id, "AniList") }.padding(9.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                AsyncImage(airing.media.coverImage?.imageUrl, airing.media.title.display, Modifier.size(58.dp, 78.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                                AsyncImage(airing.media.coverImage?.imageUrl, airing.media.title.display, Modifier.size(58.dp, 78.dp).clip(RoundedCornerShape(9.dp)), contentScale = ContentScale.Crop)
                                 Column(Modifier.padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(airing.media.title.display, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    Text("Episode ${airing.episode}", color = Violet, fontSize = 11.sp)
-                                    Text("Recently aired", color = Muted, fontSize = 10.sp)
+                                    Text("Episode ${airing.episode}", color = Color(0xFFC5F36A), fontSize = 11.sp)
+                                    Text("Recently aired", color = Color(0xFF9DAAB5), fontSize = 10.sp)
                                 }
                             }
                         }
@@ -494,7 +599,7 @@ private fun NativeHome(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
         if (!mangaMode) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HomeSectionTitle("Popular trailers", "WATCH")
+                    HomeSectionTitle("Popular trailers", "WATCH SOMETHING")
                     if (videos.isEmpty() && loading) HomeLoading()
                     else LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(videos, key = { it.id }) { media ->
@@ -509,11 +614,11 @@ private fun NativeHome(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
                                 context.startActivity(intent)
                             }) {
                                 Box {
-                                    AsyncImage(media.trailer?.thumbnail ?: media.coverImage?.imageUrl, media.title.display, Modifier.fillMaxWidth().height(108.dp).clip(RoundedCornerShape(12.dp)))
+                                    AsyncImage(media.trailer?.thumbnail ?: media.coverImage?.imageUrl, media.title.display, Modifier.fillMaxWidth().height(108.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop)
                                     Icon(Icons.Default.PlayCircle, contentDescription = "Play trailer", tint = Color.White, modifier = Modifier.align(Alignment.Center).size(38.dp))
                                 }
                                 Text(media.title.display, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp).height(34.dp))
-                                Text("Official trailer", color = Muted, fontSize = 10.sp, maxLines = 1)
+                                Text("Official trailer", color = Color(0xFF9DAAB5), fontSize = 10.sp, maxLines = 1)
                             }
                         }
                     }
@@ -528,9 +633,9 @@ private fun NativeHome(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
 
 @Composable
 private fun HomeSectionTitle(title: String, eyebrow: String) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
-        Text(eyebrow, color = Violet, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-        Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(eyebrow, color = Color(0xFF8DE7D7), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+        Text(title, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.35).sp)
     }
 }
 
