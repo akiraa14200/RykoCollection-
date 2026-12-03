@@ -291,9 +291,15 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                     savedAt = current?.savedAt ?: System.currentTimeMillis(),
                     genres = item.genres.distinct(), score = current?.score, notes = current?.notes,
                     repeatCount = current?.repeatCount ?: 0,
+                    anilistEntryId = current?.anilistEntryId,
+                    scoreFormat = current?.scoreFormat ?: "POINT_100",
+                    remoteUpdatedAt = current?.remoteUpdatedAt ?: 0L,
+                    localRevision = current?.localRevision ?: 0L,
+                    lastSyncedAt = current?.lastSyncedAt ?: 0L,
                     updatedAt = System.currentTimeMillis()
                 )
                 LibraryStore.save(context, savedEntry)
+                if (providerName.equals("AniList", ignoreCase = true)) AniListSyncScheduler.syncSoon(context)
                 isSaved = true
                 showLibraryStatus = false
             },
@@ -301,10 +307,12 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
             onScoreSave = if (current != null) ({ score ->
                 val updated = current.copy(score = score)
                 LibraryStore.update(context, updated)
+                if (providerName.equals("AniList", ignoreCase = true)) AniListSyncScheduler.syncSoon(context)
                 showLibraryStatus = false
             }) else null,
             onRemove = if (current != null) ({
                 LibraryStore.remove(context, type, item.id, providerName)
+                if (providerName.equals("AniList", ignoreCase = true)) AniListSyncScheduler.syncSoon(context)
                 isSaved = false
                 showLibraryStatus = false
             }) else null,
