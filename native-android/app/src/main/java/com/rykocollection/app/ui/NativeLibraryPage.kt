@@ -38,22 +38,28 @@ private val LibraryMuted = Color(0xFFAAA8B5)
 @Composable
 fun NativeLibraryPage(refreshToken: Int = 0, onOpenEntry: (LibraryEntry) -> Unit = {}) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var selectedType by remember { mutableIntStateOf(0) }
     var selectedStatus by remember { mutableStateOf("All") }
     var search by remember { mutableStateOf("") }
     var newestFirst by remember { mutableStateOf(true) }
     var reorderMode by remember { mutableStateOf(false) }
     var refreshKey by remember { mutableIntStateOf(0) }
+    fun persistEntry(entry: LibraryEntry) {
+        LibraryStore.update(context, entry)
+        if (entry.provider.equals("AniList", ignoreCase = true)) {
+            scope.launch { runCatching { AniListSyncRepository(context).pushEntry(entry) } }
+        }
+        refreshKey++
+    }
     val types = listOf("Anime", "Manga", "Videos")
     val mediaType = types[selectedType]
     val statusOptions = when (mediaType) {
-        "Anime" -> listOf("All", "Watching", "Plan to Watch", "Completed", "On Hold", "Dropped")
-        "Manga" -> listOf("All", "Reading", "Plan to Read", "Completed", "On Hold", "Dropped")
+        "Anime" -> listOf("All", "Watching", "Plan to Watch", "Completed", "On Hold", "Dropped", "Repeating")
+        "Manga" -> listOf("All", "Reading", "Plan to Read", "Completed", "On Hold", "Dropped", "Repeating")
         else -> listOf("All", "Videos", "Shorts")
     }
-    val allEntries = remember(refreshKey, selectedType, refreshToken) {
-        if (mediaType == "Videos") emptyList() else LibraryStore.entries(context, mediaType)
-    }
+    val allEntries = if (mediaType == "Videos") emptyList() else LibraryStore.entries(context, mediaType)
     val hasCustomOrder = mediaType != "Videos" && LibraryStore.hasCustomOrder(context, mediaType)
     val filtered = allEntries
         .filter { selectedStatus == "All" || it.status == selectedStatus }
@@ -176,8 +182,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, onOpenEntry: (LibraryEntry) -> Unit
                             LibraryEntryRow(
                                 entry = entry,
                                 onStatus = { status ->
-                                    LibraryStore.update(context, entry.copy(status = status))
-                                    refreshKey++
+                                    persistEntry(entry.copy(status = status))
                                 },
                                 onOpen = { onOpenEntry(entry) },
                                 onRemove = {
@@ -186,9 +191,9 @@ fun NativeLibraryPage(refreshToken: Int = 0, onOpenEntry: (LibraryEntry) -> Unit
                                 },
                                 onProgress = { delta ->
                                     val maximum = entry.total.takeIf { it > 0 } ?: Int.MAX_VALUE
-                                    LibraryStore.update(context, entry.copy(progress = (entry.progress + delta).coerceIn(0, maximum)))
-                                    refreshKey++
+                                    persistEntry(entry.copy(progress = (entry.progress + delta).coerceIn(0, maximum)))
                                 },
+                                onScore = { score -> persistEntry(entry.copy(score = score)) },
                                 reorderMode = reorderMode && search.isBlank() && selectedStatus == "All",
                                 onMove = { direction ->
                                     val current = LibraryStore.entries(context, mediaType).toMutableList()
@@ -216,13 +221,14 @@ private fun LibraryEntryRow(
     onStatus: (String) -> Unit,
     onRemove: () -> Unit,
     onProgress: (Int) -> Unit,
+    onScore: (Double?) -> Unit,
     reorderMode: Boolean,
     onOpen: () -> Unit,
     onMove: (Int) -> Unit
 ) {
     var statusDialogOpen by remember(entry.id) { mutableStateOf(false) }
-    val statuses = if (entry.type == "Manga") listOf("Plan to Read", "Reading", "Completed", "On Hold", "Dropped")
-        else listOf("Plan to Watch", "Watching", "Completed", "On Hold", "Dropped")
+    val statuses = if (entry.type == "Manga") listOf("Plan to Read", "Reading", "Completed", "On Hold", "Dropped", "Repeating")
+        else listOf("Plan to Watch", "Watching", "Completed", "On Hold", "Dropped", "Repeating")
     Row(
         Modifier.fillMaxWidth().rykoGlass(18.dp, Color(0xD91B1B1F), 0.32f).clickable(enabled = !reorderMode) { onOpen() }.padding(9.dp),
         horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.CenterVertically
@@ -236,6 +242,9 @@ private fun LibraryEntryRow(
             Text("Source · ${entry.provider}", color = LibraryMuted, fontSize = 9.sp)
             Text(entry.status, color = LibraryAccent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { statusDialogOpen = true }.padding(horizontal = 7.dp, vertical = 4.dp))
+            if (entry.provider.equals("AniList", ignoreCase = true)) {
+                Text(entry.score?.let { "Your score · ${it.toInt()}/100" } ?: "Your score · Not rated", color = LibraryMuted, fontSize = 9.sp)
+            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(if (entry.type == "Manga") {
                     if (entry.total > 0) "Ch. ${entry.progress}/${entry.total}" else "Ch. ${entry.progress}"
@@ -275,5 +284,7 @@ private fun LibraryEntryRow(
         statuses = statuses, selectedStatus = entry.status,
         onSelect = { onStatus(it); statusDialogOpen = false },
         onRemove = { onRemove(); statusDialogOpen = false },
+        selectedScore = entry.score,
+        onScoreSave = if (entry.provider.equals("AniList", ignoreCase = true)) ({ score -> onScore(score); statusDialogOpen = false }) else null,
         onDismiss = { statusDialogOpen = false })
 }
