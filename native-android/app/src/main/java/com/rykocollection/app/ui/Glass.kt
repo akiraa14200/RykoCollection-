@@ -41,18 +41,17 @@ fun Modifier.rykoGlass(
     // Keep every glass-backed card and control softly rounded; avoid sharp rectangular corners.
     val glassShape = RoundedCornerShape(cornerRadius.coerceAtLeast(18.dp))
     val safeHighlight = highlight.coerceIn(0.08f, 0.65f)
-    val blurStyle = HazeStyle(
-        backgroundColor = Color.Transparent,
-        tints = emptyList(),
-        blurRadius = blurRadius,
-        noiseFactor = 0.08f
-    )
-
     val base = this
         .shadow(12.dp, glassShape, clip = false, ambientColor = Color(0x33000000), spotColor = Color(0x44000000))
         .clip(glassShape)
 
     return if (hazeState != null) {
+        val blurStyle = HazeStyle(
+            backgroundColor = Color.Transparent,
+            tints = emptyList(),
+            blurRadius = blurRadius,
+            noiseFactor = 0.08f
+        )
         base
             .hazeEffect(state = hazeState, style = blurStyle)
             .background(surfaceTint.copy(alpha = (surfaceTint.alpha * 0.72f).coerceIn(0.06f, 0.22f)), glassShape)
