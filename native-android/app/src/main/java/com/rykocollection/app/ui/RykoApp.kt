@@ -631,6 +631,7 @@ private fun NativeHome(
             HomeCategorySection(
                 category = category,
                 media = filteredCategories[category].orEmpty(),
+                selectedGenre = selectedGenre,
                 loading = loading,
                 catalogueLabel = catalogueProvider.label,
                 onEntry = onEntry,
@@ -674,7 +675,15 @@ private fun NativeHome(
 private fun HomePortraitCard(media: AniListMedia, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val imageUrl = media.coverImage?.imageUrl ?: media.bannerImage
     var imageFailed by remember(media.id, imageUrl) { mutableStateOf(imageUrl.isNullOrBlank()) }
-    val cardShape = RoundedCornerShape(16.dp)
+    val cardShape = remember { RoundedCornerShape(16.dp) }
+    val imageShape = remember { RoundedCornerShape(11.dp) }
+    val posterOverlay = remember {
+        Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC05080B)))
+    }
+    val formatLabel = remember(media.format) { media.format?.replace("_", " ") ?: "TITLE" }
+    val scoreLabel = remember(media.averageScore) {
+        media.averageScore?.let { "★ ${"%.1f".format(it / 10.0)}" }
+    }
     Column(
         modifier.clip(cardShape)
             .background(Color(0xFF101820))
@@ -685,7 +694,7 @@ private fun HomePortraitCard(media: AniListMedia, modifier: Modifier = Modifier,
     ) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(3f / 4f)
-                .clip(RoundedCornerShape(11.dp))
+                .clip(imageShape)
                 .background(Color(0xFF24313A)),
             contentAlignment = Alignment.Center
         ) {
@@ -705,18 +714,18 @@ private fun HomePortraitCard(media: AniListMedia, modifier: Modifier = Modifier,
             }
             Box(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC05080B))))
+                    .background(posterOverlay)
                     .padding(horizontal = 7.dp, vertical = 7.dp)
             ) {
                 Text(
-                    media.format?.replace("_", " ") ?: "TITLE",
+                    formatLabel,
                     color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
-            media.averageScore?.let { score ->
+            scoreLabel?.let { label ->
                 Text(
-                    "★ ${"%.1f".format(score / 10.0)}",
+                    label,
                     Modifier.align(Alignment.TopEnd).padding(6.dp)
                         .clip(RoundedCornerShape(7.dp)).background(Color(0xD910151B))
                         .padding(horizontal = 6.dp, vertical = 4.dp),
@@ -813,6 +822,7 @@ private fun SkeletonBlock(modifier: Modifier = Modifier) {
 private fun HomeCategorySection(
     category: String,
     media: List<AniListMedia>,
+    selectedGenre: String,
     loading: Boolean,
     catalogueLabel: String,
     onEntry: (Int, String) -> Unit,
@@ -820,15 +830,17 @@ private fun HomeCategorySection(
 ) {
     // Each category owns its paging and horizontal scroll state. Loading another
     // batch therefore does not update NativeHome or invalidate sibling sections.
-    var visibleCount by remember(category, media) { mutableStateOf(6) }
-    val shown = remember(media, visibleCount) { media.take(visibleCount) }
-    val gridItems = remember(category, shown) {
-        if (category == "New Releases" && shown.isNotEmpty()) shown.drop(1) else shown
-    }
-    val batches = remember(gridItems) { gridItems.chunked(6) }
-    val topRowItems = remember(batches) { batches.flatMap { it.take(3) } }
-    val bottomRowItems = remember(batches) { batches.flatMap { it.drop(3).take(3) } }
+    var visibleCount by remember(category, selectedGenre, media.size) { mutableStateOf(6) }
+    val shown = media.take(visibleCount)
+    val gridItems = if (category == "New Releases" && shown.isNotEmpty()) shown.drop(1) else shown
+    val batches = gridItems.chunked(6)
+    val topRowItems = batches.flatMap { it.take(3) }
+    val bottomRowItems = batches.flatMap { it.drop(3).take(3) }
     val bottomRowState = rememberLazyListState()
+
+    LaunchedEffect(category, selectedGenre) {
+        bottomRowState.scrollToItem(0)
+    }
 
     LaunchedEffect(bottomRowState, bottomRowItems.size, media.size, visibleCount) {
         if (visibleCount >= media.size || bottomRowItems.isEmpty()) return@LaunchedEffect
