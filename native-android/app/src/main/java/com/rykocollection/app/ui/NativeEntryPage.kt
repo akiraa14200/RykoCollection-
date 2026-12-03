@@ -44,17 +44,17 @@ private val EMuted=Color(0xFFAAA8B5)
 fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onSignIn:()->Unit = {}) {
     val context= LocalContext.current
     val scope= rememberCoroutineScope()
-    var media by remember(id){ mutableStateOf<AniListDetail?>(null) }
-    var loading by remember(id){ mutableStateOf(true) }
-    var error by remember(id){ mutableStateOf<String?>(null) }
-    var tab by remember(id){ mutableIntStateOf(0) }
-    var chars by remember(id){ mutableStateOf<List<AniListCharacterEdge>>(emptyList()) }
-    var page by remember(id){ mutableIntStateOf(1) }
-    var hasMore by remember(id){ mutableStateOf(false) }
+    var media by remember(id, mangaMode, providerName){ mutableStateOf<AniListDetail?>(null) }
+    var loading by remember(id, mangaMode, providerName){ mutableStateOf(true) }
+    var error by remember(id, mangaMode, providerName){ mutableStateOf<String?>(null) }
+    var tab by remember(id, mangaMode, providerName){ mutableIntStateOf(0) }
+    var chars by remember(id, mangaMode, providerName){ mutableStateOf<List<AniListCharacterEdge>>(emptyList()) }
+    var page by remember(id, mangaMode, providerName){ mutableIntStateOf(1) }
+    var hasMore by remember(id, mangaMode, providerName){ mutableStateOf(false) }
     var loadingMore by remember{ mutableStateOf(false) }
     var selected by remember{ mutableStateOf<AniListCharacterEdge?>(null) }
     var isSaved by remember(id, mangaMode, providerName) { mutableStateOf(LibraryStore.contains(context, if (mangaMode) "Manga" else "Anime", id, providerName)) }
-    var showLibraryStatus by remember(id, mangaMode) { mutableStateOf(false) }
+    var showLibraryStatus by remember(id, mangaMode, providerName) { mutableStateOf(false) }
     var showOpinionDialog by remember(id) { mutableStateOf(false) }
     var showSignInPrompt by remember(id) { mutableStateOf(false) }
     var showPlatformDialog by remember(id) { mutableStateOf(false) }
@@ -98,7 +98,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
             chars = media?.characters?.edges.orEmpty()
             hasMore = chars.size >= 18
             if (media == null) error = "$providerName could not find this entry."
-        } catch (t: Throwable) { error = t.message ?: "Entry details could not be loaded." }
+        } catch (t: Throwable) { if (t is kotlinx.coroutines.CancellationException) throw t; error = t.message ?: "Entry details could not be loaded." }
         finally { api.close(); loading = false }
     }
     if(loading && media==null) {
@@ -337,7 +337,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
 
     if (showLibraryStatus) {
         val type = if (mangaMode) "Manga" else "Anime"
-        val current = LibraryStore.entries(context, type).firstOrNull { it.id == item.id }
+        val current = LibraryStore.entries(context, type).firstOrNull { it.provider.equals(providerName, true) && it.providerId == item.id.toString() }
         val statuses = if (mangaMode) listOf("Plan to Read", "Reading", "Completed", "On Hold", "Dropped")
             else listOf("Plan to Watch", "Watching", "Completed", "On Hold", "Dropped")
         LibraryStatusDialog(
