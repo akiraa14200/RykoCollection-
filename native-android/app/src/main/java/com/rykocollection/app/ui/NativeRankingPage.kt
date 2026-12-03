@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
@@ -39,6 +40,7 @@ private fun TenraiRankingContent() {
     var rows by remember { mutableStateOf<List<AniListRankMedia>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
+    var search by remember { mutableStateOf("") }
 
     LaunchedEffect(manga, sort, retry) {
         loading = true
@@ -105,6 +107,22 @@ private fun TenraiRankingContent() {
             }
         }
         item {
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                placeholder = { Text("Search ranked titles…", color = RankMuted) },
+                leadingIcon = { Icon(Icons.Default.Search, null, tint = RankAccent) },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                    focusedBorderColor = RankAccent, unfocusedBorderColor = Color(0xFF34323B),
+                    cursorColor = RankAccent
+                ),
+                shape = RoundedCornerShape(14.dp)
+            )
+        }
+        item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("MAL LEADERBOARD", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
@@ -126,8 +144,13 @@ private fun TenraiRankingContent() {
         } else if (rows.isEmpty()) {
             item { Text("No ranked titles were returned.", color = RankMuted, modifier = Modifier.fillMaxWidth().padding(24.dp)) }
         } else {
-            items(rows, key = { it.id }) { row ->
-                MalRankCard(row = row, rank = rows.indexOf(row) + 1)
+            val visibleRows = rows.filter { it.title.display.contains(search.trim(), ignoreCase = true) }
+            if (visibleRows.isEmpty()) {
+                item { Text("No titles match your search.", color = RankMuted, modifier = Modifier.fillMaxWidth().padding(24.dp)) }
+            } else {
+                items(visibleRows, key = { it.id }) { row ->
+                    MalRankCard(row = row, rank = rows.indexOfFirst { it.id == row.id } + 1)
+                }
             }
         }
         item {
