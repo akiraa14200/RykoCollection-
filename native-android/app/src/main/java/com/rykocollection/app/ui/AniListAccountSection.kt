@@ -122,7 +122,7 @@ private suspend fun loadAniListViewer(token: String): AniAccountViewer = withCon
 }
 
 @Composable
-fun AniListAccountSection() {
+fun AniListAccountSection(isActive: Boolean = true) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var refresh by remember { mutableIntStateOf(0) }
@@ -131,15 +131,15 @@ fun AniListAccountSection() {
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
+    DisposableEffect(lifecycleOwner, isActive) {
+        val observer = if (isActive) LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 token = AniListAuthStore.token(context)
                 refresh++
             }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        } else null
+        observer?.let(lifecycleOwner.lifecycle::addObserver)
+        onDispose { observer?.let(lifecycleOwner.lifecycle::removeObserver) }
     }
 
     LaunchedEffect(token, refresh) {
