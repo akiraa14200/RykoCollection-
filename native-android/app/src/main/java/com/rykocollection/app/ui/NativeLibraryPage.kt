@@ -59,7 +59,9 @@ fun NativeLibraryPage(refreshToken: Int = 0, onOpenEntry: (LibraryEntry) -> Unit
         "Manga" -> listOf("All", "Reading", "Plan to Read", "Completed", "On Hold", "Dropped", "Repeating")
         else -> listOf("All", "Videos", "Shorts")
     }
-    val allEntries = if (mediaType == "Videos") emptyList() else LibraryStore.entries(context, mediaType)
+    val allEntries = remember(refreshKey, selectedType, refreshToken) {
+        if (mediaType == "Videos") emptyList() else LibraryStore.entries(context, mediaType)
+    }
     val hasCustomOrder = mediaType != "Videos" && LibraryStore.hasCustomOrder(context, mediaType)
     val filtered = allEntries
         .filter { selectedStatus == "All" || it.status == selectedStatus }
