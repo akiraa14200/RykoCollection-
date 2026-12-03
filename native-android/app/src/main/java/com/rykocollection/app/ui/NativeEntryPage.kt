@@ -109,7 +109,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
             context.startActivity(Intent.createChooser(share,"Share entry"))
         }
         TabRow(selectedTabIndex=tab,modifier=Modifier.padding(horizontal=10.dp).rykoGlass(18.dp, Color(0xD91B1B1F), 0.34f),containerColor=Color.Transparent,contentColor=EAccent) {
-            listOf("Overview","Characters","Details",if(mangaMode) "Chapters" else "Episodes","Comments").forEachIndexed { i,label ->
+            listOf("Overview","Characters","Details",if(mangaMode) "Chapters" else "Episodes").forEachIndexed { i,label ->
                 Tab(selected=tab==i,onClick={tab=i},text={Text(label,fontSize=11.sp,maxLines=1)})
             }
         }
@@ -159,7 +159,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
             }
             2 -> EntryMetadata(item,mangaMode,providerName)
             3 -> EntryEpisodeChapterSection(item, mangaMode)
-            else -> EntryCommentsPlaceholder()
+            else -> EntryOverview(item,mangaMode,providerName)
         }
     }
     selected?.let { CharacterDialog(it){selected=null} }
@@ -602,15 +602,6 @@ private fun EntryEpisodeChapterSection(media: AniListDetail, mangaMode: Boolean)
         item { Text("Metadata only. Episode and chapter files are not hosted here.", color = EMuted, fontSize = 10.sp) }
     }
 }
-@Composable
-private fun ColumnScope.EntryCommentsPlaceholder(){
-    Column(Modifier.fillMaxWidth().weight(1f).padding(22.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-        Text("COMMUNITY DISCUSSION",color=EAccent,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.4.sp)
-        Text("Comments connection pending",color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=9.dp))
-        Text("This build does not yet have the verified entry-comment table and moderation rules. No sample comments are shown or submitted.",color=EMuted,fontSize=12.sp,lineHeight=18.sp,modifier=Modifier.padding(top=7.dp))
-    }
-}
-
 @Composable
 private fun CharacterDialog(edge:AniListCharacterEdge,onClose:()->Unit){
     val c=edge.node
