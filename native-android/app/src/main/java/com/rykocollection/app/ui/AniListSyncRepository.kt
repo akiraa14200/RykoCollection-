@@ -273,7 +273,6 @@ class AniListSyncRepository(private val context: Context) {
             put("isPrivate", entry.isPrivate)
             put("hiddenFromStatusLists", entry.hiddenFromStatusLists)
             put("notes", entry.notes?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull)
-            put("customLists", buildJsonObject { entry.customLists.forEach { put(it, true) } })
             put("advancedScores", kotlinx.serialization.json.JsonArray(entry.advancedScores.map { value ->
                 val converted = when (scoreFormat) {
                     "POINT_10", "POINT_10_DECIMAL" -> value / 10.0
