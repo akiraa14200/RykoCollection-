@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.rykocollection.app.data.SupabaseProvider
+import com.rykocollection.app.data.AniListRankingRepository
+import com.rykocollection.app.data.AniListRankMedia
 import io.github.jan.supabase.postgrest.from
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
@@ -53,7 +55,7 @@ private enum class RankingPeriod(val key: String, val label: String, val subtitl
 }
 
 @Composable
-fun NativeRankingPage() {
+private fun NativeCommunityRankingPage() {
     var period by remember { mutableStateOf(RankingPeriod.OVERALL) }
     var rows by remember { mutableStateOf<List<ManhwaRankRow>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -196,6 +198,168 @@ private fun ManhwaRankCard(row: ManhwaRankRow) {
                 }
             }
             Text("🔥 ${row.peak} Peak  ·  ✨ ${row.veryGood} Very Good", color = RankMuted, fontSize = 9.sp, maxLines = 1)
+        }
+    }
+}
+
+
+@Composable
+fun NativeRankingPage() {
+    var source by remember { mutableStateOf("AniList") }
+    Column(Modifier.fillMaxSize().background(Color(0xFF08080C))) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                .clip(RoundedCornerShape(16.dp)).background(Color(0xFF19191F)).padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            listOf("AniList", "Ryko Community").forEach { label ->
+                Box(
+                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                        .background(if (source == label) Color(0xFF393247) else Color.Transparent)
+                        .clickable { source = label }.padding(vertical = 11.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(label, color = if (source == label) Color.White else RankMuted,
+                        fontSize = 11.sp, fontWeight = if (source == label) FontWeight.Bold else FontWeight.Medium)
+                }
+            }
+        }
+        Box(Modifier.weight(1f)) {
+            if (source == "AniList") AniListRankingContent() else NativeCommunityRankingPage()
+        }
+    }
+}
+
+@Composable
+private fun AniListRankingContent() {
+    var manga by remember { mutableStateOf(false) }
+    var sort by remember { mutableStateOf("TOP_RATED") }
+    var retry by remember { mutableIntStateOf(0) }
+    var rows by remember { mutableStateOf<List<AniListRankMedia>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(manga, sort, retry) {
+        loading = true
+        error = null
+        try {
+            rows = AniListRankingRepository().rankedMedia(manga, sort)
+        } catch (t: Throwable) {
+            error = t.message ?: "AniList rankings could not be loaded."
+        } finally {
+            loading = false
+        }
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().background(Color(0xFF08080C)),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 140.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF30264D), Color(0xFF17151F), Color(0xFF111116))))
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Text("ANILIST COMMUNITY", color = RankAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+                Text(if (manga) "Top Manga" else "Top Anime", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Ranked using AniList community average scores and popularity.", color = Color(0xFFD4D0DF), fontSize = 11.sp)
+                Text("Ratings are AniList community scores, not your personal score.", color = RankMuted, fontSize = 9.sp)
+            }
+        }
+        item {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color(0xFF19191F)).padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                listOf("Anime", "Manga").forEachIndexed { index, label ->
+                    val selected = manga == (index == 1)
+                    Box(
+                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                            .background(if (selected) Color(0xFF393247) else Color.Transparent)
+                            .clickable { manga = index == 1 }.padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(label, color = if (selected) Color.White else RankMuted, fontSize = 12.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                    }
+                }
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("TOP_RATED" to "Top Rated", "POPULARITY" to "Popular", "TRENDING" to "Trending").forEach { (key, label) ->
+                    FilterChip(
+                        selected = sort == key,
+                        onClick = { sort = key },
+                        label = { Text(label, fontSize = 10.sp) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color(0xFF393247),
+                            selectedLabelColor = Color.White
+                        )
+                    )
+                }
+            }
+        }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("ANILIST LEADERBOARD", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                    Text(if (sort == "TOP_RATED") "Titles with more than 1,000 list entries" else "Community metadata · Updated from AniList", color = RankMuted, fontSize = 9.sp)
+                }
+                IconButton(onClick = { retry++ }) { Icon(Icons.Default.Refresh, "Refresh AniList rankings", tint = RankAccent) }
+            }
+        }
+        if (loading) {
+            item { Box(Modifier.fillMaxWidth().padding(35.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = RankAccent) } }
+        } else if (error != null) {
+            item {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF1B1A22)).padding(18.dp)) {
+                    Text("AniList rankings unavailable", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(error.orEmpty(), color = RankMuted, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp))
+                    TextButton(onClick = { retry++ }) { Text("Try again", color = RankAccent) }
+                }
+            }
+        } else if (rows.isEmpty()) {
+            item { Text("No ranked titles were returned.", color = RankMuted, modifier = Modifier.fillMaxWidth().padding(24.dp)) }
+        } else {
+            items(rows, key = { it.id }) { row ->
+                AniListRankCard(row = row, rank = rows.indexOf(row) + 1)
+            }
+        }
+        item {
+            Text("Source: AniList GraphQL API. Average score is the community rating; popularity is the number of users who have this title on their lists.", color = RankMuted, fontSize = 9.sp, lineHeight = 14.sp)
+        }
+    }
+}
+
+@Composable
+private fun AniListRankCard(row: AniListRankMedia, rank: Int) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+            .background(Color(0xFF17171D)).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(11.dp)
+    ) {
+        Column(Modifier.width(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("#$rank", color = if (rank <= 3) Color(0xFFFFD77A) else RankMuted, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+            if (rank == 1) Text("TOP", color = Color(0xFFFFD77A), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+        }
+        AsyncImage(
+            model = row.coverImage?.url,
+            contentDescription = row.title.display,
+            modifier = Modifier.width(65.dp).height(88.dp).clip(RoundedCornerShape(10.dp))
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(row.title.display, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(listOfNotNull(row.format?.replace('_', ' '), row.seasonYear?.toString(), row.status?.replace('_', ' ')).joinToString(" · "), color = RankMuted, fontSize = 9.sp, maxLines = 1)
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(row.averageScore?.let { "$it" } ?: "—", color = RankAccent, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                Text(" / 100 community score", color = RankMuted, fontSize = 9.sp, modifier = Modifier.padding(bottom = 3.dp))
+            }
+            Text("Popularity · ${row.popularity?.toString() ?: "—"}", color = RankMuted, fontSize = 9.sp)
         }
     }
 }
