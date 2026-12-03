@@ -24,6 +24,8 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 private const val ANI_GRAPHQL = "https://graphql.anilist.co"
 
@@ -118,6 +120,12 @@ data class AniListSyncResult(
 
 /** Syncs AniList-owned entries only. Other providers are never uploaded. */
 class AniListSyncRepository(private val context: Context) {
+    private companion object {
+        // Dashboard auto-import, manual sync, and WorkManager can otherwise
+        // read/write the same AniList list concurrently.
+        val operationMutex = Mutex()
+    }
+
     suspend fun pendingConflicts(): List<AniListSyncConflictEntity> = LibraryDatabase.get(context).aniListSyncConflictDao().pending()
 
     suspend fun resolveConflict(conflictId: Long, keepLocal: Boolean): Boolean {
@@ -149,9 +157,12 @@ class AniListSyncRepository(private val context: Context) {
         dao.complete(conflict.id)
         return true
     }
-    suspend fun importMyList(): Int {
+    suspend fun importMyList(): Int = operationMutex.withLock { importMyListLocked() }
+
+    private suspend fun importMyListLocked(): Int {
         val token = AniListAuthStore.token(context)
             ?: throw IllegalStateException("Connect your AniList account before importing your list.")
+        LibraryStore.awaitPendingWrites()
         val client = newClient()
         try {
             val viewer = fetchViewer(client, token)
@@ -184,9 +195,12 @@ class AniListSyncRepository(private val context: Context) {
      * Three-way timestamp comparison against the last confirmed AniList revision.
      * Both-side changes are stored for explicit user resolution.
      */
-    suspend fun syncMyList(): AniListSyncResult {
+    suspend fun syncMyList(): AniListSyncResult = operationMutex.withLock { syncMyListLocked() }
+
+    private suspend fun syncMyListLocked(): AniListSyncResult {
         val token = AniListAuthStore.token(context)
             ?: throw IllegalStateException("Connect your AniList account before syncing.")
+        LibraryStore.awaitPendingWrites()
         val client = newClient()
         try {
             val viewer = fetchViewer(client, token)
