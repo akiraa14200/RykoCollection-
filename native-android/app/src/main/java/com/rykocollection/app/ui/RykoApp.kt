@@ -170,7 +170,7 @@ fun RykoApp() {
             }
             if (visitedTabs.contains(MainTab.ACCOUNT)) {
                 Box(Modifier.fillMaxSize().hazeSource(hazeState).graphicsLayer { alpha = if (tab == MainTab.ACCOUNT && selectedEntry == null && extraPage == null) 1f else 0f }.zIndex(if (tab == MainTab.ACCOUNT && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.ACCOUNT && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
-                    Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativeAccountPage() }
+                    Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativeAccountPage { id, isManga -> selectedEntry = id; selectedEntryProvider = "AniList"; mangaMode = isManga } }
                 }
             }
 
