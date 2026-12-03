@@ -654,22 +654,19 @@ private fun NativeHome(
                 }
             }
             val gridItems = if (category == "New Releases" && shown.isNotEmpty()) shown.drop(1) else shown
-            // Each row is its own LazyRow, so horizontal gestures never move the other row.
-            // Distribute each six-title batch evenly while keeping already-shown items stable.
-            val batches = gridItems.chunked(6)
-            val topRowItems = batches.flatMap { it.take(3) }
-            val bottomRowItems = batches.flatMap { it.drop(3).take(3) }
-            if (topRowItems.isNotEmpty() || bottomRowItems.isNotEmpty()) {
-                item(key = "section_${category}_independent_horizontal_rows", contentType = "home-category-rows") {
-                    val bottomRowState = rememberLazyListState()
-                    LaunchedEffect(bottomRowState, bottomRowItems.size, genreItems.size, shownCounts[category]) {
+            // A single horizontal rail keeps each category compact and avoids
+            // composing two tall nested lists for every Home section.
+            if (gridItems.isNotEmpty()) {
+                item(key = "section_${category}_horizontal_rail", contentType = "home-category-rail") {
+                    val railState = rememberLazyListState()
+                    LaunchedEffect(railState, gridItems.size, genreItems.size, shownCounts[category]) {
                         if (shown.size < genreItems.size) {
                             snapshotFlow {
-                                val layout = bottomRowState.layoutInfo
-                                val sentinel = layout.visibleItemsInfo.firstOrNull { it.index == bottomRowItems.size }
-                                val userSwiped = bottomRowState.firstVisibleItemIndex > 0 ||
-                                    bottomRowState.firstVisibleItemScrollOffset > 0
-                                userSwiped && sentinel != null &&
+                                val layout = railState.layoutInfo
+                                val sentinel = layout.visibleItemsInfo.firstOrNull { it.index == gridItems.size }
+                                val userScrolled = railState.firstVisibleItemIndex > 0 ||
+                                    railState.firstVisibleItemScrollOffset > 0
+                                userScrolled && sentinel != null &&
                                     sentinel.offset + sentinel.size <= layout.viewportEndOffset
                             }.collect { reachedEnd ->
                                 if (reachedEnd) {
@@ -681,38 +678,21 @@ private fun NativeHome(
                             }
                         }
                     }
-                    Column(
-                        Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    LazyRow(
+                        state = railState,
+                        modifier = Modifier.fillMaxWidth().height(232.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.Top
                     ) {
-                        LazyRow(
-                            modifier = Modifier.fillMaxWidth().height(250.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            items(topRowItems, key = { media -> "${category}_top_${media.id}" }, contentType = { "home-media-card" }) { media ->
-                                HomePortraitCard(media, Modifier.width(150.dp)) {
-                                    onEntry(media.id, catalogueProvider.label)
-                                }
+                        items(gridItems, key = { media -> "${category}_rail_${media.id}" }, contentType = { "home-media-card" }) { media ->
+                            HomePortraitCard(media, Modifier.width(142.dp)) {
+                                onEntry(media.id, catalogueProvider.label)
                             }
                         }
-                        LazyRow(
-                            state = bottomRowState,
-                            modifier = Modifier.fillMaxWidth().height(250.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            items(bottomRowItems, key = { media -> "${category}_bottom_${media.id}" }, contentType = { "home-media-card" }) { media ->
-                                HomePortraitCard(media, Modifier.width(150.dp)) {
-                                    onEntry(media.id, catalogueProvider.label)
-                                }
-                            }
-                            if (shown.size < genreItems.size) {
-                                item(key = "section_${category}_horizontal_load_more", contentType = "home-load-more") {
-                                    Box(Modifier.width(96.dp).height(240.dp))
-                                }
+                        if (shown.size < genreItems.size) {
+                            item(key = "section_${category}_horizontal_load_more", contentType = "home-load-more") {
+                                Box(Modifier.width(72.dp).height(220.dp))
                             }
                         }
                     }
