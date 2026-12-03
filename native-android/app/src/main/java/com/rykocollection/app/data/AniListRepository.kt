@@ -197,28 +197,28 @@ class AniListRepository {
         val from = (System.currentTimeMillis() / 1000L).toInt()
         val until = from + 7 * 24 * 60 * 60
         val query = """
-            query($type: MediaType!, $manga: Boolean!, $from: Int!, $until: Int!) {
+            query(${'$'}type: MediaType!, ${'$'}manga: Boolean!, ${'$'}from: Int!, ${'$'}until: Int!) {
               trending: Page(page: 1, perPage: 18) {
-                media(type: $type, sort: TRENDING_DESC, isAdult: false) {
+                media(type: ${'$'}type, sort: TRENDING_DESC, isAdult: false) {
                   id title { english romaji native }
                   coverImage { large extraLarge }
                   bannerImage averageScore format seasonYear status genres
                 }
               }
               popular: Page(page: 1, perPage: 18) {
-                media(type: $type, sort: POPULARITY_DESC, isAdult: false) {
+                media(type: ${'$'}type, sort: POPULARITY_DESC, isAdult: false) {
                   id title { english romaji native }
                   coverImage { large extraLarge }
                   bannerImage averageScore format seasonYear status genres
                 }
               }
               weekly: Page(page: 1, perPage: 18) {
-                media(type: MANGA, sort: UPDATED_AT_DESC, isAdult: false) @include(if: $manga) {
+                media(type: MANGA, sort: UPDATED_AT_DESC, isAdult: false) @include(if: ${'$'}manga) {
                   id title { english romaji native }
                   coverImage { large extraLarge }
                   bannerImage averageScore format seasonYear status genres
                 }
-                airingSchedules(airingAt_greater: $from, airingAt_lesser: $until, sort: TIME) @skip(if: $manga) {
+                airingSchedules(airingAt_greater: ${'$'}from, airingAt_lesser: ${'$'}until, sort: TIME) @skip(if: ${'$'}manga) {
                   media {
                     id title { english romaji native }
                     coverImage { large extraLarge }
@@ -227,21 +227,21 @@ class AniListRepository {
                 }
               }
               newReleases: Page(page: 1, perPage: 18) {
-                media(type: $type, sort: START_DATE_DESC, status: RELEASING, isAdult: false) {
+                media(type: ${'$'}type, sort: START_DATE_DESC, status: RELEASING, isAdult: false) {
                   id title { english romaji native }
                   coverImage { large extraLarge }
                   bannerImage averageScore format seasonYear status genres
                 }
               }
               topRated: Page(page: 1, perPage: 18) {
-                media(type: $type, sort: SCORE_DESC, averageScore_greater: 70, isAdult: false) {
+                media(type: ${'$'}type, sort: SCORE_DESC, averageScore_greater: 70, isAdult: false) {
                   id title { english romaji native }
                   coverImage { large extraLarge }
                   bannerImage averageScore format seasonYear status genres
                 }
               }
               upcoming: Page(page: 1, perPage: 18) {
-                media(type: $type, status: NOT_YET_RELEASED, sort: POPULARITY_DESC, isAdult: false) {
+                media(type: ${'$'}type, status: NOT_YET_RELEASED, sort: POPULARITY_DESC, isAdult: false) {
                   id title { english romaji native }
                   coverImage { large extraLarge }
                   bannerImage averageScore format seasonYear status genres
