@@ -631,6 +631,7 @@ private fun NativeHome(
             HomeCategorySection(
                 category = category,
                 media = filteredCategories[category].orEmpty(),
+                weeklyRelease = categoryLists["Weekly Releases"].orEmpty().firstOrNull(),
                 selectedGenre = selectedGenre,
                 loading = loading,
                 catalogueLabel = catalogueProvider.label,
@@ -822,6 +823,7 @@ private fun SkeletonBlock(modifier: Modifier = Modifier) {
 private fun HomeCategorySection(
     category: String,
     media: List<AniListMedia>,
+    weeklyRelease: AniListMedia?,
     selectedGenre: String,
     loading: Boolean,
     catalogueLabel: String,
@@ -870,7 +872,7 @@ private fun HomeCategorySection(
                     onEntry(featuredRelease.id, catalogueLabel)
                 }
                 Column(Modifier.weight(0.92f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val next = media.firstOrNull { it.id != featuredRelease.id }
+                    val next = weeklyRelease
                     HomeInfoTile(
                         "COUNTDOWN", next?.title?.display ?: "Weekly schedule",
                         "Check upcoming episodes", Icons.Default.Tune, Modifier.weight(1f)
