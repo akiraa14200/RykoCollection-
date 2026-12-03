@@ -5,8 +5,10 @@ import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.rykocollection.app.data.LibraryMigration
@@ -23,6 +25,7 @@ class AniListSyncWorker(
     override suspend fun doWork(): Result {
         if (AniListAuthStore.token(applicationContext).isNullOrBlank()) return Result.success()
         return try {
+            LibraryStore.awaitPendingWrites()
             LibraryMigration.migrateIfNeeded(applicationContext)
             LibraryStore.initialize(applicationContext)
             AniListSyncRepository(applicationContext).syncMyList()
@@ -36,6 +39,23 @@ class AniListSyncWorker(
 
 object AniListSyncScheduler {
     private const val UNIQUE_WORK = "ryko-anilist-library-sync"
+    private const val UNIQUE_IMMEDIATE_WORK = "ryko-anilist-library-sync-immediate"
+
+    /** Queue a one-time sync after a user changes an AniList-owned library entry. */
+    fun syncSoon(context: Context) {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+        val request = OneTimeWorkRequestBuilder<AniListSyncWorker>()
+            .setConstraints(constraints)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .build()
+        WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
+            UNIQUE_IMMEDIATE_WORK,
+            ExistingWorkPolicy.APPEND_OR_REPLACE,
+            request
+        )
+    }
 
     fun schedule(context: Context) {
         val constraints = Constraints.Builder()
