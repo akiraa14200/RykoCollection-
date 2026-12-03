@@ -107,6 +107,38 @@ class AniListSyncRepository(private val context: Context) {
         } finally { client.close() }
     }
 
+    /**
+     * Imports the signed-in user's AniList lists into the local Library.
+     * This is deliberately one-way: it never uploads local entries or edits AniList.
+     */
+    suspend fun importMyList(): Int {
+        val token = AniListAuthStore.token(context)
+            ?: throw IllegalStateException("Connect your AniList account before importing your list.")
+        val client = newClient()
+        try {
+            val viewer = request(client, token, "query { Viewer { id } }")
+                .data?.Viewer ?: throw IllegalStateException("AniList account could not be verified.")
+            var importedOrUpdated = 0
+            listOf("ANIME" to "Anime", "MANGA" to "Manga").forEach { (apiType, localType) ->
+                val remoteEntries = fetchEntries(client, token, viewer.id, apiType)
+                remoteEntries.forEach { remoteEntry ->
+                    val existing = LibraryStore.entries(context, localType).firstOrNull {
+                        it.provider.equals("AniList", ignoreCase = true) &&
+                            it.providerId == remoteEntry.media.id.toString()
+                    }
+                    val incoming = remoteEntry.toLibraryEntry(localType, "POINT_100", existing?.savedAt)
+                    if (existing == null || remoteEntry.updatedAt * 1000L >= existing.updatedAt) {
+                        LibraryStore.save(context, incoming)
+                        importedOrUpdated++
+                    }
+                }
+            }
+            return importedOrUpdated
+        } finally {
+            client.close()
+        }
+    }
+
     /** Pushes one changed entry immediately; non-AniList providers are ignored. */
     suspend fun pushEntry(entry: LibraryEntry): Boolean {
         if (!entry.provider.equals("AniList", ignoreCase = true)) return false
