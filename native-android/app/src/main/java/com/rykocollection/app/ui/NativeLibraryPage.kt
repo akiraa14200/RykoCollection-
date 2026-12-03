@@ -91,13 +91,12 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
 
     Column(Modifier.fillMaxSize().background(LibraryBg)) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(13.dp)
+            Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("My Library", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Your personal anime, manga & video collection", color = LibraryMuted, fontSize = 11.sp)
+                    Text("MY COLLECTION", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 }
                 TextButton(onClick = { reorderMode = !reorderMode }) {
                     Icon(Icons.Default.Sort, contentDescription = null, tint = LibraryAccent)
@@ -139,7 +138,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
                                 selectedStatus = "All"
                                 sortMode = if (LibraryStore.hasCustomOrder(context, label)) "Custom order" else "Recently updated"
                             }
-                            .padding(vertical = 10.dp),
+                             .padding(vertical = 7.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(label, color = if (selectedType == index) Color.White else LibraryMuted, fontSize = 12.sp, fontWeight = if (selectedType == index) FontWeight.Bold else FontWeight.Medium)
@@ -232,8 +231,8 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
                 } else {
                     LazyColumn(
                         Modifier.weight(1f).fillMaxWidth(),
-                        contentPadding = PaddingValues(start = 13.dp, end = 13.dp, top = 9.dp, bottom = 145.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 5.dp, bottom = 108.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
                         items(filtered, key = { "${it.type}-${it.provider}-${it.providerId}" }) { entry ->
                             LibraryEntryRow(
@@ -276,8 +275,8 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
 @Composable
 private fun LibraryCollectionSummary(total: Int, active: Int, completed: Int) {
     Column(
-        Modifier.fillMaxWidth().rykoGlass(19.dp, Color(0xD91B1B1F), 0.32f).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(11.dp)
+        Modifier.fillMaxWidth().rykoGlass(17.dp, Color(0xD91B1B1F), 0.32f).padding(9.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("COLLECTION OVERVIEW", color = LibraryMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -306,7 +305,7 @@ private fun LibraryCollectionSummary(total: Int, active: Int, completed: Int) {
 @Composable
 private fun LibrarySummaryMetric(label: String, value: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(value.toString(), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+        Text(value.toString(), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
         Text(label, color = LibraryMuted, fontSize = 9.sp, fontWeight = FontWeight.Medium)
     }
 }
@@ -318,14 +317,14 @@ private fun LibraryContinueCard(entry: LibraryEntry, onOpen: () -> Unit, onProgr
     val fraction = if (entry.total > 0) (entry.progress.toFloat() / entry.total).coerceIn(0f, 1f) else 0f
     Row(
         Modifier.fillMaxWidth().rykoGlass(19.dp, Color(0xD91B1B1F), 0.38f)
-            .clickable { onOpen() }.padding(11.dp),
+            .clickable { onOpen() }.padding(8.dp),
         horizontalArrangement = Arrangement.spacedBy(11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         AsyncImage(
             entry.cover.takeIf(String::isNotBlank),
             entry.title,
-            Modifier.width(58.dp).height(79.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF29292F)),
+            Modifier.width(48.dp).height(65.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF29292F)),
             contentScale = ContentScale.Crop
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
