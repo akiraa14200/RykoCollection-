@@ -47,7 +47,13 @@ interface LibraryEntryDao {
     suspend fun getByType(mediaType: String): List<LibraryEntryEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entry: LibraryEntryEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(entries: List<LibraryEntryEntity>)
+
+    @Query("DELETE FROM library_entries WHERE mediaType = :mediaType AND provider = :provider AND providerId = :providerId")
+    suspend fun delete(mediaType: String, provider: String, providerId: String)
 
     @Query("SELECT COUNT(*) FROM library_entries")
     suspend fun count(): Int
