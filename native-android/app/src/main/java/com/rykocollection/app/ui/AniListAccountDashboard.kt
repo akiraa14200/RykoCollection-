@@ -1,6 +1,7 @@
 package com.rykocollection.app.ui
 
 import android.content.Context
+import com.rykocollection.app.data.AniListSyncConflictEntity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -252,6 +253,7 @@ fun AniListAccountDashboard(isActive: Boolean = true, onEntry: (Int, Boolean) ->
     var refresh by remember { mutableIntStateOf(0) }
     var syncing by remember { mutableStateOf(false) }
     var syncMessage by remember { mutableStateOf<String?>(null) }
+    var pendingConflicts by remember { mutableStateOf<List<AniListSyncConflictEntity>>(emptyList()) }
     val scope = rememberCoroutineScope()
     var showSettings by remember { mutableStateOf(false) }
     var showAnimeFavorites by remember { mutableStateOf(true) }
@@ -288,6 +290,7 @@ fun AniListAccountDashboard(isActive: Boolean = true, onEntry: (Int, Boolean) ->
             // Import the signed-in user's AniList My List into the app Library.
             // Import errors must not make an otherwise valid profile fail to load.
             runCatching { AniListSyncRepository(context).importMyList() }
+            pendingConflicts = runCatching { AniListSyncRepository(context).pendingConflicts() }.getOrDefault(emptyList())
         } catch (t: Throwable) {
             error = t.message ?: "Couldn't load your AniList dashboard."
         } finally {
@@ -367,6 +370,7 @@ fun AniListAccountDashboard(isActive: Boolean = true, onEntry: (Int, Boolean) ->
                             syncMessage = "Sync complete · ${result.imported} imported · ${result.uploaded} uploaded"
                             if (result.conflicts > 0) syncMessage += " · ${result.conflicts} newer remote entries kept"
                             if (result.failedDeletions > 0) syncMessage += " · ${result.failedDeletions} deletions queued for retry"
+                            pendingConflicts = AniListSyncRepository(context).pendingConflicts()
                             refresh++
                         } catch (t: Throwable) {
                             syncMessage = t.message ?: "AniList sync failed. Please try again."
@@ -380,6 +384,43 @@ fun AniListAccountDashboard(isActive: Boolean = true, onEntry: (Int, Boolean) ->
         }
         if (syncMessage != null) item {
             Text(syncMessage.orEmpty(), color = AccountSubtle, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        }
+        if (pendingConflicts.isNotEmpty()) item {
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(AccountPanel).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("SYNC CONFLICTS · ${pendingConflicts.size}", color = AccountAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Text("Both this app and AniList changed these entries. Choose which version to keep.", color = AccountSubtle, fontSize = 11.sp, lineHeight = 16.sp)
+                pendingConflicts.forEach { conflict ->
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            AsyncImage(model = conflict.cover, contentDescription = null, modifier = Modifier.size(42.dp).clip(RoundedCornerShape(8.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                            Column(Modifier.weight(1f)) {
+                                Text(conflict.title, color = AccountPaper, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(conflict.mediaType, color = AccountSubtle, fontSize = 10.sp)
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = { scope.launch {
+                                    runCatching { AniListSyncRepository(context).resolveConflict(conflict.id, true) }
+                                        .onSuccess { pendingConflicts = AniListSyncRepository(context).pendingConflicts(); syncMessage = "Kept this app's version for ${conflict.title}." }
+                                        .onFailure { syncMessage = it.message ?: "Couldn't resolve conflict." }
+                                } }, modifier = Modifier.weight(1f)
+                            ) { Text("Keep app version", fontSize = 10.sp) }
+                            Button(
+                                onClick = { scope.launch {
+                                    runCatching { AniListSyncRepository(context).resolveConflict(conflict.id, false) }
+                                        .onSuccess { pendingConflicts = AniListSyncRepository(context).pendingConflicts(); syncMessage = "Used AniList version for ${conflict.title}." }
+                                        .onFailure { syncMessage = it.message ?: "Couldn't resolve conflict." }
+                                } }, modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = AccountAccent, contentColor = AccountInk)
+                            ) { Text("Use AniList version", fontSize = 10.sp) }
+                        }
+                    }
+                }
+            }
         }
         item { AccountStatsSection(anime, manga) }
         if (showAnimeFavorites) {
