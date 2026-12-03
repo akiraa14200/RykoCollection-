@@ -204,6 +204,7 @@ fun RykoApp() {
                     page == ExtraPage.SETTINGS -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
                         Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); CatalogueSettingsPage(onProviderChanged = { catalogueProvider = it }) }
                     }
+                    else -> Unit
                 }
             }
 
