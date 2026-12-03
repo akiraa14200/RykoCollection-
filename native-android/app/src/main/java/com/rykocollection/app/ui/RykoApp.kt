@@ -1,6 +1,7 @@
 package com.rykocollection.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -27,6 +28,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Tune
@@ -502,7 +504,9 @@ private fun NativeHome(
         }
     }
 
-    val homeListState = rememberLazyListState()
+    val homeListState = rememberLazyListState(
+        cacheWindow = LazyLayoutCacheWindow(aheadFraction = 0.65f, behindFraction = 0.1f)
+    )
     var videosRequested by remember(mangaMode, catalogueProvider) { mutableStateOf(false) }
     LaunchedEffect(homeListState, mangaMode, catalogueProvider, isActive) {
         if (!isActive || mangaMode || catalogueProvider != CatalogueProvider.ANILIST) return@LaunchedEffect
@@ -819,7 +823,8 @@ private fun HomeSectionTitle(title: String, eyebrow: String) {
 
 @Composable
 private fun SkeletonBlock(modifier: Modifier = Modifier) {
-    val transition = androidx.compose.animation.core.rememberInfiniteTransition(l@Composable
+    val transition = androidx.compose.animation.core.rememberInfiniteTransition(l@OptIn(ExperimentalFoundationApi::class)
+@Composable
 private fun HomeCategorySection(
     category: String,
     media: List<AniListMedia>,
@@ -838,7 +843,12 @@ private fun HomeCategorySection(
     val batches = gridItems.chunked(6)
     val topRowItems = batches.flatMap { it.take(3) }
     val bottomRowItems = batches.flatMap { it.drop(3).take(3) }
-    val bottomRowState = rememberLazyListState()
+    val topRowState = rememberLazyListState(
+        cacheWindow = LazyLayoutCacheWindow(aheadFraction = 0.35f, behindFraction = 0f)
+    )
+    val bottomRowState = rememberLazyListState(
+        cacheWindow = LazyLayoutCacheWindow(aheadFraction = 0.35f, behindFraction = 0f)
+    )
 
     LaunchedEffect(category, selectedGenre) {
         bottomRowState.scrollToItem(0)
@@ -887,6 +897,7 @@ private fun HomeCategorySection(
 
         if (topRowItems.isNotEmpty() || bottomRowItems.isNotEmpty()) {
             LazyRow(
+                state = topRowState,
                 modifier = Modifier.fillMaxWidth().height(250.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
