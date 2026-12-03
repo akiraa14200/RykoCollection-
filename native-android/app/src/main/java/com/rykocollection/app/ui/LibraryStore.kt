@@ -113,6 +113,11 @@ object LibraryStore {
         }
     }
 
+    /** Wait until previously queued Room writes have completed before a sync reads the database. */
+    suspend fun awaitPendingWrites() {
+        withContext(persistenceDispatcher) { }
+    }
+
     /** Used by the one-time migration; does not read the Room cache. */
     fun legacyEntries(context: Context): List<LibraryEntry> = readLegacyEntries(context)
 
