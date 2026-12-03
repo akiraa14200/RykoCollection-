@@ -16,7 +16,11 @@ data class LibraryEntry(
     val savedAt: Long,
     val genres: List<String> = emptyList(),
     val provider: String = "AniList",
-    val providerId: String = id.toString()
+    val providerId: String = id.toString(),
+    val score: Double? = null,
+    val notes: String? = null,
+    val repeatCount: Int = 0,
+    val updatedAt: Long = savedAt
 )
 
 object LibraryStore {
@@ -48,7 +52,11 @@ object LibraryStore {
                         (0 until values.length()).mapNotNull { index -> values.optString(index).takeIf(String::isNotBlank) }
                     }.orEmpty(),
                     provider = item.optString("provider", "AniList").ifBlank { "AniList" },
-                    providerId = item.optString("providerId").ifBlank { item.optInt("id").toString() }
+                    providerId = item.optString("providerId").ifBlank { item.optInt("id").toString() },
+                    score = if (item.isNull("score")) null else item.optDouble("score"),
+                    notes = item.optString("notes").takeIf { it.isNotBlank() },
+                    repeatCount = item.optInt("repeatCount"),
+                    updatedAt = item.optLong("updatedAt", item.optLong("savedAt"))
                 )
             }.getOrNull() ?: continue
             if (type == null || entry.type == type) result.add(entry)
@@ -112,7 +120,7 @@ object LibraryStore {
 
     @Synchronized
     fun update(context: Context, entry: LibraryEntry) {
-        save(context, entry)
+        save(context, entry.copy(updatedAt = System.currentTimeMillis()))
     }
 
     private fun persist(context: Context, entries: List<LibraryEntry>) {
@@ -131,6 +139,10 @@ object LibraryStore {
                 put("genres", JSONArray(entry.genres.distinct()))
                 put("provider", entry.provider)
                 put("providerId", entry.providerId)
+                put("score", entry.score ?: JSONObject.NULL)
+                put("notes", entry.notes ?: JSONObject.NULL)
+                put("repeatCount", entry.repeatCount)
+                put("updatedAt", entry.updatedAt)
             })
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
