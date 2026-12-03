@@ -136,8 +136,1190 @@ class AniListSyncRepository(private val context: Context) {
             }
         } ?: 0.0
         val mutation = """
-            mutation(\$mediaId: Int!, \$status: MediaListStatus!, \$score: Float, \$progress: Int, \$repeat: Int, \$notes: String) {
+            mutation(${'mediaId: Int!, \$status: MediaListStatus!, \$score: Float, \$progress: Int, \$repeat: Int, \$notes: String) {
               SaveMediaListEntry(mediaId: \$mediaId, status: \$status, score: \$score, progress: \$progress, repeat: \$repeat, notes: \$notes) {
+                id updatedAt
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject {
+            put("mediaId", entry.providerId.toInt())
+            put("status", statusToAni(entry.status))
+            put("score", score)
+            put("progress", entry.progress)
+            put("repeat", entry.repeatCount)
+            if (entry.notes == null) put("notes", kotlinx.serialization.json.JsonNull)
+            else put("notes", entry.notes)
+        }
+        val response: AniSyncMutationEnvelope = client.post(ANI_GRAPHQL) {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $token")
+            setBody(AniSyncRequest(mutation, variables))
+        }.body()
+        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        if (response.data?.SaveMediaListEntry == null) {
+            throw IllegalStateException("AniList did not confirm saving " + entry.title + ".")
+        }
+    }
+
+    private suspend fun fetchEntries(client: HttpClient, token: String, userId: Int, apiType: String): List<AniSyncEntry> {
+        val query = """
+            query(${'$'}userId: Int!, ${'$'}type: MediaType!) {
+              MediaListCollection(userId: ${'$'}userId, type: ${'$'}type) {
+                lists { entries {
+                  id mediaId status score progress repeat notes updatedAt
+                  media { id type title { english romaji native } coverImage { large extraLarge } format episodes chapters genres }
+                } }
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject { put("userId", userId); put("type", apiType) }
+        return request(client, token, query, variables).data?.MediaListCollection?.lists.orEmpty()
+            .flatMap { it.entries }
+    }
+
+    private suspend fun request(
+        client: HttpClient, token: String, query: String,
+        variables: JsonObject = buildJsonObject {}
+    ): AniSyncEnvelope {
+        val response: AniSyncEnvelope = client.post(ANI_GRAPHQL) {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $token")
+            setBody(AniSyncRequest(query, variables))
+        }.body()
+        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        return response
+    }
+
+    private fun newClient() = HttpClient(Android) {
+        install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; isLenient = true }) }
+    }
+
+    private fun AniSyncEntry.toLibraryEntry(
+        localType: String, scoreFormat: String, savedAtOverride: Long? = null
+    ) = LibraryEntry(
+        id = media.id, type = localType, title = media.title.display, cover = media.coverImage?.url.orEmpty(),
+        format = media.format.orEmpty(), status = statusFromAni(status, localType), progress = progress,
+        total = (if (localType == "Manga") media.chapters else media.episodes) ?: 0,
+        savedAt = savedAtOverride ?: updatedAt * 1000L, genres = media.genres, provider = "AniList",
+        providerId = media.id.toString(), score = scoreTo100(score, scoreFormat), notes = notes,
+        repeatCount = repeat, updatedAt = updatedAt * 1000L
+    )
+
+    private fun statusFromAni(status: String?, type: String): String = when (status) {
+        "CURRENT" -> if (type == "Manga") "Reading" else "Watching"
+        "COMPLETED" -> "Completed"
+        "PAUSED" -> "On Hold"
+        "DROPPED" -> "Dropped"
+        "REPEATING" -> "Repeating"
+        else -> if (type == "Manga") "Plan to Read" else "Plan to Watch"
+    }
+
+    private fun statusToAni(status: String): String = when (status) {
+        "Watching", "Reading" -> "CURRENT"
+        "Completed" -> "COMPLETED"
+        "On Hold" -> "PAUSED"
+        "Dropped" -> "DROPPED"
+        "Repeating" -> "REPEATING"
+        else -> "PLANNING"
+    }
+
+    private fun scoreTo100(score: Double?, format: String): Double? {
+        if (score == null || score <= 0.0) return null
+        return when (format) {
+            "POINT_10", "POINT_10_DECIMAL" -> score * 10.0
+            "POINT_5" -> score * 20.0
+            "POINT_3" -> score / 3.0 * 100.0
+            else -> score
+        }.coerceIn(0.0, 100.0)
+    }
+
+}
+}mediaId: Int!, ${'status: MediaListStatus!, \$score: Float, \$progress: Int, \$repeat: Int, \$notes: String) {
+              SaveMediaListEntry(mediaId: \$mediaId, status: \$status, score: \$score, progress: \$progress, repeat: \$repeat, notes: \$notes) {
+                id updatedAt
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject {
+            put("mediaId", entry.providerId.toInt())
+            put("status", statusToAni(entry.status))
+            put("score", score)
+            put("progress", entry.progress)
+            put("repeat", entry.repeatCount)
+            if (entry.notes == null) put("notes", kotlinx.serialization.json.JsonNull)
+            else put("notes", entry.notes)
+        }
+        val response: AniSyncMutationEnvelope = client.post(ANI_GRAPHQL) {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $token")
+            setBody(AniSyncRequest(mutation, variables))
+        }.body()
+        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        if (response.data?.SaveMediaListEntry == null) {
+            throw IllegalStateException("AniList did not confirm saving " + entry.title + ".")
+        }
+    }
+
+    private suspend fun fetchEntries(client: HttpClient, token: String, userId: Int, apiType: String): List<AniSyncEntry> {
+        val query = """
+            query(${'$'}userId: Int!, ${'$'}type: MediaType!) {
+              MediaListCollection(userId: ${'$'}userId, type: ${'$'}type) {
+                lists { entries {
+                  id mediaId status score progress repeat notes updatedAt
+                  media { id type title { english romaji native } coverImage { large extraLarge } format episodes chapters genres }
+                } }
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject { put("userId", userId); put("type", apiType) }
+        return request(client, token, query, variables).data?.MediaListCollection?.lists.orEmpty()
+            .flatMap { it.entries }
+    }
+
+    private suspend fun request(
+        client: HttpClient, token: String, query: String,
+        variables: JsonObject = buildJsonObject {}
+    ): AniSyncEnvelope {
+        val response: AniSyncEnvelope = client.post(ANI_GRAPHQL) {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $token")
+            setBody(AniSyncRequest(query, variables))
+        }.body()
+        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        return response
+    }
+
+    private fun newClient() = HttpClient(Android) {
+        install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; isLenient = true }) }
+    }
+
+    private fun AniSyncEntry.toLibraryEntry(
+        localType: String, scoreFormat: String, savedAtOverride: Long? = null
+    ) = LibraryEntry(
+        id = media.id, type = localType, title = media.title.display, cover = media.coverImage?.url.orEmpty(),
+        format = media.format.orEmpty(), status = statusFromAni(status, localType), progress = progress,
+        total = (if (localType == "Manga") media.chapters else media.episodes) ?: 0,
+        savedAt = savedAtOverride ?: updatedAt * 1000L, genres = media.genres, provider = "AniList",
+        providerId = media.id.toString(), score = scoreTo100(score, scoreFormat), notes = notes,
+        repeatCount = repeat, updatedAt = updatedAt * 1000L
+    )
+
+    private fun statusFromAni(status: String?, type: String): String = when (status) {
+        "CURRENT" -> if (type == "Manga") "Reading" else "Watching"
+        "COMPLETED" -> "Completed"
+        "PAUSED" -> "On Hold"
+        "DROPPED" -> "Dropped"
+        "REPEATING" -> "Repeating"
+        else -> if (type == "Manga") "Plan to Read" else "Plan to Watch"
+    }
+
+    private fun statusToAni(status: String): String = when (status) {
+        "Watching", "Reading" -> "CURRENT"
+        "Completed" -> "COMPLETED"
+        "On Hold" -> "PAUSED"
+        "Dropped" -> "DROPPED"
+        "Repeating" -> "REPEATING"
+        else -> "PLANNING"
+    }
+
+    private fun scoreTo100(score: Double?, format: String): Double? {
+        if (score == null || score <= 0.0) return null
+        return when (format) {
+            "POINT_10", "POINT_10_DECIMAL" -> score * 10.0
+            "POINT_5" -> score * 20.0
+            "POINT_3" -> score / 3.0 * 100.0
+            else -> score
+        }.coerceIn(0.0, 100.0)
+    }
+
+}
+}status: MediaListStatus!, ${'score: Float, \$progress: Int, \$repeat: Int, \$notes: String) {
+              SaveMediaListEntry(mediaId: \$mediaId, status: \$status, score: \$score, progress: \$progress, repeat: \$repeat, notes: \$notes) {
+                id updatedAt
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject {
+            put("mediaId", entry.providerId.toInt())
+            put("status", statusToAni(entry.status))
+            put("score", score)
+            put("progress", entry.progress)
+            put("repeat", entry.repeatCount)
+            if (entry.notes == null) put("notes", kotlinx.serialization.json.JsonNull)
+            else put("notes", entry.notes)
+        }
+        val response: AniSyncMutationEnvelope = client.post(ANI_GRAPHQL) {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $token")
+            setBody(AniSyncRequest(mutation, variables))
+        }.body()
+        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        if (response.data?.SaveMediaListEntry == null) {
+            throw IllegalStateException("AniList did not confirm saving " + entry.title + ".")
+        }
+    }
+
+    private suspend fun fetchEntries(client: HttpClient, token: String, userId: Int, apiType: String): List<AniSyncEntry> {
+        val query = """
+            query(${'$'}userId: Int!, ${'$'}type: MediaType!) {
+              MediaListCollection(userId: ${'$'}userId, type: ${'$'}type) {
+                lists { entries {
+                  id mediaId status score progress repeat notes updatedAt
+                  media { id type title { english romaji native } coverImage { large extraLarge } format episodes chapters genres }
+                } }
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject { put("userId", userId); put("type", apiType) }
+        return request(client, token, query, variables).data?.MediaListCollection?.lists.orEmpty()
+            .flatMap { it.entries }
+    }
+
+    private suspend fun request(
+        client: HttpClient, token: String, query: String,
+        variables: JsonObject = buildJsonObject {}
+    ): AniSyncEnvelope {
+        val response: AniSyncEnvelope = client.post(ANI_GRAPHQL) {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $token")
+            setBody(AniSyncRequest(query, variables))
+        }.body()
+        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        return response
+    }
+
+    private fun newClient() = HttpClient(Android) {
+        install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; isLenient = true }) }
+    }
+
+    private fun AniSyncEntry.toLibraryEntry(
+        localType: String, scoreFormat: String, savedAtOverride: Long? = null
+    ) = LibraryEntry(
+        id = media.id, type = localType, title = media.title.display, cover = media.coverImage?.url.orEmpty(),
+        format = media.format.orEmpty(), status = statusFromAni(status, localType), progress = progress,
+        total = (if (localType == "Manga") media.chapters else media.episodes) ?: 0,
+        savedAt = savedAtOverride ?: updatedAt * 1000L, genres = media.genres, provider = "AniList",
+        providerId = media.id.toString(), score = scoreTo100(score, scoreFormat), notes = notes,
+        repeatCount = repeat, updatedAt = updatedAt * 1000L
+    )
+
+    private fun statusFromAni(status: String?, type: String): String = when (status) {
+        "CURRENT" -> if (type == "Manga") "Reading" else "Watching"
+        "COMPLETED" -> "Completed"
+        "PAUSED" -> "On Hold"
+        "DROPPED" -> "Dropped"
+        "REPEATING" -> "Repeating"
+        else -> if (type == "Manga") "Plan to Read" else "Plan to Watch"
+    }
+
+    private fun statusToAni(status: String): String = when (status) {
+        "Watching", "Reading" -> "CURRENT"
+        "Completed" -> "COMPLETED"
+        "On Hold" -> "PAUSED"
+        "Dropped" -> "DROPPED"
+        "Repeating" -> "REPEATING"
+        else -> "PLANNING"
+    }
+
+    private fun scoreTo100(score: Double?, format: String): Double? {
+        if (score == null || score <= 0.0) return null
+        return when (format) {
+            "POINT_10", "POINT_10_DECIMAL" -> score * 10.0
+            "POINT_5" -> score * 20.0
+            "POINT_3" -> score / 3.0 * 100.0
+            else -> score
+        }.coerceIn(0.0, 100.0)
+    }
+
+}
+}score: Float, ${'progress: Int, \$repeat: Int, \$notes: String) {
+              SaveMediaListEntry(mediaId: \$mediaId, status: \$status, score: \$score, progress: \$progress, repeat: \$repeat, notes: \$notes) {
+                id updatedAt
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject {
+            put("mediaId", entry.providerId.toInt())
+            put("status", statusToAni(entry.status))
+            put("score", score)
+            put("progress", entry.progress)
+            put("repeat", entry.repeatCount)
+            if (entry.notes == null) put("notes", kotlinx.serialization.json.JsonNull)
+            else put("notes", entry.notes)
+        }
+        val response: AniSyncMutationEnvelope = client.post(ANI_GRAPHQL) {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $token")
+            setBody(AniSyncRequest(mutation, variables))
+        }.body()
+        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        if (response.data?.SaveMediaListEntry == null) {
+            throw IllegalStateException("AniList did not confirm saving " + entry.title + ".")
+        }
+    }
+
+    private suspend fun fetchEntries(client: HttpClient, token: String, userId: Int, apiType: String): List<AniSyncEntry> {
+        val query = """
+            query(${'$'}userId: Int!, ${'$'}type: MediaType!) {
+              MediaListCollection(userId: ${'$'}userId, type: ${'$'}type) {
+                lists { entries {
+                  id mediaId status score progress repeat notes updatedAt
+                  media { id type title { english romaji native } coverImage { large extraLarge } format episodes chapters genres }
+                } }
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject { put("userId", userId); put("type", apiType) }
+        return request(client, token, query, variables).data?.MediaListCollection?.lists.orEmpty()
+            .flatMap { it.entries }
+    }
+
+    private suspend fun request(
+        client: HttpClient, token: String, query: String,
+        variables: JsonObject = buildJsonObject {}
+    ): AniSyncEnvelope {
+        val response: AniSyncEnvelope = client.post(ANI_GRAPHQL) {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $token")
+            setBody(AniSyncRequest(query, variables))
+        }.body()
+        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        return response
+    }
+
+    private fun newClient() = HttpClient(Android) {
+        install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; isLenient = true }) }
+    }
+
+    private fun AniSyncEntry.toLibraryEntry(
+        localType: String, scoreFormat: String, savedAtOverride: Long? = null
+    ) = LibraryEntry(
+        id = media.id, type = localType, title = media.title.display, cover = media.coverImage?.url.orEmpty(),
+        format = media.format.orEmpty(), status = statusFromAni(status, localType), progress = progress,
+        total = (if (localType == "Manga") media.chapters else media.episodes) ?: 0,
+        savedAt = savedAtOverride ?: updatedAt * 1000L, genres = media.genres, provider = "AniList",
+        providerId = media.id.toString(), score = scoreTo100(score, scoreFormat), notes = notes,
+        repeatCount = repeat, updatedAt = updatedAt * 1000L
+    )
+
+    private fun statusFromAni(status: String?, type: String): String = when (status) {
+        "CURRENT" -> if (type == "Manga") "Reading" else "Watching"
+        "COMPLETED" -> "Completed"
+        "PAUSED" -> "On Hold"
+        "DROPPED" -> "Dropped"
+        "REPEATING" -> "Repeating"
+        else -> if (type == "Manga") "Plan to Read" else "Plan to Watch"
+    }
+
+    private fun statusToAni(status: String): String = when (status) {
+        "Watching", "Reading" -> "CURRENT"
+        "Completed" -> "COMPLETED"
+        "On Hold" -> "PAUSED"
+        "Dropped" -> "DROPPED"
+        "Repeating" -> "REPEATING"
+        else -> "PLANNING"
+    }
+
+    private fun scoreTo100(score: Double?, format: String): Double? {
+        if (score == null || score <= 0.0) return null
+        return when (format) {
+            "POINT_10", "POINT_10_DECIMAL" -> score * 10.0
+            "POINT_5" -> score * 20.0
+            "POINT_3" -> score / 3.0 * 100.0
+            else -> score
+        }.coerceIn(0.0, 100.0)
+    }
+
+}
+}progress: Int, ${'repeat: Int, \$notes: String) {
+              SaveMediaListEntry(mediaId: \$mediaId, status: \$status, score: \$score, progress: \$progress, repeat: \$repeat, notes: \$notes) {
+                id updatedAt
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject {
+            put("mediaId", entry.providerId.toInt())
+            put("status", statusToAni(entry.status))
+            put("score", score)
+            put("progress", entry.progress)
+            put("repeat", entry.repeatCount)
+            if (entry.notes == null) put("notes", kotlinx.serialization.json.JsonNull)
+            else put("notes", entry.notes)
+        }
+        val response: AniSyncMutationEnvelope = client.post(ANI_GRAPHQL) {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $token")
+            setBody(AniSyncRequest(mutation, variables))
+        }.body()
+        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        if (response.data?.SaveMediaListEntry == null) {
+            throw IllegalStateException("AniList did not confirm saving " + entry.title + ".")
+        }
+    }
+
+    private suspend fun fetchEntries(client: HttpClient, token: String, userId: Int, apiType: String): List<AniSyncEntry> {
+        val query = """
+            query(${'$'}userId: Int!, ${'$'}type: MediaType!) {
+              MediaListCollection(userId: ${'$'}userId, type: ${'$'}type) {
+                lists { entries {
+                  id mediaId status score progress repeat notes updatedAt
+                  media { id type title { english romaji native } coverImage { large extraLarge } format episodes chapters genres }
+                } }
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject { put("userId", userId); put("type", apiType) }
+        return request(client, token, query, variables).data?.MediaListCollection?.lists.orEmpty()
+            .flatMap { it.entries }
+    }
+
+    private suspend fun request(
+        client: HttpClient, token: String, query: String,
+        variables: JsonObject = buildJsonObject {}
+    ): AniSyncEnvelope {
+        val response: AniSyncEnvelope = client.post(ANI_GRAPHQL) {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $token")
+            setBody(AniSyncRequest(query, variables))
+        }.body()
+        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        return response
+    }
+
+    private fun newClient() = HttpClient(Android) {
+        install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; isLenient = true }) }
+    }
+
+    private fun AniSyncEntry.toLibraryEntry(
+        localType: String, scoreFormat: String, savedAtOverride: Long? = null
+    ) = LibraryEntry(
+        id = media.id, type = localType, title = media.title.display, cover = media.coverImage?.url.orEmpty(),
+        format = media.format.orEmpty(), status = statusFromAni(status, localType), progress = progress,
+        total = (if (localType == "Manga") media.chapters else media.episodes) ?: 0,
+        savedAt = savedAtOverride ?: updatedAt * 1000L, genres = media.genres, provider = "AniList",
+        providerId = media.id.toString(), score = scoreTo100(score, scoreFormat), notes = notes,
+        repeatCount = repeat, updatedAt = updatedAt * 1000L
+    )
+
+    private fun statusFromAni(status: String?, type: String): String = when (status) {
+        "CURRENT" -> if (type == "Manga") "Reading" else "Watching"
+        "COMPLETED" -> "Completed"
+        "PAUSED" -> "On Hold"
+        "DROPPED" -> "Dropped"
+        "REPEATING" -> "Repeating"
+        else -> if (type == "Manga") "Plan to Read" else "Plan to Watch"
+    }
+
+    private fun statusToAni(status: String): String = when (status) {
+        "Watching", "Reading" -> "CURRENT"
+        "Completed" -> "COMPLETED"
+        "On Hold" -> "PAUSED"
+        "Dropped" -> "DROPPED"
+        "Repeating" -> "REPEATING"
+        else -> "PLANNING"
+    }
+
+    private fun scoreTo100(score: Double?, format: String): Double? {
+        if (score == null || score <= 0.0) return null
+        return when (format) {
+            "POINT_10", "POINT_10_DECIMAL" -> score * 10.0
+            "POINT_5" -> score * 20.0
+            "POINT_3" -> score / 3.0 * 100.0
+            else -> score
+        }.coerceIn(0.0, 100.0)
+    }
+
+}
+}repeat: Int, ${'notes: String) {
+              SaveMediaListEntry(mediaId: \$mediaId, status: \$status, score: \$score, progress: \$progress, repeat: \$repeat, notes: \$notes) {
+                id updatedAt
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject {
+            put("mediaId", entry.providerId.toInt())
+            put("status", statusToAni(entry.status))
+            put("score", score)
+            put("progress", entry.progress)
+            put("repeat", entry.repeatCount)
+            if (entry.notes == null) put("notes", kotlinx.serialization.json.JsonNull)
+            else put("notes", entry.notes)
+        }
+        val response: AniSyncMutationEnvelope = client.post(ANI_GRAPHQL) {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $token")
+            setBody(AniSyncRequest(mutation, variables))
+        }.body()
+        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        if (response.data?.SaveMediaListEntry == null) {
+            throw IllegalStateException("AniList did not confirm saving " + entry.title + ".")
+        }
+    }
+
+    private suspend fun fetchEntries(client: HttpClient, token: String, userId: Int, apiType: String): List<AniSyncEntry> {
+        val query = """
+            query(${'$'}userId: Int!, ${'$'}type: MediaType!) {
+              MediaListCollection(userId: ${'$'}userId, type: ${'$'}type) {
+                lists { entries {
+                  id mediaId status score progress repeat notes updatedAt
+                  media { id type title { english romaji native } coverImage { large extraLarge } format episodes chapters genres }
+                } }
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject { put("userId", userId); put("type", apiType) }
+        return request(client, token, query, variables).data?.MediaListCollection?.lists.orEmpty()
+            .flatMap { it.entries }
+    }
+
+    private suspend fun request(
+        client: HttpClient, token: String, query: String,
+        variables: JsonObject = buildJsonObject {}
+    ): AniSyncEnvelope {
+        val response: AniSyncEnvelope = client.post(ANI_GRAPHQL) {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $token")
+            setBody(AniSyncRequest(query, variables))
+        }.body()
+        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        return response
+    }
+
+    private fun newClient() = HttpClient(Android) {
+        install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; isLenient = true }) }
+    }
+
+    private fun AniSyncEntry.toLibraryEntry(
+        localType: String, scoreFormat: String, savedAtOverride: Long? = null
+    ) = LibraryEntry(
+        id = media.id, type = localType, title = media.title.display, cover = media.coverImage?.url.orEmpty(),
+        format = media.format.orEmpty(), status = statusFromAni(status, localType), progress = progress,
+        total = (if (localType == "Manga") media.chapters else media.episodes) ?: 0,
+        savedAt = savedAtOverride ?: updatedAt * 1000L, genres = media.genres, provider = "AniList",
+        providerId = media.id.toString(), score = scoreTo100(score, scoreFormat), notes = notes,
+        repeatCount = repeat, updatedAt = updatedAt * 1000L
+    )
+
+    private fun statusFromAni(status: String?, type: String): String = when (status) {
+        "CURRENT" -> if (type == "Manga") "Reading" else "Watching"
+        "COMPLETED" -> "Completed"
+        "PAUSED" -> "On Hold"
+        "DROPPED" -> "Dropped"
+        "REPEATING" -> "Repeating"
+        else -> if (type == "Manga") "Plan to Read" else "Plan to Watch"
+    }
+
+    private fun statusToAni(status: String): String = when (status) {
+        "Watching", "Reading" -> "CURRENT"
+        "Completed" -> "COMPLETED"
+        "On Hold" -> "PAUSED"
+        "Dropped" -> "DROPPED"
+        "Repeating" -> "REPEATING"
+        else -> "PLANNING"
+    }
+
+    private fun scoreTo100(score: Double?, format: String): Double? {
+        if (score == null || score <= 0.0) return null
+        return when (format) {
+            "POINT_10", "POINT_10_DECIMAL" -> score * 10.0
+            "POINT_5" -> score * 20.0
+            "POINT_3" -> score / 3.0 * 100.0
+            else -> score
+        }.coerceIn(0.0, 100.0)
+    }
+
+}
+}notes: String) {
+              SaveMediaListEntry(mediaId: ${'mediaId, status: \$status, score: \$score, progress: \$progress, repeat: \$repeat, notes: \$notes) {
+                id updatedAt
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject {
+            put("mediaId", entry.providerId.toInt())
+            put("status", statusToAni(entry.status))
+            put("score", score)
+            put("progress", entry.progress)
+            put("repeat", entry.repeatCount)
+            if (entry.notes == null) put("notes", kotlinx.serialization.json.JsonNull)
+            else put("notes", entry.notes)
+        }
+        val response: AniSyncMutationEnvelope = client.post(ANI_GRAPHQL) {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $token")
+            setBody(AniSyncRequest(mutation, variables))
+        }.body()
+        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        if (response.data?.SaveMediaListEntry == null) {
+            throw IllegalStateException("AniList did not confirm saving " + entry.title + ".")
+        }
+    }
+
+    private suspend fun fetchEntries(client: HttpClient, token: String, userId: Int, apiType: String): List<AniSyncEntry> {
+        val query = """
+            query(${'$'}userId: Int!, ${'$'}type: MediaType!) {
+              MediaListCollection(userId: ${'$'}userId, type: ${'$'}type) {
+                lists { entries {
+                  id mediaId status score progress repeat notes updatedAt
+                  media { id type title { english romaji native } coverImage { large extraLarge } format episodes chapters genres }
+                } }
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject { put("userId", userId); put("type", apiType) }
+        return request(client, token, query, variables).data?.MediaListCollection?.lists.orEmpty()
+            .flatMap { it.entries }
+    }
+
+    private suspend fun request(
+        client: HttpClient, token: String, query: String,
+        variables: JsonObject = buildJsonObject {}
+    ): AniSyncEnvelope {
+        val response: AniSyncEnvelope = client.post(ANI_GRAPHQL) {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $token")
+            setBody(AniSyncRequest(query, variables))
+        }.body()
+        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        return response
+    }
+
+    private fun newClient() = HttpClient(Android) {
+        install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; isLenient = true }) }
+    }
+
+    private fun AniSyncEntry.toLibraryEntry(
+        localType: String, scoreFormat: String, savedAtOverride: Long? = null
+    ) = LibraryEntry(
+        id = media.id, type = localType, title = media.title.display, cover = media.coverImage?.url.orEmpty(),
+        format = media.format.orEmpty(), status = statusFromAni(status, localType), progress = progress,
+        total = (if (localType == "Manga") media.chapters else media.episodes) ?: 0,
+        savedAt = savedAtOverride ?: updatedAt * 1000L, genres = media.genres, provider = "AniList",
+        providerId = media.id.toString(), score = scoreTo100(score, scoreFormat), notes = notes,
+        repeatCount = repeat, updatedAt = updatedAt * 1000L
+    )
+
+    private fun statusFromAni(status: String?, type: String): String = when (status) {
+        "CURRENT" -> if (type == "Manga") "Reading" else "Watching"
+        "COMPLETED" -> "Completed"
+        "PAUSED" -> "On Hold"
+        "DROPPED" -> "Dropped"
+        "REPEATING" -> "Repeating"
+        else -> if (type == "Manga") "Plan to Read" else "Plan to Watch"
+    }
+
+    private fun statusToAni(status: String): String = when (status) {
+        "Watching", "Reading" -> "CURRENT"
+        "Completed" -> "COMPLETED"
+        "On Hold" -> "PAUSED"
+        "Dropped" -> "DROPPED"
+        "Repeating" -> "REPEATING"
+        else -> "PLANNING"
+    }
+
+    private fun scoreTo100(score: Double?, format: String): Double? {
+        if (score == null || score <= 0.0) return null
+        return when (format) {
+            "POINT_10", "POINT_10_DECIMAL" -> score * 10.0
+            "POINT_5" -> score * 20.0
+            "POINT_3" -> score / 3.0 * 100.0
+            else -> score
+        }.coerceIn(0.0, 100.0)
+    }
+
+}
+}mediaId, status: ${'status, score: \$score, progress: \$progress, repeat: \$repeat, notes: \$notes) {
+                id updatedAt
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject {
+            put("mediaId", entry.providerId.toInt())
+            put("status", statusToAni(entry.status))
+            put("score", score)
+            put("progress", entry.progress)
+            put("repeat", entry.repeatCount)
+            if (entry.notes == null) put("notes", kotlinx.serialization.json.JsonNull)
+            else put("notes", entry.notes)
+        }
+        val response: AniSyncMutationEnvelope = client.post(ANI_GRAPHQL) {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $token")
+            setBody(AniSyncRequest(mutation, variables))
+        }.body()
+        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        if (response.data?.SaveMediaListEntry == null) {
+            throw IllegalStateException("AniList did not confirm saving " + entry.title + ".")
+        }
+    }
+
+    private suspend fun fetchEntries(client: HttpClient, token: String, userId: Int, apiType: String): List<AniSyncEntry> {
+        val query = """
+            query(${'$'}userId: Int!, ${'$'}type: MediaType!) {
+              MediaListCollection(userId: ${'$'}userId, type: ${'$'}type) {
+                lists { entries {
+                  id mediaId status score progress repeat notes updatedAt
+                  media { id type title { english romaji native } coverImage { large extraLarge } format episodes chapters genres }
+                } }
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject { put("userId", userId); put("type", apiType) }
+        return request(client, token, query, variables).data?.MediaListCollection?.lists.orEmpty()
+            .flatMap { it.entries }
+    }
+
+    private suspend fun request(
+        client: HttpClient, token: String, query: String,
+        variables: JsonObject = buildJsonObject {}
+    ): AniSyncEnvelope {
+        val response: AniSyncEnvelope = client.post(ANI_GRAPHQL) {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $token")
+            setBody(AniSyncRequest(query, variables))
+        }.body()
+        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        return response
+    }
+
+    private fun newClient() = HttpClient(Android) {
+        install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; isLenient = true }) }
+    }
+
+    private fun AniSyncEntry.toLibraryEntry(
+        localType: String, scoreFormat: String, savedAtOverride: Long? = null
+    ) = LibraryEntry(
+        id = media.id, type = localType, title = media.title.display, cover = media.coverImage?.url.orEmpty(),
+        format = media.format.orEmpty(), status = statusFromAni(status, localType), progress = progress,
+        total = (if (localType == "Manga") media.chapters else media.episodes) ?: 0,
+        savedAt = savedAtOverride ?: updatedAt * 1000L, genres = media.genres, provider = "AniList",
+        providerId = media.id.toString(), score = scoreTo100(score, scoreFormat), notes = notes,
+        repeatCount = repeat, updatedAt = updatedAt * 1000L
+    )
+
+    private fun statusFromAni(status: String?, type: String): String = when (status) {
+        "CURRENT" -> if (type == "Manga") "Reading" else "Watching"
+        "COMPLETED" -> "Completed"
+        "PAUSED" -> "On Hold"
+        "DROPPED" -> "Dropped"
+        "REPEATING" -> "Repeating"
+        else -> if (type == "Manga") "Plan to Read" else "Plan to Watch"
+    }
+
+    private fun statusToAni(status: String): String = when (status) {
+        "Watching", "Reading" -> "CURRENT"
+        "Completed" -> "COMPLETED"
+        "On Hold" -> "PAUSED"
+        "Dropped" -> "DROPPED"
+        "Repeating" -> "REPEATING"
+        else -> "PLANNING"
+    }
+
+    private fun scoreTo100(score: Double?, format: String): Double? {
+        if (score == null || score <= 0.0) return null
+        return when (format) {
+            "POINT_10", "POINT_10_DECIMAL" -> score * 10.0
+            "POINT_5" -> score * 20.0
+            "POINT_3" -> score / 3.0 * 100.0
+            else -> score
+        }.coerceIn(0.0, 100.0)
+    }
+
+}
+}status, score: ${'score, progress: \$progress, repeat: \$repeat, notes: \$notes) {
+                id updatedAt
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject {
+            put("mediaId", entry.providerId.toInt())
+            put("status", statusToAni(entry.status))
+            put("score", score)
+            put("progress", entry.progress)
+            put("repeat", entry.repeatCount)
+            if (entry.notes == null) put("notes", kotlinx.serialization.json.JsonNull)
+            else put("notes", entry.notes)
+        }
+        val response: AniSyncMutationEnvelope = client.post(ANI_GRAPHQL) {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $token")
+            setBody(AniSyncRequest(mutation, variables))
+        }.body()
+        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        if (response.data?.SaveMediaListEntry == null) {
+            throw IllegalStateException("AniList did not confirm saving " + entry.title + ".")
+        }
+    }
+
+    private suspend fun fetchEntries(client: HttpClient, token: String, userId: Int, apiType: String): List<AniSyncEntry> {
+        val query = """
+            query(${'$'}userId: Int!, ${'$'}type: MediaType!) {
+              MediaListCollection(userId: ${'$'}userId, type: ${'$'}type) {
+                lists { entries {
+                  id mediaId status score progress repeat notes updatedAt
+                  media { id type title { english romaji native } coverImage { large extraLarge } format episodes chapters genres }
+                } }
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject { put("userId", userId); put("type", apiType) }
+        return request(client, token, query, variables).data?.MediaListCollection?.lists.orEmpty()
+            .flatMap { it.entries }
+    }
+
+    private suspend fun request(
+        client: HttpClient, token: String, query: String,
+        variables: JsonObject = buildJsonObject {}
+    ): AniSyncEnvelope {
+        val response: AniSyncEnvelope = client.post(ANI_GRAPHQL) {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $token")
+            setBody(AniSyncRequest(query, variables))
+        }.body()
+        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        return response
+    }
+
+    private fun newClient() = HttpClient(Android) {
+        install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; isLenient = true }) }
+    }
+
+    private fun AniSyncEntry.toLibraryEntry(
+        localType: String, scoreFormat: String, savedAtOverride: Long? = null
+    ) = LibraryEntry(
+        id = media.id, type = localType, title = media.title.display, cover = media.coverImage?.url.orEmpty(),
+        format = media.format.orEmpty(), status = statusFromAni(status, localType), progress = progress,
+        total = (if (localType == "Manga") media.chapters else media.episodes) ?: 0,
+        savedAt = savedAtOverride ?: updatedAt * 1000L, genres = media.genres, provider = "AniList",
+        providerId = media.id.toString(), score = scoreTo100(score, scoreFormat), notes = notes,
+        repeatCount = repeat, updatedAt = updatedAt * 1000L
+    )
+
+    private fun statusFromAni(status: String?, type: String): String = when (status) {
+        "CURRENT" -> if (type == "Manga") "Reading" else "Watching"
+        "COMPLETED" -> "Completed"
+        "PAUSED" -> "On Hold"
+        "DROPPED" -> "Dropped"
+        "REPEATING" -> "Repeating"
+        else -> if (type == "Manga") "Plan to Read" else "Plan to Watch"
+    }
+
+    private fun statusToAni(status: String): String = when (status) {
+        "Watching", "Reading" -> "CURRENT"
+        "Completed" -> "COMPLETED"
+        "On Hold" -> "PAUSED"
+        "Dropped" -> "DROPPED"
+        "Repeating" -> "REPEATING"
+        else -> "PLANNING"
+    }
+
+    private fun scoreTo100(score: Double?, format: String): Double? {
+        if (score == null || score <= 0.0) return null
+        return when (format) {
+            "POINT_10", "POINT_10_DECIMAL" -> score * 10.0
+            "POINT_5" -> score * 20.0
+            "POINT_3" -> score / 3.0 * 100.0
+            else -> score
+        }.coerceIn(0.0, 100.0)
+    }
+
+}
+}score, progress: ${'progress, repeat: \$repeat, notes: \$notes) {
+                id updatedAt
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject {
+            put("mediaId", entry.providerId.toInt())
+            put("status", statusToAni(entry.status))
+            put("score", score)
+            put("progress", entry.progress)
+            put("repeat", entry.repeatCount)
+            if (entry.notes == null) put("notes", kotlinx.serialization.json.JsonNull)
+            else put("notes", entry.notes)
+        }
+        val response: AniSyncMutationEnvelope = client.post(ANI_GRAPHQL) {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $token")
+            setBody(AniSyncRequest(mutation, variables))
+        }.body()
+        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        if (response.data?.SaveMediaListEntry == null) {
+            throw IllegalStateException("AniList did not confirm saving " + entry.title + ".")
+        }
+    }
+
+    private suspend fun fetchEntries(client: HttpClient, token: String, userId: Int, apiType: String): List<AniSyncEntry> {
+        val query = """
+            query(${'$'}userId: Int!, ${'$'}type: MediaType!) {
+              MediaListCollection(userId: ${'$'}userId, type: ${'$'}type) {
+                lists { entries {
+                  id mediaId status score progress repeat notes updatedAt
+                  media { id type title { english romaji native } coverImage { large extraLarge } format episodes chapters genres }
+                } }
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject { put("userId", userId); put("type", apiType) }
+        return request(client, token, query, variables).data?.MediaListCollection?.lists.orEmpty()
+            .flatMap { it.entries }
+    }
+
+    private suspend fun request(
+        client: HttpClient, token: String, query: String,
+        variables: JsonObject = buildJsonObject {}
+    ): AniSyncEnvelope {
+        val response: AniSyncEnvelope = client.post(ANI_GRAPHQL) {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $token")
+            setBody(AniSyncRequest(query, variables))
+        }.body()
+        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        return response
+    }
+
+    private fun newClient() = HttpClient(Android) {
+        install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; isLenient = true }) }
+    }
+
+    private fun AniSyncEntry.toLibraryEntry(
+        localType: String, scoreFormat: String, savedAtOverride: Long? = null
+    ) = LibraryEntry(
+        id = media.id, type = localType, title = media.title.display, cover = media.coverImage?.url.orEmpty(),
+        format = media.format.orEmpty(), status = statusFromAni(status, localType), progress = progress,
+        total = (if (localType == "Manga") media.chapters else media.episodes) ?: 0,
+        savedAt = savedAtOverride ?: updatedAt * 1000L, genres = media.genres, provider = "AniList",
+        providerId = media.id.toString(), score = scoreTo100(score, scoreFormat), notes = notes,
+        repeatCount = repeat, updatedAt = updatedAt * 1000L
+    )
+
+    private fun statusFromAni(status: String?, type: String): String = when (status) {
+        "CURRENT" -> if (type == "Manga") "Reading" else "Watching"
+        "COMPLETED" -> "Completed"
+        "PAUSED" -> "On Hold"
+        "DROPPED" -> "Dropped"
+        "REPEATING" -> "Repeating"
+        else -> if (type == "Manga") "Plan to Read" else "Plan to Watch"
+    }
+
+    private fun statusToAni(status: String): String = when (status) {
+        "Watching", "Reading" -> "CURRENT"
+        "Completed" -> "COMPLETED"
+        "On Hold" -> "PAUSED"
+        "Dropped" -> "DROPPED"
+        "Repeating" -> "REPEATING"
+        else -> "PLANNING"
+    }
+
+    private fun scoreTo100(score: Double?, format: String): Double? {
+        if (score == null || score <= 0.0) return null
+        return when (format) {
+            "POINT_10", "POINT_10_DECIMAL" -> score * 10.0
+            "POINT_5" -> score * 20.0
+            "POINT_3" -> score / 3.0 * 100.0
+            else -> score
+        }.coerceIn(0.0, 100.0)
+    }
+
+}
+}progress, repeat: ${'repeat, notes: \$notes) {
+                id updatedAt
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject {
+            put("mediaId", entry.providerId.toInt())
+            put("status", statusToAni(entry.status))
+            put("score", score)
+            put("progress", entry.progress)
+            put("repeat", entry.repeatCount)
+            if (entry.notes == null) put("notes", kotlinx.serialization.json.JsonNull)
+            else put("notes", entry.notes)
+        }
+        val response: AniSyncMutationEnvelope = client.post(ANI_GRAPHQL) {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $token")
+            setBody(AniSyncRequest(mutation, variables))
+        }.body()
+        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        if (response.data?.SaveMediaListEntry == null) {
+            throw IllegalStateException("AniList did not confirm saving " + entry.title + ".")
+        }
+    }
+
+    private suspend fun fetchEntries(client: HttpClient, token: String, userId: Int, apiType: String): List<AniSyncEntry> {
+        val query = """
+            query(${'$'}userId: Int!, ${'$'}type: MediaType!) {
+              MediaListCollection(userId: ${'$'}userId, type: ${'$'}type) {
+                lists { entries {
+                  id mediaId status score progress repeat notes updatedAt
+                  media { id type title { english romaji native } coverImage { large extraLarge } format episodes chapters genres }
+                } }
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject { put("userId", userId); put("type", apiType) }
+        return request(client, token, query, variables).data?.MediaListCollection?.lists.orEmpty()
+            .flatMap { it.entries }
+    }
+
+    private suspend fun request(
+        client: HttpClient, token: String, query: String,
+        variables: JsonObject = buildJsonObject {}
+    ): AniSyncEnvelope {
+        val response: AniSyncEnvelope = client.post(ANI_GRAPHQL) {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $token")
+            setBody(AniSyncRequest(query, variables))
+        }.body()
+        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        return response
+    }
+
+    private fun newClient() = HttpClient(Android) {
+        install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; isLenient = true }) }
+    }
+
+    private fun AniSyncEntry.toLibraryEntry(
+        localType: String, scoreFormat: String, savedAtOverride: Long? = null
+    ) = LibraryEntry(
+        id = media.id, type = localType, title = media.title.display, cover = media.coverImage?.url.orEmpty(),
+        format = media.format.orEmpty(), status = statusFromAni(status, localType), progress = progress,
+        total = (if (localType == "Manga") media.chapters else media.episodes) ?: 0,
+        savedAt = savedAtOverride ?: updatedAt * 1000L, genres = media.genres, provider = "AniList",
+        providerId = media.id.toString(), score = scoreTo100(score, scoreFormat), notes = notes,
+        repeatCount = repeat, updatedAt = updatedAt * 1000L
+    )
+
+    private fun statusFromAni(status: String?, type: String): String = when (status) {
+        "CURRENT" -> if (type == "Manga") "Reading" else "Watching"
+        "COMPLETED" -> "Completed"
+        "PAUSED" -> "On Hold"
+        "DROPPED" -> "Dropped"
+        "REPEATING" -> "Repeating"
+        else -> if (type == "Manga") "Plan to Read" else "Plan to Watch"
+    }
+
+    private fun statusToAni(status: String): String = when (status) {
+        "Watching", "Reading" -> "CURRENT"
+        "Completed" -> "COMPLETED"
+        "On Hold" -> "PAUSED"
+        "Dropped" -> "DROPPED"
+        "Repeating" -> "REPEATING"
+        else -> "PLANNING"
+    }
+
+    private fun scoreTo100(score: Double?, format: String): Double? {
+        if (score == null || score <= 0.0) return null
+        return when (format) {
+            "POINT_10", "POINT_10_DECIMAL" -> score * 10.0
+            "POINT_5" -> score * 20.0
+            "POINT_3" -> score / 3.0 * 100.0
+            else -> score
+        }.coerceIn(0.0, 100.0)
+    }
+
+}
+}repeat, notes: ${'notes) {
+                id updatedAt
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject {
+            put("mediaId", entry.providerId.toInt())
+            put("status", statusToAni(entry.status))
+            put("score", score)
+            put("progress", entry.progress)
+            put("repeat", entry.repeatCount)
+            if (entry.notes == null) put("notes", kotlinx.serialization.json.JsonNull)
+            else put("notes", entry.notes)
+        }
+        val response: AniSyncMutationEnvelope = client.post(ANI_GRAPHQL) {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $token")
+            setBody(AniSyncRequest(mutation, variables))
+        }.body()
+        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        if (response.data?.SaveMediaListEntry == null) {
+            throw IllegalStateException("AniList did not confirm saving " + entry.title + ".")
+        }
+    }
+
+    private suspend fun fetchEntries(client: HttpClient, token: String, userId: Int, apiType: String): List<AniSyncEntry> {
+        val query = """
+            query(${'$'}userId: Int!, ${'$'}type: MediaType!) {
+              MediaListCollection(userId: ${'$'}userId, type: ${'$'}type) {
+                lists { entries {
+                  id mediaId status score progress repeat notes updatedAt
+                  media { id type title { english romaji native } coverImage { large extraLarge } format episodes chapters genres }
+                } }
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject { put("userId", userId); put("type", apiType) }
+        return request(client, token, query, variables).data?.MediaListCollection?.lists.orEmpty()
+            .flatMap { it.entries }
+    }
+
+    private suspend fun request(
+        client: HttpClient, token: String, query: String,
+        variables: JsonObject = buildJsonObject {}
+    ): AniSyncEnvelope {
+        val response: AniSyncEnvelope = client.post(ANI_GRAPHQL) {
+            contentType(ContentType.Application.Json)
+            header("Authorization", "Bearer $token")
+            setBody(AniSyncRequest(query, variables))
+        }.body()
+        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        return response
+    }
+
+    private fun newClient() = HttpClient(Android) {
+        install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; isLenient = true }) }
+    }
+
+    private fun AniSyncEntry.toLibraryEntry(
+        localType: String, scoreFormat: String, savedAtOverride: Long? = null
+    ) = LibraryEntry(
+        id = media.id, type = localType, title = media.title.display, cover = media.coverImage?.url.orEmpty(),
+        format = media.format.orEmpty(), status = statusFromAni(status, localType), progress = progress,
+        total = (if (localType == "Manga") media.chapters else media.episodes) ?: 0,
+        savedAt = savedAtOverride ?: updatedAt * 1000L, genres = media.genres, provider = "AniList",
+        providerId = media.id.toString(), score = scoreTo100(score, scoreFormat), notes = notes,
+        repeatCount = repeat, updatedAt = updatedAt * 1000L
+    )
+
+    private fun statusFromAni(status: String?, type: String): String = when (status) {
+        "CURRENT" -> if (type == "Manga") "Reading" else "Watching"
+        "COMPLETED" -> "Completed"
+        "PAUSED" -> "On Hold"
+        "DROPPED" -> "Dropped"
+        "REPEATING" -> "Repeating"
+        else -> if (type == "Manga") "Plan to Read" else "Plan to Watch"
+    }
+
+    private fun statusToAni(status: String): String = when (status) {
+        "Watching", "Reading" -> "CURRENT"
+        "Completed" -> "COMPLETED"
+        "On Hold" -> "PAUSED"
+        "Dropped" -> "DROPPED"
+        "Repeating" -> "REPEATING"
+        else -> "PLANNING"
+    }
+
+    private fun scoreTo100(score: Double?, format: String): Double? {
+        if (score == null || score <= 0.0) return null
+        return when (format) {
+            "POINT_10", "POINT_10_DECIMAL" -> score * 10.0
+            "POINT_5" -> score * 20.0
+            "POINT_3" -> score / 3.0 * 100.0
+            else -> score
+        }.coerceIn(0.0, 100.0)
+    }
+
+}
+}notes) {
                 id updatedAt
               }
             }
