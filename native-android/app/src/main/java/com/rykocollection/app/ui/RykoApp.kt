@@ -520,7 +520,10 @@ private fun NativeHome(
                     try {
                         videos = trailerRepository.popularVideoTrailers()
                     } catch (t: Throwable) {
-                        if (t is kotlinx.coroutines.CancellationException) throw t
+                        if (t is kotlinx.coroutines.CancellationException) {
+                            videosRequested = false
+                            throw t
+                        }
                     } finally {
                         trailerRepository.close()
                     }
