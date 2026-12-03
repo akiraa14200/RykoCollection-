@@ -49,9 +49,6 @@ fun NativeLibraryPage(refreshToken: Int = 0, onOpenEntry: (LibraryEntry) -> Unit
     var refreshKey by remember { mutableIntStateOf(0) }
     fun persistEntry(entry: LibraryEntry) {
         LibraryStore.update(context, entry)
-        if (entry.provider.equals("AniList", ignoreCase = true)) {
-            scope.launch { runCatching { AniListSyncRepository(context).pushEntry(entry) } }
-        }
         refreshKey++
     }
     val types = listOf("Anime", "Manga", "Videos")
