@@ -41,6 +41,29 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val storeRevision = LibraryStore.revision.intValue
+    var aniListImportNotice by remember { mutableStateOf<String?>(null) }
+
+    // Also import when the user opens Library, so list hydration does not depend
+    // on visiting the account dashboard after OAuth returns.
+    LaunchedEffect(isActive, refreshToken) {
+        if (isActive) {
+            val token = AniListAuthStore.token(context)
+            if (!token.isNullOrBlank()) {
+                try {
+                    val imported = AniListSyncRepository(context).importMyList()
+                    LibraryStore.awaitPendingWrites()
+                    aniListImportNotice = if (imported > 0) {
+                        "AniList sync · $imported entries added or updated"
+                    } else {
+                        "AniList checked · your Library is already up to date"
+                    }
+                } catch (error: Throwable) {
+                    if (error is kotlinx.coroutines.CancellationException) throw error
+                    aniListImportNotice = "AniList import failed · ${error.message ?: "Unknown error"}"
+                }
+            }
+        }
+    }
     var selectedType by remember { mutableIntStateOf(0) }
     var selectedStatus by remember { mutableStateOf("All") }
     var search by remember { mutableStateOf("") }
@@ -91,6 +114,14 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
     }
 
     Column(Modifier.fillMaxSize().background(LibraryBg)) {
+        aniListImportNotice?.let { notice ->
+            Text(
+                notice,
+                color = if (notice.contains("failed", true)) Color(0xFFFFA6AE) else LibraryMuted,
+                fontSize = 10.sp,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 5.dp)
+            )
+        }
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
