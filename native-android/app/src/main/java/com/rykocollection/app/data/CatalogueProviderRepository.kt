@@ -100,7 +100,7 @@ class CatalogueProviderRepository(private val provider: CatalogueProvider) {
         when (provider) {
             CatalogueProvider.ANILIST -> AniListRepository().useRepository { it.getMedia(id) }
             CatalogueProvider.JIKAN -> {
-                val root = getJson("https://api.jikan.moe/v4/${if (manga) "manga" else "anime"}/$id/full")
+                val root = getJson("https://api.tenrai.org/v1/${if (manga) "manga" else "anime"}/$id/full")
                 root.obj("data")?.toJikanDetail()
             }
             CatalogueProvider.KITSU -> {
@@ -113,7 +113,7 @@ class CatalogueProviderRepository(private val provider: CatalogueProvider) {
         }
 
     private suspend fun jikanList(path: String, vararg params: Pair<String, String>): List<AniListMedia> {
-        val root = getJson("https://api.jikan.moe/v4/$path", params)
+        val root = getJson("https://api.tenrai.org/v1/$path", params)
         return root.array("data").mapNotNull { it.objOrNull()?.toJikanMedia() }
     }
 
@@ -129,7 +129,7 @@ class CatalogueProviderRepository(private val provider: CatalogueProvider) {
     ): JsonObject {
         var lastError: Throwable? = null
         repeat(4) { attempt ->
-            if (endpoint.contains("api.jikan.moe", ignoreCase = true)) awaitJikanRequestSlot()
+            if (provider == CatalogueProvider.JIKAN) awaitJikanRequestSlot()
             try {
                 val response = client.get(endpoint) {
                     params.forEach { (key, value) -> parameter(key, value) }
