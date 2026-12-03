@@ -33,7 +33,7 @@ private const val ANI_GRAPHQL = "https://graphql.anilist.co"
 data class AniListSyncResult(val imported: Int, val uploaded: Int, val conflicts: Int)
 @Serializable private data class AniSyncViewer(val id: Int, val mediaListOptions: AniSyncListOptions? = null)
 @Serializable private data class AniSyncListOptions(val scoreFormat: String? = null)
-@Serializable private data class AniSyncCollection(val lists: List<AniSyncList> = emptyList())
+@Serializable private data class AniSyncCollection(val lists: List<AniSyncList> = emptyList(), val hasNextChunk: Boolean = false)
 @Serializable private data class AniSyncList(val entries: List<AniSyncEntry> = emptyList())
 @Serializable private data class AniSyncEntry(
     val id: Int, val mediaId: Int, val status: String? = null, val score: Double? = null,
@@ -73,7 +73,7 @@ class AniListSyncRepository(private val context: Context) {
                             it.providerId == remoteEntry.media.id.toString()
                     }
                     val incoming = remoteEntry.toLibraryEntry(localType, viewer.mediaListOptions?.scoreFormat ?: "POINT_100", existing?.savedAt)
-                    if (existing == null || remoteEntry.updatedAt * 1000L >= existing.updatedAt) {
+                    if (existing == null || remoteEntry.updatedAt * 1000L > existing.updatedAt) {
                         LibraryStore.save(context, incoming)
                         importedOrUpdated++
                     }
@@ -92,7 +92,6 @@ class AniListSyncRepository(private val context: Context) {
      * untouched. Other providers are never sent to AniList.
      */
     suspend fun syncMyList(): AniListSyncResult {
-        val imported = importMyList()
         val token = AniListAuthStore.token(context)
             ?: throw IllegalStateException("Connect your AniList account before syncing.")
         val client = newClient()
@@ -100,24 +99,60 @@ class AniListSyncRepository(private val context: Context) {
             val viewer = request(client, token, "query { Viewer { id mediaListOptions { scoreFormat } } }")
                 .data?.Viewer ?: throw IllegalStateException("AniList account could not be verified.")
             val scoreFormat = viewer.mediaListOptions?.scoreFormat ?: "POINT_100"
+            var imported = 0
             var uploaded = 0
             var conflicts = 0
+
+            // Fetch each complete remote list before changing local data. This is
+            // important: importing first can erase a newer local edit before it
+            // gets compared with AniList.
             listOf("ANIME" to "Anime", "MANGA" to "Manga").forEach { (apiType, localType) ->
-                val remote = fetchEntries(client, token, viewer.id, apiType).associateBy { it.media.id }
-                val local = LibraryStore.entries(context, localType).filter {
-                    it.provider.equals("AniList", true)
+                val remoteEntries = fetchEntries(client, token, viewer.id, apiType)
+                val remoteByMediaId = remoteEntries.associateBy { it.mediaId }
+                val localEntries = LibraryStore.entries(context, localType).filter {
+                    it.provider.equals("AniList", ignoreCase = true)
                 }
-                local.forEach { entry ->
-                    val remoteEntry = remote[entry.providerId.toIntOrNull()]
-                    val localTime = entry.updatedAt
-                    val remoteTime = (remoteEntry?.updatedAt ?: 0L) * 1000L
-                    when {
-                        remoteEntry == null || localTime > remoteTime -> {
-                            saveEntry(client, token, entry, scoreFormat)
-                            uploaded++
+                val localByMediaId = localEntries.associateBy {
+                    it.providerId.toIntOrNull()
+                        ?: throw IllegalStateException("Invalid AniList media ID for ${it.title}.")
+                }
+
+                // Resolve every shared item by the newest timestamp. AniList's
+                // updatedAt is seconds; Room stores milliseconds.
+                remoteEntries.forEach { remoteEntry ->
+                    val localEntry = localByMediaId[remoteEntry.mediaId]
+                    if (localEntry == null) {
+                        LibraryStore.save(
+                            context,
+                            remoteEntry.toLibraryEntry(localType, scoreFormat)
+                        )
+                        imported++
+                    } else {
+                        val localTime = localEntry.updatedAt
+                        val remoteTime = remoteEntry.updatedAt * 1000L
+                        when {
+                            remoteTime > localTime -> {
+                                LibraryStore.save(
+                                    context,
+                                    remoteEntry.toLibraryEntry(localType, scoreFormat, localEntry.savedAt)
+                                )
+                                imported++
+                                conflicts++
+                            }
+                            localTime > remoteTime -> {
+                                val serverUpdatedAt = saveEntry(client, token, localEntry, scoreFormat)
+                                markSyncedIfUnchanged(localType, localEntry, serverUpdatedAt)
+                                uploaded++
+                            }
                         }
-                        remoteTime > localTime -> conflicts++
                     }
+                }
+
+                // Local AniList entries absent remotely are new local additions.
+                localEntries.filter { it.providerId.toIntOrNull() !in remoteByMediaId.keys }.forEach { entry ->
+                    val serverUpdatedAt = saveEntry(client, token, entry, scoreFormat)
+                    markSyncedIfUnchanged(localType, entry, serverUpdatedAt)
+                    uploaded++
                 }
             }
             return AniListSyncResult(imported, uploaded, conflicts)
@@ -126,7 +161,29 @@ class AniListSyncRepository(private val context: Context) {
         }
     }
 
-    private suspend fun saveEntry(client: HttpClient, token: String, entry: LibraryEntry, scoreFormat: String) {
+    /**
+     * A successful upload must adopt AniList's server timestamp. Otherwise the
+     * device's millisecond timestamp remains slightly newer than AniList's
+     * second-resolution timestamp and the same item is uploaded on every sync.
+     * Do not replace a local edit made while the network request was running.
+     */
+    private fun markSyncedIfUnchanged(localType: String, snapshot: LibraryEntry, serverUpdatedAt: Long) {
+        val current = LibraryStore.entries(context, localType).firstOrNull {
+            it.provider.equals("AniList", ignoreCase = true) && it.providerId == snapshot.providerId
+        } ?: return
+        if (current.updatedAt == snapshot.updatedAt) {
+            LibraryStore.save(context, current.copy(updatedAt = serverUpdatedAt * 1000L))
+        }
+    }
+
+    private suspend fun saveEntry(
+        client: HttpClient,
+        token: String,
+        entry: LibraryEntry,
+        scoreFormat: String
+    ): Long {
+        val mediaId = entry.providerId.toIntOrNull()
+            ?: throw IllegalStateException("Invalid AniList media ID for ${entry.title}.")
         val score = entry.score?.let { value ->
             when (scoreFormat) {
                 "POINT_10", "POINT_10_DECIMAL" -> value / 10.0
@@ -143,7 +200,7 @@ class AniListSyncRepository(private val context: Context) {
             }
         """.trimIndent()
         val variables = buildJsonObject {
-            put("mediaId", entry.providerId.toInt())
+            put("mediaId", mediaId)
             put("status", statusToAni(entry.status))
             put("score", score)
             put("progress", entry.progress)
@@ -157,25 +214,46 @@ class AniListSyncRepository(private val context: Context) {
             setBody(AniSyncRequest(mutation, variables))
         }.body()
         response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
-        if (response.data?.SaveMediaListEntry == null) {
-            throw IllegalStateException("AniList did not confirm saving " + entry.title + ".")
+        val saved = response.data?.SaveMediaListEntry
+            ?: throw IllegalStateException("AniList did not confirm saving ${entry.title}.")
+        if (saved.id <= 0 || saved.updatedAt <= 0L) {
+            throw IllegalStateException("AniList returned an incomplete save confirmation for ${entry.title}.")
         }
+        return saved.updatedAt
     }
 
-    private suspend fun fetchEntries(client: HttpClient, token: String, userId: Int, apiType: String): List<AniSyncEntry> {
+    private suspend fun fetchEntries(
+        client: HttpClient,
+        token: String,
+        userId: Int,
+        apiType: String
+    ): List<AniSyncEntry> {
         val query = """
-            query(${'$'}userId: Int!, ${'$'}type: MediaType!) {
-              MediaListCollection(userId: ${'$'}userId, type: ${'$'}type) {
+            query(${'$'}userId: Int!, ${'$'}type: MediaType!, ${'$'}chunk: Int!, ${'$'}perChunk: Int!) {
+              MediaListCollection(userId: ${'$'}userId, type: ${'$'}type, chunk: ${'$'}chunk, perChunk: ${'$'}perChunk) {
                 lists { entries {
                   id mediaId status score progress repeat notes updatedAt
                   media { id type title { english romaji native } coverImage { large extraLarge } format episodes chapters genres }
                 } }
+                hasNextChunk
               }
             }
         """.trimIndent()
-        val variables = buildJsonObject { put("userId", userId); put("type", apiType) }
-        return request(client, token, query, variables).data?.MediaListCollection?.lists.orEmpty()
-            .flatMap { it.entries }
+        val allEntries = mutableListOf<AniSyncEntry>()
+        var chunk = 1
+        do {
+            val variables = buildJsonObject {
+                put("userId", userId)
+                put("type", apiType)
+                put("chunk", chunk)
+                put("perChunk", 500)
+            }
+            val collection = request(client, token, query, variables).data?.MediaListCollection
+                ?: break
+            allEntries += collection.lists.flatMap { it.entries }
+            chunk++
+        } while (collection.hasNextChunk)
+        return allEntries
     }
 
     private suspend fun request(
