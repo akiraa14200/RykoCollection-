@@ -91,42 +91,40 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
 
     Column(Modifier.fillMaxSize().background(LibraryBg)) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("MY COLLECTION", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                }
-                TextButton(onClick = { reorderMode = !reorderMode }) {
-                    Icon(Icons.Default.Sort, contentDescription = null, tint = LibraryAccent)
-                    Spacer(Modifier.width(4.dp))
-                    Text(if (reorderMode) "Done" else "Reorder", color = LibraryAccent, fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("MY COLLECTION", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp,
+                    modifier = Modifier.weight(1f), maxLines = 1)
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    modifier = Modifier.weight(1.45f).height(44.dp),
+                    singleLine = true,
+                    placeholder = { Text("Search library", fontSize = 11.sp, maxLines = 1) },
+                    leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(17.dp)) },
+                    trailingIcon = {
+                        if (search.isNotEmpty()) IconButton(onClick = { search = "" }, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Default.Close, "Clear search", modifier = Modifier.size(16.dp))
+                        }
+                    },
+                    shape = RoundedCornerShape(13.dp),
+                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 11.sp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                        focusedBorderColor = LibraryAccent, unfocusedBorderColor = Color(0xFF33333A),
+                        focusedLeadingIconColor = LibraryAccent, unfocusedLeadingIconColor = LibraryMuted,
+                        focusedPlaceholderColor = LibraryMuted, unfocusedPlaceholderColor = LibraryMuted,
+                        cursorColor = LibraryAccent
+                    )
+                )
+                TextButton(onClick = { reorderMode = !reorderMode }, contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
+                    Icon(Icons.Default.Sort, contentDescription = if (reorderMode) "Finish reordering" else "Reorder", tint = LibraryAccent, modifier = Modifier.size(17.dp))
                 }
             }
-            OutlinedTextField(
-                value = search,
-                onValueChange = { search = it },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                placeholder = { Text("Search your library", fontSize = 13.sp) },
-                leadingIcon = { Icon(Icons.Default.Search, null) },
-                trailingIcon = {
-                    if (search.isNotEmpty()) IconButton(onClick = { search = "" }) {
-                        Icon(Icons.Default.Close, "Clear search")
-                    }
-                },
-                shape = RoundedCornerShape(16.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                    focusedBorderColor = LibraryAccent, unfocusedBorderColor = Color(0xFF33333A),
-                    focusedLeadingIconColor = LibraryAccent, unfocusedLeadingIconColor = LibraryMuted,
-                    focusedPlaceholderColor = LibraryMuted, unfocusedPlaceholderColor = LibraryMuted,
-                    cursorColor = LibraryAccent
-                )
-            )
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF17171C)).padding(4.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF17171C)).padding(3.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 types.forEachIndexed { index, label ->
@@ -138,7 +136,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
                                 selectedStatus = "All"
                                 sortMode = if (LibraryStore.hasCustomOrder(context, label)) "Custom order" else "Recently updated"
                             }
-                             .padding(vertical = 7.dp),
+                              .padding(vertical = 6.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(label, color = if (selectedType == index) Color.White else LibraryMuted, fontSize = 12.sp, fontWeight = if (selectedType == index) FontWeight.Bold else FontWeight.Medium)
@@ -232,7 +230,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
                     LazyColumn(
                         Modifier.weight(1f).fillMaxWidth(),
                         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 5.dp, bottom = 108.dp),
-                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         items(filtered, key = { "${it.type}-${it.provider}-${it.providerId}" }) { entry ->
                             LibraryEntryRow(
@@ -275,8 +273,8 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
 @Composable
 private fun LibraryCollectionSummary(total: Int, active: Int, completed: Int) {
     Column(
-        Modifier.fillMaxWidth().rykoGlass(17.dp, Color(0xD91B1B1F), 0.32f).padding(9.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp)
+        Modifier.fillMaxWidth().rykoGlass(15.dp, Color(0xD91B1B1F), 0.32f).padding(horizontal = 9.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("COLLECTION OVERVIEW", color = LibraryMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -290,14 +288,14 @@ private fun LibraryCollectionSummary(total: Int, active: Int, completed: Int) {
         val completion = if (total > 0) completed.toFloat() / total.toFloat() else 0f
         LinearProgressIndicator(
             progress = { completion },
-            modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)),
+            modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)),
             color = LibraryAccent,
             trackColor = Color(0xFF34343A)
         )
         Text(
             if (total > 0) "${(completion * 100).toInt()}% completed" else "Add titles to start building your collection",
             color = LibraryMuted,
-            fontSize = 10.sp
+            fontSize = 9.sp
         )
     }
 }
@@ -305,8 +303,8 @@ private fun LibraryCollectionSummary(total: Int, active: Int, completed: Int) {
 @Composable
 private fun LibrarySummaryMetric(label: String, value: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(value.toString(), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-        Text(label, color = LibraryMuted, fontSize = 9.sp, fontWeight = FontWeight.Medium)
+        Text(value.toString(), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+        Text(label, color = LibraryMuted, fontSize = 8.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -324,7 +322,7 @@ private fun LibraryContinueCard(entry: LibraryEntry, onOpen: () -> Unit, onProgr
         AsyncImage(
             entry.cover.takeIf(String::isNotBlank),
             entry.title,
-            Modifier.width(48.dp).height(65.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF29292F)),
+            Modifier.width(42.dp).height(57.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF29292F)),
             contentScale = ContentScale.Crop
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -368,14 +366,14 @@ private fun LibraryEntryRow(
     val statuses = if (entry.type == "Manga") listOf("Plan to Read", "Reading", "Completed", "On Hold", "Dropped", "Repeating")
         else listOf("Plan to Watch", "Watching", "Completed", "On Hold", "Dropped", "Repeating")
     Row(
-        Modifier.fillMaxWidth().rykoGlass(18.dp, Color(0xD91B1B1F), 0.32f).clickable(enabled = !reorderMode) { onOpen() }.padding(9.dp),
+        Modifier.fillMaxWidth().rykoGlass(16.dp, Color(0xD91B1B1F), 0.32f).clickable(enabled = !reorderMode) { onOpen() }.padding(7.dp),
         horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.CenterVertically
     ) {
         AsyncImage(entry.cover.takeIf(String::isNotBlank), entry.title,
-            Modifier.width(76.dp).height(105.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFF29292F)),
+            Modifier.width(64.dp).height(88.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFF29292F)),
             contentScale = ContentScale.Crop)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(entry.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(entry.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(listOf(entry.format, entry.type).filter(String::isNotBlank).joinToString(" · "), color = LibraryMuted, fontSize = 10.sp)
             Text("Source · ${entry.provider}", color = LibraryMuted, fontSize = 9.sp)
             Text(entry.status, color = LibraryAccent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
