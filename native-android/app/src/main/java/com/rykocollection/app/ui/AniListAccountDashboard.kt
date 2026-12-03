@@ -413,7 +413,7 @@ fun AniListAccountDashboard(isActive: Boolean = true, onEntry: (Int, Boolean) ->
             ) {
                 Text("ANILIST ACCOUNT", color = AccountAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                 Text("Your profile is connected", color = AccountPaper, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text("RykoCollection reads your public profile, favorites, statistics and activity. It does not edit or sync changes back to AniList.", color = AccountSubtle, fontSize = 11.sp, lineHeight = 16.sp)
+                Text("RykoCollection can sync your AniList anime and manga lists in both directions, keeping the newest saved version of each entry.", color = AccountSubtle, fontSize = 11.sp, lineHeight = 16.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = {
                         AniListAuthStore.disconnect(context)
