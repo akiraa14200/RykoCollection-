@@ -290,7 +290,8 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                     total = (if (mangaMode) item.chapters else item.episodes) ?: current?.total ?: 0,
                     savedAt = current?.savedAt ?: System.currentTimeMillis(),
                     genres = item.genres.distinct(), score = current?.score, notes = current?.notes,
-                    repeatCount = current?.repeatCount ?: 0
+                    repeatCount = current?.repeatCount ?: 0,
+                    updatedAt = System.currentTimeMillis()
                 )
                 LibraryStore.save(context, savedEntry)
                 isSaved = true
