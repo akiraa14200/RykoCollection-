@@ -185,6 +185,8 @@ class AniListSyncRepository(private val context: Context) {
             var uploaded = 0
             var conflicts = 0
             var failedDeletions = 0
+            val conflictDao = LibraryDatabase.get(context).aniListSyncConflictDao()
+            val unresolvedKeys = conflictDao.pending().map { it.mediaType + ":" + it.provider + ":" + it.providerId }.toSet()
 
             listOf("ANIME" to "Anime", "MANGA" to "Manga").forEach { (apiType, localType) ->
                 val listOptions = if (localType == "Anime") options?.animeList else options?.mangaList
@@ -219,23 +221,25 @@ class AniListSyncRepository(private val context: Context) {
                                 markSyncedIfUnchanged(localType, localEntry, saved)
                                 uploaded++
                             }
-                            AniListSyncDecision.CONFLICT_UPLOAD_LOCAL -> {
-                                conflicts++
-                                val saved = saveEntry(client, token, localEntry, scoreFormat, listOptions)
-                                markSyncedIfUnchanged(localType, localEntry, saved)
-                                uploaded++
-                            }
+                            AniListSyncDecision.CONFLICT_UPLOAD_LOCAL,
                             AniListSyncDecision.CONFLICT_IMPORT_REMOTE -> {
                                 conflicts++
-                                LibraryStore.save(context, remoteEntry.toLibraryEntry(localType, scoreFormat, localEntry.savedAt))
-                                imported++
+                                val remoteSnapshot = remoteEntry.toLibraryEntry(localType, scoreFormat, localEntry.savedAt)
+                                conflictDao.upsert(AniListSyncConflictEntity(
+                                    mediaType = localType, provider = "AniList", providerId = localEntry.providerId,
+                                    title = localEntry.title, cover = localEntry.cover,
+                                    localSnapshotJson = Json.encodeToString(localEntry),
+                                    remoteSnapshotJson = Json.encodeToString(remoteSnapshot),
+                                    localUpdatedAt = localEntry.updatedAt, remoteUpdatedAt = remoteEntry.updatedAt,
+                                    createdAt = System.currentTimeMillis()
+                                ))
                             }
                         }
                     }
                 }
 
                 // Local additions are uploaded; non-AniList providers are excluded above.
-                localEntries.filter { it.providerId.toInt() !in remoteByMediaId.keys }.forEach { entry ->
+                localEntries.filter { it.providerId.toInt() !in remoteByMediaId.keys && (it.type + ":" + it.provider + ":" + it.providerId) !in unresolvedKeys }.forEach { entry ->
                     val saved = saveEntry(client, token, entry, scoreFormat, listOptions)
                     markSyncedIfUnchanged(localType, entry, saved)
                     uploaded++
@@ -259,6 +263,7 @@ class AniListSyncRepository(private val context: Context) {
                         }
                     }
             }
+            conflicts = conflictDao.pending().size
             return AniListSyncResult(imported, uploaded, conflicts, failedDeletions)
         } finally {
             client.close()
