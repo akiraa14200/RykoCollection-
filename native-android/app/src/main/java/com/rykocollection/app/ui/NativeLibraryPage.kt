@@ -44,7 +44,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
     var selectedType by remember { mutableIntStateOf(0) }
     var selectedStatus by remember { mutableStateOf("All") }
     var search by remember { mutableStateOf("") }
-    var sortMode by remember { mutableStateOf("Recently updated") }
+    var sortMode by remember { mutableStateOf(if (LibraryStore.hasCustomOrder(context, "Anime")) "Custom order" else "Recently updated") }
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var reorderMode by remember { mutableStateOf(false) }
     var refreshKey by remember { mutableIntStateOf(0) }
