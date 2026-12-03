@@ -416,7 +416,7 @@ class AniListSyncRepository(private val context: Context) {
             allEntries += collection.lists.flatMap { it.entries }
             chunk++
         } while (collection.hasNextChunk)
-        return allEntries
+        return allEntries.distinctBy { it.mediaId }
     }
 
     private suspend fun request(
