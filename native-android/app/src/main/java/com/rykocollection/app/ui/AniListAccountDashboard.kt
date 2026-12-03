@@ -281,6 +281,9 @@ fun AniListAccountDashboard(onEntry: (Int, Boolean) -> Unit) {
         loading = true
         try {
             viewer = fetchAccountDashboard(activeToken)
+            // Import the signed-in user's AniList My List into the app Library.
+            // Import errors must not make an otherwise valid profile fail to load.
+            runCatching { AniListSyncRepository(context).importMyList() }
         } catch (t: Throwable) {
             error = t.message ?: "Couldn't load your AniList dashboard."
         } finally {
