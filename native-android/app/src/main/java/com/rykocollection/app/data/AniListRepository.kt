@@ -242,9 +242,9 @@ class AniListRepository {
         val from = (System.currentTimeMillis() / 1000L).toInt()
         val until = from + 7 * 24 * 60 * 60
         val query = """
-            query($from: Int!, $until: Int!) {
+            query(${'$'}from: Int!, ${'$'}until: Int!) {
               Page(page: 1, perPage: 24) {
-                airingSchedules(airingAt_greater: $from, airingAt_lesser: $until, sort: TIME) {
+                airingSchedules(airingAt_greater: ${'$'}from, airingAt_lesser: ${'$'}until, sort: TIME) {
                   media {
                     id title { english romaji native }
                     coverImage { large extraLarge }
@@ -264,9 +264,9 @@ class AniListRepository {
 
     suspend fun newReleases(manga: Boolean = false): List<AniListMedia> {
         val query = """
-            query($type: MediaType!) {
+            query(${'$'}type: MediaType!) {
               Page(page: 1, perPage: 24) {
-                media(type: $type, sort: START_DATE_DESC, status: RELEASING, isAdult: false) {
+                media(type: ${'$'}type, sort: START_DATE_DESC, status: RELEASING, isAdult: false) {
                   id title { english romaji native }
                   coverImage { large extraLarge }
                   bannerImage averageScore format seasonYear status genres
@@ -280,9 +280,9 @@ class AniListRepository {
 
     suspend fun topRated(manga: Boolean = false): List<AniListMedia> {
         val query = """
-            query($type: MediaType!) {
+            query(${'$'}type: MediaType!) {
               Page(page: 1, perPage: 24) {
-                media(type: $type, sort: SCORE_DESC, averageScore_greater: 70, isAdult: false) {
+                media(type: ${'$'}type, sort: SCORE_DESC, averageScore_greater: 70, isAdult: false) {
                   id title { english romaji native }
                   coverImage { large extraLarge }
                   bannerImage averageScore format seasonYear status genres
@@ -296,9 +296,9 @@ class AniListRepository {
 
     suspend fun upcomingMedia(manga: Boolean = false): List<AniListMedia> {
         val query = """
-            query($type: MediaType!) {
+            query(${'$'}type: MediaType!) {
               Page(page: 1, perPage: 24) {
-                media(type: $type, status: NOT_YET_RELEASED, sort: POPULARITY_DESC, isAdult: false) {
+                media(type: ${'$'}type, status: NOT_YET_RELEASED, sort: POPULARITY_DESC, isAdult: false) {
                   id title { english romaji native }
                   coverImage { large extraLarge }
                   bannerImage averageScore format seasonYear status genres
