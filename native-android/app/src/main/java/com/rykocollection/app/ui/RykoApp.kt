@@ -427,29 +427,33 @@ private fun NativeHome(
 
         loading = true
         error = null
-        val catalogue = CatalogueProviderRepository(catalogueProvider)
+        // AniList Home is fetched in one aliased GraphQL request. Other providers
+        // need only two catalogue requests; the remaining sections are derived locally.
+        val catalogue = if (catalogueProvider == CatalogueProvider.ANILIST) null
+            else CatalogueProviderRepository(catalogueProvider)
         val extras = if (catalogueProvider == CatalogueProvider.ANILIST) AniListRepository() else null
         try {
-            val result = coroutineScope {
-                val trendingTask = async { if (extras != null) extras.trendingMedia(mangaMode) else catalogue.trendingMedia(mangaMode) }
-                val popularTask = async { if (extras != null) extras.popularRecommendations(mangaMode) else catalogue.popularRecommendations(mangaMode) }
-                val weeklyTask = async { if (extras != null) extras.weeklyReleaseMedia(mangaMode) else emptyList() }
-                val newTask = async { if (extras != null) extras.newReleases(mangaMode) else emptyList() }
-                val ratedTask = async { if (extras != null) extras.topRated(mangaMode) else emptyList() }
-                val upcomingTask = async { if (extras != null) extras.upcomingMedia(mangaMode) else emptyList() }
-                val trending = trendingTask.await()
-                val popular = popularTask.await()
+            val result = if (extras != null) {
+                val loaded = extras.homeDiscovery(mangaMode)
+                loaded to loaded["Trending"].orEmpty().take(5)
+            } else {
+                val loaded = coroutineScope {
+                    val trendingTask = async { catalogue!!.trendingMedia(mangaMode) }
+                    val popularTask = async { catalogue!!.popularRecommendations(mangaMode) }
+                    trendingTask.await() to popularTask.await()
+                }
+                val trending = loaded.first
+                val popular = loaded.second
                 val combined = (trending + popular).distinctBy { it.id }
-                val weekly = if (extras != null) weeklyTask.await() else combined.filter {
+                val weekly = combined.filter {
                     it.status.equals("RELEASING", true) || it.status.equals("PUBLISHING", true)
                 }
-                val newReleases = if (extras != null) newTask.await() else combined.filter {
+                val newReleases = combined.filter {
                     it.status.equals("RELEASING", true) || it.status.equals("FINISHED", true)
                 }.sortedByDescending { it.seasonYear ?: 0 }
-                val topRated = if (extras != null) ratedTask.await() else combined.filter {
-                    (it.averageScore ?: 0) >= 70
-                }.sortedByDescending { it.averageScore ?: 0 }
-                val upcoming = if (extras != null) upcomingTask.await() else combined.filter {
+                val topRated = combined.filter { (it.averageScore ?: 0) >= 70 }
+                    .sortedByDescending { it.averageScore ?: 0 }
+                val upcoming = combined.filter {
                     it.status.equals("NOT_YET_RELEASED", true) || it.status.equals("UPCOMING", true)
                 }
                 mapOf(
@@ -471,7 +475,7 @@ private fun NativeHome(
             if (t is kotlinx.coroutines.CancellationException) throw t
             error = t.message ?: "Discovery catalogue could not be loaded."
         } finally {
-            catalogue.close()
+            catalogue?.close()
             extras?.close()
             loading = false
         }
