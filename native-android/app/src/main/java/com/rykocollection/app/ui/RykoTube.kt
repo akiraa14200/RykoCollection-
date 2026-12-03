@@ -52,6 +52,8 @@ import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import com.rykocollection.app.data.AniListMedia
 import com.rykocollection.app.data.AniListRepository
+import com.rykocollection.app.data.NewPipeYouTubeSearch
+import com.rykocollection.app.data.YouTubeSearchResult
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.android.Android
 import io.ktor.client.request.get
@@ -282,6 +284,9 @@ fun NativeRykoTube(isActive: Boolean = true) {
     var refreshToken by remember { mutableIntStateOf(0) }
     var catalogueResults by remember { mutableStateOf<List<AniListMedia>>(emptyList()) }
     var catalogueLoading by remember { mutableStateOf(false) }
+    var youtubeResults by remember { mutableStateOf<List<YouTubeSearchResult>>(emptyList()) }
+    var youtubeSearchLoading by remember { mutableStateOf(false) }
+    var youtubeSearchError by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val libraryEntries = remember(videos, refreshToken) { LibraryStore.entries(context) }
     val focusManager = LocalFocusManager.current
@@ -302,6 +307,27 @@ fun NativeRykoTube(isActive: Boolean = true) {
             context.getSharedPreferences("ryko_search", android.content.Context.MODE_PRIVATE).edit().putString("tube", history.joinToString("¦")).apply()
         } catch (_: Throwable) { catalogueResults = emptyList() }
         finally { repository.close(); catalogueLoading = false }
+    }
+
+    LaunchedEffect(search) {
+        val term = search.trim()
+        if (term.length < 2) {
+            youtubeResults = emptyList()
+            youtubeSearchError = null
+            youtubeSearchLoading = false
+            return@LaunchedEffect
+        }
+        kotlinx.coroutines.delay(550)
+        youtubeSearchLoading = true
+        youtubeSearchError = null
+        try {
+            youtubeResults = NewPipeYouTubeSearch.search(term, 30)
+        } catch (t: Throwable) {
+            youtubeResults = emptyList()
+            youtubeSearchError = t.message ?: "YouTube search is temporarily unavailable."
+        } finally {
+            youtubeSearchLoading = false
+        }
     }
 
     LaunchedEffect(refreshToken) {
@@ -409,6 +435,52 @@ fun NativeRykoTube(isActive: Boolean = true) {
                                 }
 
                 
+                                if (search.trim().length >= 2) {
+                                    item(key = "tube-newpipe-search-results") {
+                                        Column(
+                                            Modifier.fillMaxWidth().rykoGlass(18.dp, Color(0x7718181B), 0.18f).padding(vertical = 8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                                        ) {
+                                            Row(
+                                                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text("YOUTUBE VIDEOS", color = Color(0xFFA99BFF), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                                if (youtubeSearchLoading) CircularProgressIndicator(color = Color(0xFFA99BFF), modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                                Text("${youtubeResults.size} results", color = Color.LightGray, fontSize = 10.sp)
+                                            }
+                                            when {
+                                                youtubeSearchLoading && youtubeResults.isEmpty() -> Text("Searching YouTube…", color = Color.LightGray, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                                                youtubeResults.isNotEmpty() -> LazyRow(
+                                                    contentPadding = PaddingValues(horizontal = 12.dp),
+                                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                                ) {
+                                                    items(youtubeResults, key = { it.id }) { result ->
+                                                        val video = remember(result, search) {
+                                                            TubeVideo(
+                                                                id = result.id,
+                                                                title = result.title,
+                                                                url = result.url,
+                                                                platform = "youtube",
+                                                                thumb = result.thumbnail,
+                                                                creator = result.channel.ifBlank { "YouTube creator" },
+                                                                creatorAvatar = "",
+                                                                titleName = search.trim(),
+                                                                titleFormat = "",
+                                                                sourceId = "newpipe",
+                                                                short = false
+                                                            )
+                                                        }
+                                                        TubeVideoCard(video, isActive = isActive) { selected = video }
+                                                    }
+                                                }
+                                                youtubeSearchError != null -> Text(youtubeSearchError.orEmpty(), color = Color.LightGray, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                                                else -> Text("No YouTube videos found for this search.", color = Color.LightGray, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                                            }
+                                        }
+                                    }
+                                }
+
                                 when {
                                     loading && videos.isEmpty() -> item(key = "tube-loading") {
                                         Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color(0xFFA99BFF)) }

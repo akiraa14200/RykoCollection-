@@ -211,7 +211,7 @@ fun RykoApp() {
             if (visitedTabs.contains(MainTab.LIBRARY)) {
                 Box(Modifier.fillMaxSize().then(if (libraryActive) Modifier.hazeSource(hazeState) else Modifier).rykoPageTransition(libraryActive).zIndex(if (libraryActive) 1f else -1f).then(if (libraryActive) Modifier else Modifier.offset(x = 10000.dp))) {
                     CompositionLocalProvider(LocalRykoHazeState provides if (libraryActive) hazeState else null) {
-                    Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativeLibraryPage(refreshToken = libraryRefreshToken, isActive = libraryActive, onOpenEntry = { entry -> selectedEntry = entry.id; selectedEntryProvider = entry.provider; mangaMode = entry.type == "Manga" }) }
+                    Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(84.dp)); NativeLibraryPage(refreshToken = libraryRefreshToken, isActive = libraryActive, onOpenEntry = { entry -> selectedEntry = entry.id; selectedEntryProvider = entry.provider; mangaMode = entry.type == "Manga" }) }
                     }
                 }
             }
@@ -269,14 +269,20 @@ fun RykoApp() {
                             }
                         }
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(29.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFFA99BFF)), contentAlignment = Alignment.Center) {
-                                Text("R", color = Color(0xFF101010), fontWeight = FontWeight.Black)
+                            if (tab == MainTab.LIBRARY && selectedEntry == null && extraPage == null) {
+                                Text("Library", color = Color(0xFFF7F7FB), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            } else {
+                                Box(Modifier.size(29.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFFA99BFF)), contentAlignment = Alignment.Center) {
+                                    Text("R", color = Color(0xFF101010), fontWeight = FontWeight.Black)
+                                }
+                                Spacer(Modifier.width(9.dp))
+                                Text("RYKOCOLLECTION", color = Color(0xFFF7F7FB), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.7.sp)
                             }
-                            Spacer(Modifier.width(9.dp))
-                            Text("RYKOCOLLECTION", color = Color(0xFFF7F7FB), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.7.sp)
                         }
-                        IconButton(onClick = { selectedEntry = null; tab = MainTab.BROWSE; extraPage = null }) {
-                            Icon(Icons.Default.Search, contentDescription = "Search", tint = Color.White)
+                        if (tab != MainTab.LIBRARY) {
+                            IconButton(onClick = { selectedEntry = null; tab = MainTab.BROWSE; extraPage = null }) {
+                                Icon(Icons.Default.Search, contentDescription = "Search", tint = Color.White)
+                            }
                         }
                         Box {
                             IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.Menu, contentDescription = "Ryko menu", tint = Color.White) }
