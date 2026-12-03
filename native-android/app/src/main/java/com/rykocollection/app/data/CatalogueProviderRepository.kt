@@ -188,7 +188,7 @@ class CatalogueProviderRepository(private val provider: CatalogueProvider) {
             ?.year ?: parseDate(obj("aired")?.str("from"))?.year
             ?: parseDate(obj("published")?.str("from"))?.year
         return AniListMedia(
-            id = int("mal_id"),
+            id = intOrNull("mal_id") ?: 0,
             title = AniListTitle(english = title, romaji = str("title"), native = str("title_japanese")),
             coverImage = AniListCover(large = image),
             averageScore = double("score")?.let { (it * 10).toInt() },
