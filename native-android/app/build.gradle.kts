@@ -13,7 +13,7 @@ val supabasePublishableKey = providers.gradleProperty("SUPABASE_PUBLISHABLE_KEY"
     ?: "sb_publishable_XrJYTYAGNjlfPsWlP1SfUg_-yr9HBrq"
 val anilistClientId = providers.gradleProperty("ANILIST_CLIENT_ID").orNull?.takeIf { it.isNotBlank() }
     ?: providers.environmentVariable("ANILIST_CLIENT_ID").orNull?.takeIf { it.isNotBlank() }
-    ?: ""
+    ?: "58847"
 
 android {
     namespace = "com.rykocollection.app"
