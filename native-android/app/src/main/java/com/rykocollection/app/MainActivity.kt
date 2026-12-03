@@ -9,12 +9,11 @@ import androidx.lifecycle.lifecycleScope
 import com.rykocollection.app.data.LibraryMigration
 import com.rykocollection.app.data.SupabaseProvider
 import com.rykocollection.app.ui.AniListAuthStore
-import io.github.jan.supabase.auth.handleDeeplinks
+import com.rykocollection.app.ui.LibraryStore
 import com.rykocollection.app.ui.RykoApp
 import com.rykocollection.app.ui.theme.RykoTheme
-import kotlinx.coroutines.Dispatchers
+import io.github.jan.supabase.auth.handleDeeplinks
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,22 +29,28 @@ class MainActivity : ComponentActivity() {
             runCatching { SupabaseProvider.client.handleDeeplinks(intent) }
         }
 
-        // Migrate the existing Library in the background. The legacy store remains
-        // active during this compatibility step, so the UI is never blocked.
+        // Finish the local-only migration and hydrate the Room-backed Library
+        // before Compose can read or mutate it. This avoids an empty-library
+        // flash and prevents an early user action from overwriting old data.
         lifecycleScope.launch {
             runCatching {
-                val copied = withContext(Dispatchers.IO) {
-                    LibraryMigration.migrateIfNeeded(applicationContext)
+                val copied = LibraryMigration.migrateIfNeeded(applicationContext)
+                if (copied > 0) {
+                    Log.i("RykoLibrary", "Migrated $copied legacy entries to Room.")
                 }
-                if (copied > 0) Log.i("RykoLibrary", "Migrated $copied legacy entries to Room.")
             }.onFailure {
-                Log.e("RykoLibrary", "Room Library migration will retry on next launch.", it)
+                Log.e("RykoLibrary", "Legacy Library migration failed; legacy preferences were preserved.", it)
             }
-        }
 
-        setContent {
-            RykoTheme {
-                RykoApp()
+            val roomReady = LibraryStore.initialize(applicationContext)
+            if (!roomReady) {
+                Log.w("RykoLibrary", "Room is unavailable. The app is showing the preserved legacy Library for this session.")
+            }
+
+            setContent {
+                RykoTheme {
+                    RykoApp()
+                }
             }
         }
     }
