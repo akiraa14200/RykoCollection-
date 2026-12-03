@@ -40,7 +40,24 @@ object LibraryMigration {
                 score = entry.score,
                 notes = entry.notes,
                 repeatCount = entry.repeatCount,
-                updatedAt = entry.updatedAt
+                updatedAt = entry.updatedAt,
+                progressVolumes = entry.progressVolumes,
+                advancedScoresJson = JSONArray(entry.advancedScores).toString(),
+                startedAtYear = entry.startedAtYear,
+                startedAtMonth = entry.startedAtMonth,
+                startedAtDay = entry.startedAtDay,
+                completedAtYear = entry.completedAtYear,
+                completedAtMonth = entry.completedAtMonth,
+                completedAtDay = entry.completedAtDay,
+                priority = entry.priority,
+                isPrivate = entry.isPrivate,
+                hiddenFromStatusLists = entry.hiddenFromStatusLists,
+                customListsJson = JSONArray(entry.customLists).toString(),
+                anilistEntryId = entry.anilistEntryId,
+                scoreFormat = entry.scoreFormat,
+                remoteUpdatedAt = entry.remoteUpdatedAt,
+                localRevision = entry.localRevision,
+                lastSyncedAt = entry.lastSyncedAt
             )
         }
 
