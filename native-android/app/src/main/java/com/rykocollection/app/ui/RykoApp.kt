@@ -67,6 +67,9 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateColorAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.togetherWith
@@ -155,6 +158,12 @@ fun RykoApp() {
     var showExitDialog by remember { mutableStateOf(false) }
     var libraryRefreshToken by remember { mutableStateOf(0) }
 
+    val homeActive = tab == MainTab.HOME && selectedEntry == null && extraPage == null
+    val browseActive = tab == MainTab.BROWSE && selectedEntry == null && extraPage == null
+    val videoActive = tab == MainTab.VIDEO && selectedEntry == null && extraPage == null
+    val libraryActive = tab == MainTab.LIBRARY && selectedEntry == null && extraPage == null
+    val accountActive = tab == MainTab.ACCOUNT && selectedEntry == null && extraPage == null
+
     BackHandler {
         when {
             selectedEntry != null -> selectedEntry = null
@@ -179,34 +188,38 @@ fun RykoApp() {
 
             // Keep visited tabs composed while hidden so their data and scroll state survive tab changes.
             if (visitedTabs.contains(MainTab.HOME)) {
-                Box(Modifier.fillMaxSize().rykoPageTransition(tab == MainTab.HOME && selectedEntry == null && extraPage == null).zIndex(if (tab == MainTab.HOME && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.HOME && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
+                Box(Modifier.fillMaxSize().rykoPageTransition(homeActive).zIndex(if (homeActive) 1f else -1f).then(if (homeActive) Modifier else Modifier.offset(x = 10000.dp))) {
                     CompositionLocalProvider(LocalRykoHazeState provides null) {
-                        Box(Modifier.fillMaxSize()) { NativeHome(mangaMode, catalogueProvider, hazeState, onEntry = { id, provider -> selectedEntry = id; selectedEntryProvider = provider }, onDiscover = { tab = MainTab.BROWSE; if (!visitedTabs.contains(MainTab.BROWSE)) visitedTabs.add(MainTab.BROWSE) }) }
+                        Box(Modifier.fillMaxSize()) { NativeHome(mangaMode, catalogueProvider, hazeState, isActive = homeActive, onEntry = { id, provider -> selectedEntry = id; selectedEntryProvider = provider }, onDiscover = { tab = MainTab.BROWSE; if (!visitedTabs.contains(MainTab.BROWSE)) visitedTabs.add(MainTab.BROWSE) }) }
                     }
                 }
             }
             if (visitedTabs.contains(MainTab.BROWSE)) {
-                Box(Modifier.fillMaxSize().rykoPageTransition(tab == MainTab.BROWSE && selectedEntry == null && extraPage == null).zIndex(if (tab == MainTab.BROWSE && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.BROWSE && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
-                    CompositionLocalProvider(LocalRykoHazeState provides browseHazeState) {
-                        Box(Modifier.fillMaxSize()) { BrowsePage(mangaMode, catalogueProvider, onEntry = { id, provider -> selectedEntry = id; selectedEntryProvider = provider }) }
+                Box(Modifier.fillMaxSize().rykoPageTransition(browseActive).zIndex(if (browseActive) 1f else -1f).then(if (browseActive) Modifier else Modifier.offset(x = 10000.dp))) {
+                    CompositionLocalProvider(LocalRykoHazeState provides if (browseActive) browseHazeState else null) {
+                        Box(Modifier.fillMaxSize()) { BrowsePage(mangaMode, catalogueProvider, isActive = browseActive, onEntry = { id, provider -> selectedEntry = id; selectedEntryProvider = provider }) }
                     }
                 }
             }
             if (visitedTabs.contains(MainTab.VIDEO)) {
-                Box(Modifier.fillMaxSize().rykoPageTransition(tab == MainTab.VIDEO && selectedEntry == null && extraPage == null).zIndex(if (tab == MainTab.VIDEO && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.VIDEO && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
-                    CompositionLocalProvider(LocalRykoHazeState provides videoHazeState) {
-                        NativeRykoTube()
+                Box(Modifier.fillMaxSize().rykoPageTransition(videoActive).zIndex(if (videoActive) 1f else -1f).then(if (videoActive) Modifier else Modifier.offset(x = 10000.dp))) {
+                    CompositionLocalProvider(LocalRykoHazeState provides if (videoActive) videoHazeState else null) {
+                        NativeRykoTube(isActive = videoActive)
                     }
                 }
             }
             if (visitedTabs.contains(MainTab.LIBRARY)) {
-                Box(Modifier.fillMaxSize().hazeSource(hazeState).rykoPageTransition(tab == MainTab.LIBRARY && selectedEntry == null && extraPage == null).zIndex(if (tab == MainTab.LIBRARY && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.LIBRARY && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
-                    Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativeLibraryPage(refreshToken = libraryRefreshToken, onOpenEntry = { entry -> selectedEntry = entry.id; selectedEntryProvider = entry.provider; mangaMode = entry.type == "Manga" }) }
+                Box(Modifier.fillMaxSize().then(if (libraryActive) Modifier.hazeSource(hazeState) else Modifier).rykoPageTransition(libraryActive).zIndex(if (libraryActive) 1f else -1f).then(if (libraryActive) Modifier else Modifier.offset(x = 10000.dp))) {
+                    CompositionLocalProvider(LocalRykoHazeState provides if (libraryActive) hazeState else null) {
+                    Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativeLibraryPage(refreshToken = libraryRefreshToken, isActive = libraryActive, onOpenEntry = { entry -> selectedEntry = entry.id; selectedEntryProvider = entry.provider; mangaMode = entry.type == "Manga" }) }
+                    }
                 }
             }
             if (visitedTabs.contains(MainTab.ACCOUNT)) {
-                Box(Modifier.fillMaxSize().hazeSource(hazeState).rykoPageTransition(tab == MainTab.ACCOUNT && selectedEntry == null && extraPage == null).zIndex(if (tab == MainTab.ACCOUNT && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.ACCOUNT && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
-                    Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativeAccountPage { id, isManga -> selectedEntry = id; selectedEntryProvider = "AniList"; mangaMode = isManga } }
+                Box(Modifier.fillMaxSize().then(if (accountActive) Modifier.hazeSource(hazeState) else Modifier).rykoPageTransition(accountActive).zIndex(if (accountActive) 1f else -1f).then(if (accountActive) Modifier else Modifier.offset(x = 10000.dp))) {
+                    CompositionLocalProvider(LocalRykoHazeState provides if (accountActive) hazeState else null) {
+                    Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativeAccountPage(isActive = accountActive) { id, isManga -> selectedEntry = id; selectedEntryProvider = "AniList"; mangaMode = isManga } }
+                    }
                 }
             }
 
@@ -318,17 +331,17 @@ fun RykoApp() {
 private fun Modifier.rykoPageTransition(visible: Boolean): Modifier {
     val alpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(230, easing = FastOutSlowInEasing),
+        animationSpec = tween(220, easing = FastOutSlowInEasing),
         label = "rykoPageAlpha"
     )
     val scale by animateFloatAsState(
         targetValue = if (visible) 1f else 0.985f,
-        animationSpec = tween(230, easing = FastOutSlowInEasing),
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
         label = "rykoPageScale"
     )
     val slide by animateFloatAsState(
         targetValue = if (visible) 0f else 14f,
-        animationSpec = tween(230, easing = FastOutSlowInEasing),
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
         label = "rykoPageSlide"
     )
     return this.graphicsLayer {
@@ -368,6 +381,16 @@ private fun RykoBottomNavigation(
                 MainTab.ACCOUNT -> Icons.Default.Person
             }
             val selected = selectedTab == item
+            val indicatorColor by animateColorAsState(
+                targetValue = if (selected) Color(0x32FFFFFF) else Color.Transparent,
+                animationSpec = tween(190, easing = FastOutSlowInEasing),
+                label = "tabIndicatorColor"
+            )
+            val iconScale by animateFloatAsState(
+                targetValue = if (selected) 1f else 0.94f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+                label = "tabIconScale"
+            )
             Column(
                 Modifier.weight(1f)
                     .clip(RoundedCornerShape(22.dp))
@@ -378,13 +401,13 @@ private fun RykoBottomNavigation(
             ) {
                 Box(
                     Modifier.clip(RoundedCornerShape(50))
-                        .background(if (selected) Color(0x32FFFFFF) else Color.Transparent)
+                        .background(indicatorColor)
                         .padding(horizontal = 16.dp, vertical = 5.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(icon, contentDescription = item.label,
                         tint = if (selected) Color.White else Color(0xFFB9B9C0),
-                        modifier = Modifier.size(23.dp))
+                        modifier = Modifier.size(23.dp).graphicsLayer { scaleX = iconScale; scaleY = iconScale })
                 }
                 Text(item.label, color = if (selected) Color.White else Color(0xFFB9B9C0),
                     fontSize = 10.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
