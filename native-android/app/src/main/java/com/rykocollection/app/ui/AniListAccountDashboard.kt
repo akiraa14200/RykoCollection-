@@ -253,6 +253,7 @@ fun AniListAccountDashboard(isActive: Boolean = true, onEntry: (Int, Boolean) ->
     var refresh by remember { mutableIntStateOf(0) }
     var syncing by remember { mutableStateOf(false) }
     var syncMessage by remember { mutableStateOf<String?>(null) }
+    var importMessage by remember { mutableStateOf<String?>(null) }
     var pendingConflicts by remember { mutableStateOf<List<AniListSyncConflictEntity>>(emptyList()) }
     val scope = rememberCoroutineScope()
     var showSettings by remember { mutableStateOf(false) }
@@ -288,8 +289,20 @@ fun AniListAccountDashboard(isActive: Boolean = true, onEntry: (Int, Boolean) ->
         try {
             viewer = fetchAccountDashboard(activeToken)
             // Import the signed-in user's AniList My List into the app Library.
-            // Import errors must not make an otherwise valid profile fail to load.
-            runCatching { AniListSyncRepository(context).importMyList() }
+            // Keep profile loading independent, but never hide an import failure:
+            // a connected profile does not mean the user's list reached Room.
+            try {
+                val imported = AniListSyncRepository(context).importMyList()
+                LibraryStore.awaitPendingWrites()
+                importMessage = if (imported > 0) {
+                    "AniList Library import complete · $imported entries added or updated."
+                } else {
+                    "AniList list checked · no new entries needed importing."
+                }
+            } catch (importError: Throwable) {
+                if (importError is kotlinx.coroutines.CancellationException) throw importError
+                importMessage = "AniList list import failed · ${importError.message ?: "Unknown error"}"
+            }
             pendingConflicts = runCatching { AniListSyncRepository(context).pendingConflicts() }.getOrDefault(emptyList())
         } catch (t: Throwable) {
             error = t.message ?: "Couldn't load your AniList dashboard."
@@ -381,6 +394,9 @@ fun AniListAccountDashboard(isActive: Boolean = true, onEntry: (Int, Boolean) ->
                 },
                 refreshing = loading || syncing
             )
+        }
+        if (importMessage != null) item {
+            Text(importMessage.orEmpty(), color = if (importMessage!!.contains("failed", true)) Color(0xFFFFA6AE) else AccountSubtle, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 4.dp))
         }
         if (syncMessage != null) item {
             Text(syncMessage.orEmpty(), color = AccountSubtle, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 4.dp))
