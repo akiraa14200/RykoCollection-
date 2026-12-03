@@ -107,14 +107,30 @@ interface AniListDeletionDao {
     suspend fun recordFailure(id: Long, error: String)
 }
 
+@Entity(tableName = "anilist_sync_conflicts", indices = [Index(value = ["mediaType", "provider", "providerId"], unique = true)])
+data class AniListSyncConflictEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val mediaType: String, val provider: String, val providerId: String,
+    val title: String, val cover: String,
+    val localSnapshotJson: String, val remoteSnapshotJson: String,
+    val localUpdatedAt: Long, val remoteUpdatedAt: Long, val createdAt: Long
+)
+
+@Dao
+interface AniListSyncConflictDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(conflict: AniListSyncConflictEntity)
+    @Query("SELECT * FROM anilist_sync_conflicts ORDER BY createdAt ASC") suspend fun pending(): List<AniListSyncConflictEntity>
+    @Query("DELETE FROM anilist_sync_conflicts WHERE id = :id") suspend fun complete(id: Long)
+}
 @Database(
-    entities = [LibraryEntryEntity::class, AniListDeletionEntity::class],
-    version = 3,
+    entities = [LibraryEntryEntity::class, AniListDeletionEntity::class, AniListSyncConflictEntity::class],
+    version = 4,
     exportSchema = false
 )
 abstract class LibraryDatabase : RoomDatabase() {
     abstract fun libraryEntryDao(): LibraryEntryDao
     abstract fun aniListDeletionDao(): AniListDeletionDao
+    abstract fun aniListSyncConflictDao(): AniListSyncConflictDao
 
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -146,6 +162,13 @@ abstract class LibraryDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS anilist_sync_conflicts (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, mediaType TEXT NOT NULL, provider TEXT NOT NULL, providerId TEXT NOT NULL, title TEXT NOT NULL, cover TEXT NOT NULL, localSnapshotJson TEXT NOT NULL, remoteSnapshotJson TEXT NOT NULL, localUpdatedAt INTEGER NOT NULL, remoteUpdatedAt INTEGER NOT NULL, createdAt INTEGER NOT NULL)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_anilist_sync_conflicts_mediaType_provider_providerId ON anilist_sync_conflicts(mediaType, provider, providerId)")
+            }
+        }
+
         @Volatile private var INSTANCE: LibraryDatabase? = null
 
         fun get(context: Context): LibraryDatabase =
@@ -154,7 +177,7 @@ abstract class LibraryDatabase : RoomDatabase() {
                     context.applicationContext,
                     LibraryDatabase::class.java,
                     "ryko_library.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
             }
     }
 }
