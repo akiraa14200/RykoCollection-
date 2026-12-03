@@ -75,82 +75,39 @@ class AniListSyncRepository(private val context: Context) {
             listOf("ANIME" to "Anime", "MANGA" to "Manga").forEach { (apiType, localType) ->
                 val remoteEntries = fetchEntries(client, token, viewer.id, apiType)
                 remoteEntries.forEach { remoteEntry ->
-                    val existing = LibraryStore.entries(context, localType).firstOrNull {
-                        it.provider.equals("AniList", ignoreCase = true) &&
-                            it.providerId == remoteEntry.media.id.toString()
-                    }
-                    val incoming = remoteEntry.toLibraryEntry(localType, viewer.mediaListOptions?.scoreFormat ?: "POINT_100", existing?.savedAt)
-                    if (existing == null || remoteEntry.updatedAt * 1000L > existing.updatedAt) {
-                        LibraryStore.save(context, incoming)
-                        importedOrUpdated++
-                    }
-                }
-            }
-            return importedOrUpdated
-        } finally {
-            client.close()
-        }
-    }
-
-
-    /**
-     * Two-way sync for AniList-owned entries only. A newer local updatedAt is
-     * uploaded; a newer remote updatedAt is imported. Equal timestamps are left
-     * untouched. Other providers are never sent to AniList.
-     */
-    suspend fun syncMyList(): AniListSyncResult {
-        val token = AniListAuthStore.token(context)
-            ?: throw IllegalStateException("Connect your AniList account before syncing.")
-        val client = newClient()
-        try {
-            val viewer = request(client, token, "query { Viewer { id mediaListOptions { scoreFormat } } }")
-                .data?.Viewer ?: throw IllegalStateException("AniList account could not be verified.")
-            val scoreFormat = viewer.mediaListOptions?.scoreFormat ?: "POINT_100"
-            var imported = 0
-            var uploaded = 0
-            var conflicts = 0
-            var failedDeletions = 0
-
-            // Fetch each complete remote list before changing local data. This is
-            // important: importing first can erase a newer local edit before it
-            // gets compared with AniList.
-            listOf("ANIME" to "Anime", "MANGA" to "Manga").forEach { (apiType, localType) ->
-                val remoteEntries = fetchEntries(client, token, viewer.id, apiType)
-                val remoteByMediaId = remoteEntries.associateBy { it.mediaId }
-                val localEntries = LibraryStore.entries(context, localType).filter {
-                    it.provider.equals("AniList", ignoreCase = true)
-                }
-                val localByMediaId = localEntries.associateBy {
-                    it.providerId.toIntOrNull()
-                        ?: throw IllegalStateException("Invalid AniList media ID for ${it.title}.")
-                }
-
-                // Resolve every shared item by the newest timestamp. AniList's
-                // updatedAt is seconds; Room stores milliseconds.
-                remoteEntries.forEach { remoteEntry ->
                     val localEntry = localByMediaId[remoteEntry.mediaId]
                     if (localEntry == null) {
-                        LibraryStore.save(
-                            context,
-                            remoteEntry.toLibraryEntry(localType, scoreFormat)
-                        )
+                        LibraryStore.save(context, remoteEntry.toLibraryEntry(localType, scoreFormat))
                         imported++
                     } else {
+                        val baseRemoteTime = localEntry.remoteUpdatedAt
+                        val localChanged = localEntry.updatedAt > baseRemoteTime * 1000L
+                        val remoteChanged = remoteEntry.updatedAt > baseRemoteTime
                         val localTime = localEntry.updatedAt
                         val remoteTime = remoteEntry.updatedAt * 1000L
                         when {
-                            remoteTime > localTime -> {
-                                LibraryStore.save(
-                                    context,
-                                    remoteEntry.toLibraryEntry(localType, scoreFormat, localEntry.savedAt)
-                                )
+                            !localChanged && remoteChanged -> {
+                                LibraryStore.save(context, remoteEntry.toLibraryEntry(localType, scoreFormat, localEntry.savedAt))
                                 imported++
-                                conflicts++
                             }
-                            localTime > remoteTime -> {
-                                val serverUpdatedAt = saveEntry(client, token, localEntry, scoreFormat)
-                                markSyncedIfUnchanged(localType, localEntry, serverUpdatedAt)
+                            localChanged && !remoteChanged -> {
+                                val saved = saveEntry(client, token, localEntry, scoreFormat)
+                                markSyncedIfUnchanged(localType, localEntry, saved)
                                 uploaded++
+                            }
+                            localChanged && remoteChanged -> {
+                                // Both sides changed since the last confirmed remote
+                                // revision. Keep the newer timestamp, and report the
+                                // collision instead of silently mislabelling it.
+                                conflicts++
+                                if (localTime >= remoteTime) {
+                                    val saved = saveEntry(client, token, localEntry, scoreFormat)
+                                    markSyncedIfUnchanged(localType, localEntry, saved)
+                                    uploaded++
+                                } else {
+                                    LibraryStore.save(context, remoteEntry.toLibraryEntry(localType, scoreFormat, localEntry.savedAt))
+                                    imported++
+                                }
                             }
                         }
                     }
@@ -158,8 +115,8 @@ class AniListSyncRepository(private val context: Context) {
 
                 // Local AniList entries absent remotely are new local additions.
                 localEntries.filter { entry -> entry.providerId.toInt() !in remoteByMediaId.keys }.forEach { entry ->
-                    val serverUpdatedAt = saveEntry(client, token, entry, scoreFormat)
-                    markSyncedIfUnchanged(localType, entry, serverUpdatedAt)
+                    val saved = saveEntry(client, token, entry, scoreFormat)
+                    markSyncedIfUnchanged(localType, entry, saved)
                     uploaded++
                 }
 
@@ -200,12 +157,12 @@ class AniListSyncRepository(private val context: Context) {
      * second-resolution timestamp and the same item is uploaded on every sync.
      * Do not replace a local edit made while the network request was running.
      */
-    private fun markSyncedIfUnchanged(localType: String, snapshot: LibraryEntry, serverUpdatedAt: Long) {
+    private fun markSyncedIfUnchanged(localType: String, snapshot: LibraryEntry, saved: AniSyncSavedEntry) {
         val current = LibraryStore.entries(context, localType).firstOrNull {
             it.provider.equals("AniList", ignoreCase = true) && it.providerId == snapshot.providerId
         } ?: return
         if (current.updatedAt == snapshot.updatedAt) {
-            LibraryStore.save(context, current.copy(updatedAt = serverUpdatedAt * 1000L))
+            LibraryStore.save(context, current.copy(updatedAt = saved.updatedAt * 1000L, remoteUpdatedAt = saved.updatedAt, lastSyncedAt = System.currentTimeMillis(), anilistEntryId = saved.id))
         }
     }
 
@@ -232,7 +189,7 @@ class AniListSyncRepository(private val context: Context) {
         token: String,
         entry: LibraryEntry,
         scoreFormat: String
-    ): Long {
+    ): AniSyncSavedEntry {
         val mediaId = entry.providerId.toIntOrNull()
             ?: throw IllegalStateException("Invalid AniList media ID for ${entry.title}.")
         val score = entry.score?.let { value ->
@@ -308,7 +265,7 @@ class AniListSyncRepository(private val context: Context) {
         if (saved.id <= 0 || saved.updatedAt <= 0L) {
             throw IllegalStateException("AniList returned an incomplete save confirmation for ${entry.title}.")
         }
-        return saved.updatedAt
+        return saved
     }
 
     private suspend fun fetchEntries(
