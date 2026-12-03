@@ -347,8 +347,8 @@ class AniListSyncRepository(private val context: Context) {
             put("private", entry.isPrivate)
             put("hiddenFromStatusLists", entry.hiddenFromStatusLists)
             put("notes", entry.notes?.let { JsonPrimitive(it) } ?: JsonNull)
-            put("customLists", JsonArray(customLists.map(::JsonPrimitive)))
-            put("advancedScores", JsonArray(advancedScores.map(::JsonPrimitive)))
+            put("customLists", JsonArray(customLists.map { JsonPrimitive(it) }))
+            put("advancedScores", JsonArray(advancedScores.map { JsonPrimitive(it) }))
             put("startedAt", entry.startedAtYear?.let { year ->
                 buildJsonObject {
                     put("year", year)
