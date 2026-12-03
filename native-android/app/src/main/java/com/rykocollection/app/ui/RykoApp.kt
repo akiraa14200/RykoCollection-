@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -75,6 +76,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -469,17 +471,25 @@ private fun NativeHome(
         }
     }
 
-    // Trailer discovery runs separately, so it cannot hold up the first Home screen.
-    LaunchedEffect(mangaMode, catalogueProvider) {
-        videos = emptyList()
+    val homeListState = rememberLazyListState()
+    var videosRequested by remember(mangaMode, catalogueProvider) { mutableStateOf(false) }
+    LaunchedEffect(homeListState, mangaMode, catalogueProvider) {
         if (!mangaMode && catalogueProvider == CatalogueProvider.ANILIST) {
-            val trailerRepository = AniListRepository()
-            try {
-                videos = trailerRepository.popularVideoTrailers()
-            } catch (t: Throwable) {
-                if (t is kotlinx.coroutines.CancellationException) throw t
-            } finally {
-                trailerRepository.close()
+            snapshotFlow {
+                val layout = homeListState.layoutInfo
+                layout.visibleItemsInfo.lastOrNull()?.index to layout.totalItemsCount
+            }.collect { (lastVisible, totalItems) ->
+                if (!videosRequested && lastVisible != null && totalItems > 0 && lastVisible >= totalItems - 2) {
+                    videosRequested = true
+                    val trailerRepository = AniListRepository()
+                    try {
+                        videos = trailerRepository.popularVideoTrailers()
+                    } catch (t: Throwable) {
+                        if (t is kotlinx.coroutines.CancellationException) throw t
+                    } finally {
+                        trailerRepository.close()
+                    }
+                }
             }
         }
     }
@@ -495,7 +505,8 @@ private fun NativeHome(
 
     val slides = featured.take(5)
     LazyColumn(
-        Modifier.fillMaxSize().background(
+        state = homeListState,
+        modifier = Modifier.fillMaxSize().background(
             Brush.verticalGradient(listOf(Color(0xFF090D12), Color(0xFF08090D), Color.Black), endY = 1500f)
         ),
         contentPadding = PaddingValues(top = 109.dp, bottom = 144.dp),
@@ -565,7 +576,7 @@ private fun NativeHome(
                     if (selectedGenre != "All") TextButton(onClick = { selectedGenre = "All"; shownCounts = shownCounts.mapValues { 6 } }) { Text("Clear", color = Color(0xFF8DE7D7), fontSize = 11.sp) }
                 }
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    items(genres) { genre ->
+                    items(genres, key = { it }, contentType = { "genre-chip" }) { genre ->
                         FilterChip(selected = selectedGenre == genre, onClick = { selectedGenre = genre; shownCounts = shownCounts.mapValues { 6 } },
                             label = { Text(genre, fontSize = 10.sp) },
                             colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
@@ -577,7 +588,6 @@ private fun NativeHome(
         }
 
         categories.forEach { category ->
-            val allItems = categoryLists[category].orEmpty()
             val genreItems = filteredCategories[category].orEmpty()
             val shown = genreItems.take(shownCounts[category] ?: 6)
             item(key = "section_${category}_header") {
@@ -669,7 +679,7 @@ private fun NativeHome(
                 Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
                     HomeSectionTitle("Watch trailers", "OFFICIAL YOUTUBE VIDEOS")
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        items(videos, key = { it.id }) { media ->
+                        items(videos, key = { it.id }, contentType = { "home-trailer" }) { media ->
                             Column(Modifier.width(292.dp).clip(RoundedCornerShape(17.dp)).rykoGlass(17.dp, Color(0xFF182027), 0.3f)
                                 .clickable {
                                     val trailerId = media.trailer?.id ?: return@clickable
