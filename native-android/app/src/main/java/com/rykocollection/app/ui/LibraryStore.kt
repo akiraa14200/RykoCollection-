@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.compose.runtime.mutableIntStateOf
 import com.rykocollection.app.data.LibraryDatabase
 import com.rykocollection.app.data.LibraryEntryEntity
+import com.rykocollection.app.data.AniListDeletionEntity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -183,6 +184,9 @@ object LibraryStore {
     fun remove(context: Context, type: String, id: Int, provider: String = "AniList") {
         check(initialized) { "LibraryStore.initialize must complete before the Library is modified." }
         val providerId = id.toString()
+        val removed = cachedEntries.firstOrNull {
+            it.type == type && it.provider.equals(provider, true) && it.providerId == providerId
+        }
         cachedEntries = cachedEntries.filterNot {
             it.type == type && it.provider.equals(provider, true) && it.providerId == providerId
         }
@@ -190,8 +194,22 @@ object LibraryStore {
         val appContext = context.applicationContext
         persistenceScope.launch {
             runCatching {
-                LibraryDatabase.get(appContext).libraryEntryDao().delete(type, provider, providerId)
-            }.onFailure { Log.e(TAG, "Could not delete a library entry from Room.", it) }
+                val database = LibraryDatabase.get(appContext)
+                // Keep a durable tombstone before deleting the local row. AniList
+                // removals are sent only during a later authenticated sync.
+                if (removed != null && removed.provider.equals("AniList", true)) {
+                    database.aniListDeletionDao().enqueue(
+                        AniListDeletionEntity(
+                            mediaType = type,
+                            provider = removed.provider,
+                            providerId = removed.providerId,
+                            anilistEntryId = removed.anilistEntryId,
+                            queuedAt = System.currentTimeMillis()
+                        )
+                    )
+                }
+                database.libraryEntryDao().delete(type, provider, providerId)
+            }.onFailure { Log.e(TAG, "Could not persist a library deletion.", it) }
         }
     }
 
