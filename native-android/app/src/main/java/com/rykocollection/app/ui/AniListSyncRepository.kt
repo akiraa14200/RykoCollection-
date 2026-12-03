@@ -397,7 +397,7 @@ class AniListSyncRepository(private val context: Context) {
             }
         """.trimIndent()
         val variables = buildJsonObject {
-            put("entryId", entry.anilistEntryId?.let { JsonPrimitive(it) } ?: JsonNull)
+            put("entryId", entry.anilistEntryId?.let(::JsonPrimitive) ?: JsonNull)
             put("mediaId", mediaId)
             put("status", statusToAni(entry.status))
             put("score", score)
@@ -586,6 +586,7 @@ class AniListSyncRepository(private val context: Context) {
             }
         """.trimIndent()
         val variables = buildJsonObject {
+            put("entryId", entry.anilistEntryId?.let { JsonPrimitive(it) } ?: JsonNull)
             put("mediaId", mediaId)
             put("status", statusToAni(entry.status))
             put("score", score)
