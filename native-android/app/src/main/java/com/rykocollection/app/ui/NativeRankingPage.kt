@@ -148,6 +148,23 @@ private fun TenraiRankingContent() {
             if (visibleRows.isEmpty()) {
                 item { Text("No titles match your search.", color = RankMuted, modifier = Modifier.fillMaxWidth().padding(24.dp)) }
             } else {
+                if (search.isBlank() && visibleRows.size >= 3) {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Text("TOP THREE", color = RankAccent, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                                visibleRows.take(3).forEachIndexed { index, entry ->
+                                    Column(Modifier.weight(1f).clip(RoundedCornerShape(15.dp)).background(Color(0xFF191820)).padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text("#${index + 1}", color = if (index == 0) Color(0xFFFFD77A) else RankAccent, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                                        AsyncImage(model = entry.coverImage?.url, contentDescription = entry.title.display, modifier = Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(9.dp)))
+                                        Text(entry.title.display, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Text(entry.averageScore?.let { String.format("%.1f", it / 10f) } ?: "—", color = RankAccent, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 items(visibleRows, key = { it.id }) { row ->
                     MalRankCard(row = row, rank = rows.indexOfFirst { it.id == row.id } + 1)
                 }
