@@ -421,6 +421,7 @@ private fun NativeHome(
     mangaMode: Boolean,
     catalogueProvider: CatalogueProvider,
     hazeState: HazeState,
+    isActive: Boolean = true,
     onEntry: (Int, String) -> Unit,
     onDiscover: () -> Unit
 ) {
@@ -506,7 +507,8 @@ private fun NativeHome(
 
     val homeListState = rememberLazyListState()
     var videosRequested by remember(mangaMode, catalogueProvider) { mutableStateOf(false) }
-    LaunchedEffect(homeListState, mangaMode, catalogueProvider) {
+    LaunchedEffect(homeListState, mangaMode, catalogueProvider, isActive) {
+        if (!isActive || mangaMode || catalogueProvider != CatalogueProvider.ANILIST) return@LaunchedEffect
         if (!mangaMode && catalogueProvider == CatalogueProvider.ANILIST) {
             snapshotFlow {
                 val layout = homeListState.layoutInfo
@@ -539,7 +541,7 @@ private fun NativeHome(
     val slides = featured.take(5)
     LazyColumn(
         state = homeListState,
-        modifier = Modifier.fillMaxSize().hazeSource(hazeState).background(
+        modifier = Modifier.fillMaxSize().then(if (isActive) Modifier.hazeSource(hazeState) else Modifier).background(
             Brush.verticalGradient(listOf(Color(0xFF090D12), Color(0xFF08090D), Color.Black), endY = 1500f)
         ),
         contentPadding = PaddingValues(top = 109.dp, bottom = 144.dp),
@@ -548,10 +550,11 @@ private fun NativeHome(
         if (slides.isNotEmpty()) {
             item(key = "home_featured_carousel", contentType = "home-featured") {
                 val pagerState = rememberPagerState(pageCount = { slides.size })
-                LaunchedEffect(slides.size, mangaMode, catalogueProvider) {
-                    if (slides.size > 1) while (true) {
+                LaunchedEffect(slides.size, mangaMode, catalogueProvider, isActive) {
+                    if (!isActive || slides.size <= 1) return@LaunchedEffect
+                    while (isActive) {
                         kotlinx.coroutines.delay(5200)
-                        pagerState.animateScrollToPage((pagerState.currentPage + 1) % slides.size)
+                        if (isActive) pagerState.animateScrollToPage((pagerState.currentPage + 1) % slides.size)
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -954,7 +957,7 @@ private fun saveSearchHistory(context: Context, key: String, value: String) {
 }
 
 @Composable
-private fun BrowsePage(mangaMode: Boolean, catalogueProvider: CatalogueProvider, onEntry: (Int, String) -> Unit) {
+private fun BrowsePage(mangaMode: Boolean, catalogueProvider: CatalogueProvider, isActive: Boolean = true, onEntry: (Int, String) -> Unit) {
     val context = LocalContext.current
     val historyKey = if (mangaMode) "browse_manga" else "browse_anime"
     var search by remember(mangaMode) { mutableStateOf("") }
@@ -993,19 +996,21 @@ private fun BrowsePage(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
             loading = false
         }
     }
-    val visible = catalogue.filter { media ->
-        (format == "All" || media.format.equals(format, true)) &&
-        (status == "All" || media.status.equals(status, true)) &&
-        (genre == "All" || media.genres.any { it.equals(genre, true) })
-    }.let { list -> when (sort) {
-        "Score" -> list.sortedByDescending { it.averageScore ?: 0 }
-        "Newest" -> list.sortedByDescending { it.seasonYear ?: 0 }
-        "Title" -> list.sortedBy { it.title.display.lowercase() }
-        else -> list.sortedByDescending { it.averageScore ?: 0 }
-    } }
+    val visible = remember(catalogue, format, status, genre, sort) {
+        catalogue.filter { media ->
+            (format == "All" || media.format.equals(format, true)) &&
+            (status == "All" || media.status.equals(status, true)) &&
+            (genre == "All" || media.genres.any { it.equals(genre, true) })
+        }.let { list -> when (sort) {
+            "Score" -> list.sortedByDescending { it.averageScore ?: 0 }
+            "Newest" -> list.sortedByDescending { it.seasonYear ?: 0 }
+            "Title" -> list.sortedBy { it.title.display.lowercase() }
+            else -> list.sortedByDescending { it.averageScore ?: 0 }
+        } }
+    }
     Box(Modifier.fillMaxSize()) {
             LazyColumn(
-                Modifier.fillMaxSize().hazeSource(LocalRykoHazeState.current ?: error("Browse HazeState is missing")).background(Color.Black)
+                Modifier.fillMaxSize().then(LocalRykoHazeState.current?.takeIf { isActive }?.let { Modifier.hazeSource(it) } ?: Modifier).background(Color.Black)
                     .padding(horizontal = 16.dp),
                 // Reserve space for the overlay search surface; list content scrolls beneath it.
                 contentPadding = PaddingValues(top = 84.dp, bottom = 144.dp)
