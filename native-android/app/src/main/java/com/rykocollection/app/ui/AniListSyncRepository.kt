@@ -123,7 +123,10 @@ class AniListSyncRepository(private val context: Context) {
     suspend fun resolveConflict(conflictId: Long, keepLocal: Boolean): Boolean {
         val dao = LibraryDatabase.get(context).aniListSyncConflictDao()
         val conflict = dao.pending().firstOrNull { it.id == conflictId } ?: return false
-        val local = Json.decodeFromString<LibraryEntry>(conflict.localSnapshotJson)
+        val savedLocalSnapshot = Json.decodeFromString<LibraryEntry>(conflict.localSnapshotJson)
+        val local = LibraryStore.entries(context, conflict.mediaType).firstOrNull {
+            it.provider.equals(conflict.provider, true) && it.providerId == conflict.providerId
+        } ?: savedLocalSnapshot
         if (keepLocal) {
             val token = AniListAuthStore.token(context) ?: throw IllegalStateException("Connect AniList before resolving conflicts.")
             val client = newClient()
