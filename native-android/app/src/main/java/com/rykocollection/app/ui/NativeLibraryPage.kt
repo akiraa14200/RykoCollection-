@@ -37,7 +37,7 @@ private val LibraryAccent = Color(0xFFA99BFF)
 private val LibraryMuted = Color(0xFFAAA8B5)
 
 @Composable
-fun NativeLibraryPage(refreshToken: Int = 0, onOpenEntry: (LibraryEntry) -> Unit = {}) {
+fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEntry: (LibraryEntry) -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val storeRevision = LibraryStore.revision.intValue
@@ -62,14 +62,16 @@ fun NativeLibraryPage(refreshToken: Int = 0, onOpenEntry: (LibraryEntry) -> Unit
         if (mediaType == "Videos") emptyList() else LibraryStore.entries(context, mediaType)
     }
     val hasCustomOrder = mediaType != "Videos" && LibraryStore.hasCustomOrder(context, mediaType)
-    val filtered = allEntries
-        .filter { selectedStatus == "All" || it.status == selectedStatus }
-        .filter { search.isBlank() || it.title.contains(search, ignoreCase = true) || it.format.contains(search, ignoreCase = true) }
-        .let {
-            if (hasCustomOrder || reorderMode) it
-            else if (newestFirst) it.sortedByDescending(LibraryEntry::savedAt)
-            else it.sortedBy { entry -> entry.title.lowercase() }
-        }
+    val filtered = remember(allEntries, selectedStatus, search, hasCustomOrder, reorderMode, newestFirst) {
+        allEntries
+            .filter { selectedStatus == "All" || it.status == selectedStatus }
+            .filter { search.isBlank() || it.title.contains(search, ignoreCase = true) || it.format.contains(search, ignoreCase = true) }
+            .let {
+                if (hasCustomOrder || reorderMode) it
+                else if (newestFirst) it.sortedByDescending(LibraryEntry::savedAt)
+                else it.sortedBy { entry -> entry.title.lowercase() }
+            }
+    }
 
     Column(Modifier.fillMaxSize().background(LibraryBg)) {
         Column(
@@ -142,6 +144,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, onOpenEntry: (LibraryEntry) -> Unit
         when (mediaType) {
             "Videos" -> NativeLibraryVideos(
                 refreshToken = refreshToken,
+                isActive = isActive,
                 searchQuery = search,
                 formatFilter = selectedStatus,
                 modifier = Modifier.weight(1f)
