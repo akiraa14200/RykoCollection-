@@ -229,7 +229,7 @@ fun AniListAccountSection() {
                     }
                 } else {
                     Button(onClick = {
-                        val url = "https://anilist.co/api/v2/oauth/authorize?client_id=${Uri.encode(BuildConfig.ANILIST_CLIENT_ID)}&response_type=token"
+                        val url = "https://anilist.co/api/v2/oauth/authorize?client_id=${Uri.encode(BuildConfig.ANILIST_CLIENT_ID)}&redirect_uri=${Uri.encode(ANI_CALLBACK)}&response_type=token"
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                     }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AniAccent, contentColor = Color(0xFF17151F))) {
                         Text("Connect AniList", fontWeight = FontWeight.Bold)
