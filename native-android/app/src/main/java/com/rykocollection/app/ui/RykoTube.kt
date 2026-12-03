@@ -347,18 +347,20 @@ fun NativeRykoTube(isActive: Boolean = true) {
             else -> 0
         }
     }
-    val filtered = videos.filter { video ->
-        val formatMatches = when (selectedFormat) {
-            "TV" -> video.titleFormat.equals("TV", true) || video.titleFormat.equals("TV_SHORT", true)
-            "Movies" -> video.titleFormat.equals("MOVIE", true)
-            "Specials" -> video.titleFormat in setOf("OVA", "ONA", "SPECIAL")
-            else -> true
+    val filtered = remember(videos, selectedFormat, query, libraryEntries) {
+        videos.filter { video ->
+            val formatMatches = when (selectedFormat) {
+                "TV" -> video.titleFormat.equals("TV", true) || video.titleFormat.equals("TV_SHORT", true)
+                "Movies" -> video.titleFormat.equals("MOVIE", true)
+                "Specials" -> video.titleFormat in setOf("OVA", "ONA", "SPECIAL")
+                else -> true
+            }
+            val textMatches = query.isBlank() || relevance(video) > 0
+            formatMatches && textMatches
+        }.let { matches ->
+            if (query.isNotBlank()) matches.sortedByDescending(::relevance)
+            else rankMainFeed(matches, libraryEntries, context)
         }
-        val textMatches = query.isBlank() || relevance(video) > 0
-        formatMatches && textMatches
-    }.let { matches ->
-        if (query.isNotBlank()) matches.sortedByDescending(::relevance)
-        else rankMainFeed(matches, libraryEntries, context)
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
