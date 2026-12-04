@@ -63,7 +63,8 @@ object AniListSyncScheduler {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
-        // Android WorkManager's minimum supported periodic interval is 15 minutes.\n        val request = PeriodicWorkRequestBuilder<AniListSyncWorker>(15, TimeUnit.MINUTES)
+        // Android WorkManager's minimum supported periodic interval is 15 minutes.
+        val request = PeriodicWorkRequestBuilder<AniListSyncWorker>(15, TimeUnit.MINUTES)
             .setConstraints(constraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.MINUTES)
             .build()
