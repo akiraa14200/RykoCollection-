@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +47,7 @@ private val LibraryBg = Color(0xFF08080B)
 private val LibraryAccent = Color(0xFFA99BFF)
 private val LibraryMuted = Color(0xFFAAA8B5)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEntry: (LibraryEntry) -> Unit = {}) {
     val context = LocalContext.current
@@ -152,7 +154,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
     val hasCustomOrder = mediaType != "Videos" && LibraryStore.hasCustomOrder(context, mediaType)
     val sortOptions = listOf("Recently updated", "Recently added", "Title A–Z", "Highest score", "Most progress") +
         if (hasCustomOrder) listOf("Custom order") else emptyList()
-    val filtered = remember(allEntries, selectedStatus, search, hasCustomOrder, reorderMode, sortMode) {
+    val filtered = remember(allEntries, selectedStatus, search, hasCustomOrder, reorderMode, sortMode, favouritesOnly, selectedGenre, minimumScore) {
         val matching = allEntries
             .filter { selectedStatus == "All" || it.status == selectedStatus }
             .filter { !favouritesOnly || it.customLists.any { (name, enabled) -> enabled && name.equals("Favourites", true) } }
