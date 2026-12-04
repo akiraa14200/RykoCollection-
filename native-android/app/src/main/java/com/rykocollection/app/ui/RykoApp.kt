@@ -1218,74 +1218,69 @@ private fun HomeAiringCard(
         else -> "IN ${countdownLabel(timeUntil)}"
     }
     val cardShape = RoundedCornerShape(19.dp)
-    Column(
+    Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp)
             .clip(cardShape)
             .background(Color(0xFF151C25))
             .border(1.dp, Color(0xFF293342), cardShape)
             .clickable(onClick = onOpen)
-            .padding(11.dp),
-        verticalArrangement = Arrangement.spacedBy(11.dp)
+            .padding(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(Modifier.width(78.dp).height(104.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF222D3A))) {
-                AsyncImage(
-                    model = airing.media.coverImage?.imageUrl,
-                    contentDescription = airing.media.title.display,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
-                Box(
-                    Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xDD080B10))))
-                        .padding(horizontal = 6.dp, vertical = 5.dp)
-                ) {
-                    Text("EP ${airing.episode}", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+        Box(Modifier.width(72.dp).height(96.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF222D3A))) {
+            AsyncImage(
+                model = airing.media.coverImage?.imageUrl,
+                contentDescription = airing.media.title.display,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+            Box(
+                Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xDD080B10))))
+                    .padding(horizontal = 6.dp, vertical = 5.dp)
+            ) {
+                Text("EP ${airing.episode}", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                airing.media.title.display,
+                color = Color(0xFFF7F7FB), fontSize = 14.sp,
+                fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.clip(RoundedCornerShape(7.dp)).background(Color(0xFF2B2545)).padding(horizontal = 6.dp, vertical = 4.dp)) {
+                    Text("EP ${airing.episode}", color = Color(0xFFC7BCFF), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                }
+                Box(Modifier.clip(RoundedCornerShape(7.dp)).background(if (timeUntil <= 0) Color(0xFF29313A) else Color(0xFF26351F)).padding(horizontal = 6.dp, vertical = 4.dp)) {
+                    Text(status, color = if (timeUntil <= 0) Color(0xFFB3BEC8) else Color(0xFFD5F89A), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text(
-                    airing.media.title.display,
-                    color = Color(0xFFF7F7FB), fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.clip(RoundedCornerShape(7.dp)).background(Color(0xFF2B2545)).padding(horizontal = 7.dp, vertical = 4.dp)) {
-                        Text("EPISODE ${airing.episode}", color = Color(0xFFC7BCFF), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Box(Modifier.clip(RoundedCornerShape(7.dp)).background(if (timeUntil <= 0) Color(0xFF29313A) else Color(0xFF26351F)).padding(horizontal = 7.dp, vertical = 4.dp)) {
-                        Text(status, color = if (timeUntil <= 0) Color(0xFFB3BEC8) else Color(0xFFD5F89A), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("◷", color = Color(0xFFA99BFF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Text(localTime, color = Color(0xFFD5DCE5), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    if (timeUntil > 0) {
-                        Text("· ${countdownLabel(timeUntil)}", color = Color(0xFF9DAAB5), fontSize = 10.sp)
-                    }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("◷", color = Color(0xFFA99BFF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(localTime, color = Color(0xFFD5DCE5), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                if (timeUntil > 0) {
+                    Text("· ${countdownLabel(timeUntil)}", color = Color(0xFF9DAAB5), fontSize = 9.sp, maxLines = 1)
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        Column(Modifier.width(94.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Box(
-                Modifier.weight(1f).height(39.dp).clip(RoundedCornerShape(12.dp))
+                Modifier.fillMaxWidth().height(41.dp).clip(RoundedCornerShape(11.dp))
                     .background(if (followed) Color(0xFF332B54) else Color(0xFFA99BFF))
-                    .border(1.dp, if (followed) Color(0xFF9B8BEF) else Color(0xFFA99BFF), RoundedCornerShape(12.dp))
+                    .border(1.dp, if (followed) Color(0xFF9B8BEF) else Color(0xFFA99BFF), RoundedCornerShape(11.dp))
                     .clickable(onClick = onFollow),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    if (followed) "✓  FOLLOWING" else "+  FOLLOW",
+                    if (followed) "✓ FOLLOWING" else "+ FOLLOW",
                     color = if (followed) Color(0xFFD8D0FF) else Color(0xFF171322),
-                    fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.35.sp
+                    fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.1.sp, maxLines = 1
                 )
             }
             Box(
-                Modifier.weight(1f).height(39.dp).clip(RoundedCornerShape(12.dp))
+                Modifier.fillMaxWidth().height(41.dp).clip(RoundedCornerShape(11.dp))
                     .background(
                         when {
                             timeUntil <= 0 -> Color(0xFF252D35)
@@ -1300,24 +1295,36 @@ private fun HomeAiringCard(
                             reminderSet -> Color(0xFF8DBB50)
                             else -> Color(0xFFD1F27A)
                         },
-                        RoundedCornerShape(12.dp)
+                        RoundedCornerShape(11.dp)
                     )
                     .clickable(enabled = timeUntil > 0, onClick = onReminder),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    when {
-                        timeUntil <= 0 -> "ALREADY AIRED"
-                        reminderSet -> "✓  REMINDER ON"
-                        else -> "♧  REMIND ME"
-                    },
-                    color = when {
-                        timeUntil <= 0 -> Color(0xFF8995A1)
-                        reminderSet -> Color(0xFFD9F5B2)
-                        else -> Color(0xFF18220D)
-                    },
-                    fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.25.sp
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(
+                        imageVector = androidx.compose.material.icons.Icons.Default.CalendarMonth,
+                        contentDescription = null,
+                        tint = when {
+                            timeUntil <= 0 -> Color(0xFF8995A1)
+                            reminderSet -> Color(0xFFD9F5B2)
+                            else -> Color(0xFF18220D)
+                        },
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        when {
+                            timeUntil <= 0 -> "AIRED"
+                            reminderSet -> "ON"
+                            else -> "REMIND"
+                        },
+                        color = when {
+                            timeUntil <= 0 -> Color(0xFF8995A1)
+                            reminderSet -> Color(0xFFD9F5B2)
+                            else -> Color(0xFF18220D)
+                        },
+                        fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.1.sp, maxLines = 1
+                    )
+                }
             }
         }
     }
