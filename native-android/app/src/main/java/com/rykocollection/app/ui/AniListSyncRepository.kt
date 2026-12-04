@@ -147,10 +147,8 @@ class AniListSyncRepository(private val context: Context) {
                 val viewer = fetchViewer(client, token)
                 val options = viewer.mediaListOptions
                 val listOptions = if (local.type == "Anime") options?.animeList else options?.mangaList
-                val refreshed = saveEntryAndRefresh(
-                    client, token, viewer.id, local, options?.scoreFormat ?: local.scoreFormat, listOptions
-                )
-                if (!markSyncedIfUnchanged(local.type, local, refreshed, options?.scoreFormat ?: local.scoreFormat)) {
+                val saved = saveEntry(client, token, local, options?.scoreFormat ?: local.scoreFormat, listOptions)
+                if (!markSyncedIfUnchanged(local.type, local, saved)) {
                     throw IllegalStateException("The local entry changed while resolving. The conflict has been kept.")
                 }
             } finally { client.close() }
@@ -250,9 +248,7 @@ class AniListSyncRepository(private val context: Context) {
                                 imported++
                             }
                             AniListSyncDecision.UPLOAD_LOCAL -> {
-                                val refreshed = saveEntryAndRefresh(
-                                    client, token, viewer.id, localEntry, scoreFormat, listOptions
-                                )
+                                val refreshed = saveEntryAndRefresh(client, token, viewer.id, localEntry, scoreFormat, listOptions)
                                 markSyncedIfUnchanged(localType, localEntry, refreshed, scoreFormat)
                                 uploaded++
                             }
@@ -275,9 +271,7 @@ class AniListSyncRepository(private val context: Context) {
 
                 // Local additions are uploaded; non-AniList providers are excluded above.
                 localEntries.filter { it.providerId.toInt() !in remoteByMediaId.keys && (it.type + ":" + it.provider + ":" + it.providerId) !in unresolvedKeys }.forEach { entry ->
-                    val refreshed = saveEntryAndRefresh(
-                        client, token, viewer.id, entry, scoreFormat, listOptions
-                    )
+                    val refreshed = saveEntryAndRefresh(client, token, viewer.id, entry, scoreFormat, listOptions)
                     markSyncedIfUnchanged(localType, entry, refreshed, scoreFormat)
                     uploaded++
                 }
@@ -324,27 +318,6 @@ class AniListSyncRepository(private val context: Context) {
             ?: throw IllegalStateException("AniList account could not be verified.")
     }
 
-    /**
-     * AniList is the canonical source for an entry after a successful mutation.
-     * Re-query it by (userId, mediaId), as Otraku does, instead of assuming the
-     * mutation response contains the complete saved list entry.
-     */
-    private suspend fun saveEntryAndRefresh(
-        client: HttpClient,
-        token: String,
-        userId: Int,
-        entry: LibraryEntry,
-        scoreFormat: String,
-        listOptions: AniSyncListTypeOptions?
-    ): AniSyncEntry {
-        val mutationResult = saveEntry(client, token, entry, scoreFormat, listOptions)
-        val refreshed = fetchEntry(client, token, userId, entry.providerId.toInt())
-        if (refreshed.id != mutationResult.id || refreshed.updatedAt < mutationResult.updatedAt) {
-            throw IllegalStateException("AniList returned an inconsistent refreshed entry for ${entry.title}.")
-        }
-        return refreshed
-    }
-
     private fun markSyncedIfUnchanged(
         localType: String,
         snapshot: LibraryEntry,
@@ -364,6 +337,25 @@ class AniListSyncRepository(private val context: Context) {
         return true
     }
 
+    /**
+     * Save first, then re-fetch the canonical AniList entry before updating Room.
+     */
+    private suspend fun saveEntryAndRefresh(
+        client: HttpClient,
+        token: String,
+        userId: Int,
+        entry: LibraryEntry,
+        scoreFormat: String,
+        listOptions: AniSyncListTypeOptions?
+    ): AniSyncEntry {
+        val saved = saveEntry(client, token, entry, scoreFormat, listOptions)
+        val refreshed = fetchEntry(client, token, userId, entry.providerId.toInt())
+        if (refreshed.id != saved.id || refreshed.updatedAt < saved.updatedAt) {
+            throw IllegalStateException("AniList returned an inconsistent refreshed entry for ${entry.title}.")
+        }
+        return refreshed
+    }
+
     private suspend fun fetchEntry(
         client: HttpClient,
         token: String,
@@ -371,26 +363,7 @@ class AniListSyncRepository(private val context: Context) {
         mediaId: Int
     ): AniSyncEntry {
         val query = """
-            query(${'$'}userId: Int!, ${'$'}mediaId: Int!) {
-              MediaList(userId: ${'$'}userId, mediaId: ${'$'}mediaId) {
-                id mediaId status score advancedScores progress progressVolumes repeat private
-                hiddenFromStatusLists priority notes customLists updatedAt
-                startedAt { year month day } completedAt { year month day }
-                media {
-                  id type title { english romaji native }
-                  coverImage { large extraLarge } format episodes chapters genres
-                }
-              }
-            }
-        """.trimIndent()
-        val variables = buildJsonObject {
-            put("userId", userId)
-            put("mediaId", mediaId)
-        }
-        return request(client, token, query, variables).data?.MediaList
-            ?: throw IllegalStateException("AniList did not return the saved entry for media $mediaId.")
-    }
-    private suspend fun deleteEntry(client: HttpClient, token: String, entryId: Int) {
+            query(${'    private suspend fun deleteEntry(client: HttpClient, token: String, entryId: Int) {
         val mutation = """
             mutation(${'$'}id: Int!) {
               DeleteMediaListEntry(id: ${'$'}id) { deleted }
@@ -620,9 +593,7 @@ class AniListSyncRepository(private val context: Context) {
         }.coerceIn(0.0, 100.0)
     }
 }
-}userId: Int!, ${'
-
-    private suspend fun deleteEntry(client: HttpClient, token: String, entryId: Int) {
+}userId: Int!, ${'    private suspend fun deleteEntry(client: HttpClient, token: String, entryId: Int) {
         val mutation = """
             mutation(${'$'}id: Int!) {
               DeleteMediaListEntry(id: ${'$'}id) { deleted }
@@ -853,9 +824,7 @@ class AniListSyncRepository(private val context: Context) {
     }
 }
 }mediaId: Int!) {
-              MediaList(userId: ${'
-
-    private suspend fun deleteEntry(client: HttpClient, token: String, entryId: Int) {
+              MediaList(userId: ${'    private suspend fun deleteEntry(client: HttpClient, token: String, entryId: Int) {
         val mutation = """
             mutation(${'$'}id: Int!) {
               DeleteMediaListEntry(id: ${'$'}id) { deleted }
@@ -1085,9 +1054,7 @@ class AniListSyncRepository(private val context: Context) {
         }.coerceIn(0.0, 100.0)
     }
 }
-}userId, mediaId: ${'
-
-    private suspend fun deleteEntry(client: HttpClient, token: String, entryId: Int) {
+}userId, mediaId: ${'    private suspend fun deleteEntry(client: HttpClient, token: String, entryId: Int) {
         val mutation = """
             mutation(${'$'}id: Int!) {
               DeleteMediaListEntry(id: ${'$'}id) { deleted }
