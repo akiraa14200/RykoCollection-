@@ -1,6 +1,10 @@
 package com.rykocollection.app
 
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.result.contract.ActivityResultContracts
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -23,6 +27,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val notificationPermissionLauncher = registerForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            Log.i("RykoNotifications", "Notification permission granted: $granted")
+        }
         enableEdgeToEdge()
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
@@ -65,6 +74,19 @@ class MainActivity : ComponentActivity() {
                         initialMediaId = pendingAiringMediaId,
                         onNotificationHandled = { pendingAiringMediaId = null }
                     )
+                }
+            }
+
+            // Ask once on the first app launch (Android 13+). A denial never blocks app usage.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                window.decorView.post {
+                    val permissionPrefs = getSharedPreferences("ryko_notification_permission", MODE_PRIVATE)
+                    val alreadyAsked = permissionPrefs.getBoolean("asked_on_first_open", false)
+                    val alreadyGranted = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                    if (!alreadyAsked && !alreadyGranted) {
+                        permissionPrefs.edit().putBoolean("asked_on_first_open", true).apply()
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
                 }
             }
         }
