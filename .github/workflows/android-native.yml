@@ -9,7 +9,7 @@ on:
       - 'native-android/**'
       - '.github/workflows/android-native.yml'
 
-# Native build for the AniList-powered RykoTube integration.
+# Native build for the AniList-powered RykoTube integration and performance foundation.
 permissions:
   contents: read
 
