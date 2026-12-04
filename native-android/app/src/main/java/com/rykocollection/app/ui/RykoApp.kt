@@ -554,7 +554,7 @@ private fun NativeHome(
             featured = cached.featured
             shownCounts = categories.associateWith { 6 }
             loading = false
-            secondaryLoading = false
+            secondaryLoading = cached.categories.containsKey("New Releases").not()
         } else {
             categoryLists = emptyMap()
             featured = emptyList()
@@ -865,7 +865,7 @@ private fun NativeHome(
                 }
             }
             if (genreItems.isEmpty()) {
-                if (loading) {
+                if (secondaryLoading) {
                     item(key = "section_${category}_skeletons", contentType = "home-skeleton-row") {
                         HomeSkeletonRows(homeShimmerProgress)
                     }
