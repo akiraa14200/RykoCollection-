@@ -191,10 +191,12 @@ class AniListSyncRepository(private val context: Context) {
     private suspend fun importMyListLocked(): Int {
         val token = AniListAuthStore.token(context)
             ?: throw IllegalStateException("Connect your AniList account before importing your list.")
+        onProgress("Checking your connected AniList account…")
         LibraryStore.awaitPendingWrites()
         val client = newClient()
         try {
             val viewer = fetchViewer(client, token)
+            onProgress("Connected as @${viewer.name ?: "AniList user"} · Sending your entry…")
             val scoreFormat = viewer.mediaListOptions?.scoreFormat ?: "POINT_100"
             var importedOrUpdated = 0
             val unresolved = LibraryDatabase.get(context).aniListSyncConflictDao().pending().map { it.mediaType + ":" + it.provider + ":" + it.providerId }.toSet()
@@ -230,7 +232,10 @@ class AniListSyncRepository(private val context: Context) {
      * Performs a foreground, server-confirmed save. The caller must not mark an
      * entry as saved until this returns successfully.
      */
-    suspend fun saveEntryToAniList(entry: LibraryEntry): AniListSaveConfirmation = operationMutex.withLock {
+    suspend fun saveEntryToAniList(
+        entry: LibraryEntry,
+        onProgress: (String) -> Unit = {}
+    ): AniListSaveConfirmation = operationMutex.withLock {
         require(entry.provider.equals("AniList", true)) {
             "Open this title from the AniList catalogue before saving it."
         }
@@ -246,6 +251,7 @@ class AniListSyncRepository(private val context: Context) {
             val scoreFormat = viewer.mediaListOptions?.scoreFormat ?: entry.scoreFormat
             val listOptions = if (entry.type == "Manga") viewer.mediaListOptions?.mangaList
                 else viewer.mediaListOptions?.animeList
+            onProgress("Waiting for AniList to save and confirm the entry…")
             val refreshed = saveEntryAndRefresh(
                 client, token, viewer.id, entry.copy(scoreFormat = scoreFormat), scoreFormat, listOptions
             )
