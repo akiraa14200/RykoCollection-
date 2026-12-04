@@ -1110,9 +1110,9 @@ private fun AiringScheduleSection(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     val grouped = visibleEpisodes.groupBy { airing ->
                         val hour = Instant.ofEpochSecond(airing.airingAt).atZone(zone).hour
-                        when {
-                            hour < 12 -> "Morning"
-                            hour < 17 -> "Afterno                    listOf("Morning", "Afternoon", "Evening", "Night").forEach { period ->
+                        when { hour < 12 -> "Morning"; hour < 17 -> "Afternoon"; hour < 21 -> "Evening"; else -> "Night" }
+                    }
+                    listOf("Morning", "Afternoon", "Evening", "Night").forEach { period ->
                         val itemsForPeriod = grouped[period].orEmpty()
                         if (itemsForPeriod.isNotEmpty()) {
                             val expanded = period in expandedPeriods
@@ -1120,20 +1120,16 @@ private fun AiringScheduleSection(
                             val displayedItems = if (showAll) itemsForPeriod else itemsForPeriod.take(3)
                             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Row(
-                                    Modifier.fillMaxWidth().padding(horizontal = 17.dp)
-                                        .clip(RoundedCornerShape(9.dp)).clickable {
-                                            expandedPeriods = if (expanded) expandedPeriods - period else expandedPeriods + period
-                                        }.padding(vertical = 5.dp),
+                                    Modifier.fillMaxWidth().padding(horizontal = 17.dp).clip(RoundedCornerShape(9.dp))
+                                        .clickable { expandedPeriods = if (expanded) expandedPeriods - period else expandedPeriods + period }
+                                        .padding(vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(period.uppercase(), color = Color(0xFFA99BFF), fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                    Text(period.uppercase(), color = Color(0xFFA99BFF), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                                     Spacer(Modifier.width(7.dp))
                                     Text("${itemsForPeriod.size} episodes", color = Color(0xFF9DAAB5), fontSize = 10.sp)
                                     Spacer(Modifier.weight(1f))
-                                    Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                        contentDescription = if (expanded) "Collapse $period" else "Expand $period",
-                                        tint = Color(0xFF9DAAB5), modifier = Modifier.size(18.dp))
+                                    Text(if (expanded) "−" else "+", color = Color(0xFF9DAAB5), fontSize = 18.sp, fontWeight = FontWeight.Medium)
                                 }
                                 if (expanded) {
                                     displayedItems.forEach { airing ->
@@ -1141,13 +1137,10 @@ private fun AiringScheduleSection(
                                         HomeAiringCard(
                                             airing = airing, now = now, timeFormatter = dateFormatter,
                                             followed = airing.media.id in followedIds, reminderSet = key in reminderKeys,
-                                            onOpen = { onEntry(airing.media.id) },
-                                            onFollow = { onFollow(airing.media.id) },
+                                            onOpen = { onEntry(airing.media.id) }, onFollow = { onFollow(airing.media.id) },
                                             onReminder = {
                                                 val enable = key !in reminderKeys
-                                                if (enable && Build.VERSION.SDK_INT >= 33 &&
-                                                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                                                ) {
+                                                if (enable && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                                                     pendingReminder = airing
                                                     permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                                 } else onReminder(airing, enable)
@@ -1155,11 +1148,9 @@ private fun AiringScheduleSection(
                                         )
                                     }
                                     if (itemsForPeriod.size > 3) {
-                                        TextButton(onClick = {
-                                            showAllPeriods = if (showAll) showAllPeriods - period else showAllPeriods + period
-                                        }, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 3.dp)) {
-                                            Text(if (showAll) "Show less" else "Show all ${itemsForPeriod.size} episodes",
-                                                color = Color(0xFFA99BFF), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                        TextButton(onClick = { showAllPeriods = if (showAll) showAllPeriods - period else showAllPeriods + period },
+                                            modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 3.dp)) {
+                                            Text(if (showAll) "Show less" else "Show all ${itemsForPeriod.size} episodes", color = Color(0xFFA99BFF), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                         }
                                     }
                                 }
