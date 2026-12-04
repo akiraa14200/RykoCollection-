@@ -41,7 +41,7 @@ fun LibraryStatusDialog(
                 val active = status == selectedStatus
                 Row(Modifier.fillMaxWidth().rykoGlass(13.dp,
                     if (active) Color(0x554F466B) else Color(0x661D1D24),
-                    if (active) 0.52f else 0.28f).clickable { onSelect(status) }.padding(horizontal = 13.dp, vertical = 13.dp),
+                    if (active) 0.52f else 0.28f).clickable(enabled = !saving) { onSelect(status) }.padding(horizontal = 13.dp, vertical = 13.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(status, color = if (active) Color.White else Color(0xFFE5E3EC), fontSize = 13.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
