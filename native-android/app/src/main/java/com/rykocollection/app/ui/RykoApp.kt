@@ -110,6 +110,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import com.rykocollection.app.data.AppDataCache
 import com.rykocollection.app.data.AniListAiring
 import com.rykocollection.app.data.AiringFollowStore
 import com.rykocollection.app.data.AiringReminderScheduler
@@ -159,6 +160,11 @@ private object HomeMemoryCache {
     fun put(key: String, categories: Map<String, List<AniListMedia>>, featured: List<AniListMedia>) {
         snapshots[key] = HomeSnapshot(categories, featured, System.currentTimeMillis())
     }
+
+    @Synchronized
+    fun clear() {
+        snapshots.clear()
+    }
 }
 private enum class ExtraPage(val label: String) { TRENDING("Ryko Top Trending"), NEWS("Newsroom"), SETTINGS("Settings"), NOTIFICATIONS("Notifications") }
 
@@ -176,6 +182,7 @@ fun RykoApp(initialMediaId: Int? = null, onNotificationHandled: () -> Unit = {})
     var selectedEntryProvider by remember { mutableStateOf("AniList") }
     var showExitDialog by remember { mutableStateOf(false) }
     var libraryRefreshToken by remember { mutableStateOf(0) }
+    var homeRefreshToken by remember { mutableStateOf(0) }
 
     LaunchedEffect(initialMediaId) {
         if (initialMediaId != null && initialMediaId > 0) {
@@ -218,7 +225,7 @@ fun RykoApp(initialMediaId: Int? = null, onNotificationHandled: () -> Unit = {})
             if (visitedTabs.contains(MainTab.HOME)) {
                 Box(Modifier.fillMaxSize().rykoPageTransition(homeActive).zIndex(if (homeActive) 1f else -1f).then(if (homeActive) Modifier else Modifier.offset(x = 10000.dp))) {
                     CompositionLocalProvider(LocalRykoHazeState provides null) {
-                        Box(Modifier.fillMaxSize()) { NativeHome(mangaMode, catalogueProvider, hazeState, isActive = homeActive, onEntry = { id, provider -> selectedEntry = id; selectedEntryProvider = provider }, onDiscover = { tab = MainTab.BROWSE; if (!visitedTabs.contains(MainTab.BROWSE)) visitedTabs.add(MainTab.BROWSE) }, onLibrary = { tab = MainTab.LIBRARY; if (!visitedTabs.contains(MainTab.LIBRARY)) visitedTabs.add(MainTab.LIBRARY); libraryRefreshToken++ }) }
+                        Box(Modifier.fillMaxSize()) { NativeHome(mangaMode, catalogueProvider, hazeState, isActive = homeActive, refreshToken = homeRefreshToken, onEntry = { id, provider -> selectedEntry = id; selectedEntryProvider = provider }, onDiscover = { tab = MainTab.BROWSE; if (!visitedTabs.contains(MainTab.BROWSE)) visitedTabs.add(MainTab.BROWSE) }, onLibrary = { tab = MainTab.LIBRARY; if (!visitedTabs.contains(MainTab.LIBRARY)) visitedTabs.add(MainTab.LIBRARY); libraryRefreshToken++ }) }
                     }
                 }
             }
@@ -279,7 +286,7 @@ fun RykoApp(initialMediaId: Int? = null, onNotificationHandled: () -> Unit = {})
                         Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativeNewsroomPage() }
                     }
                     page == ExtraPage.SETTINGS -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
-                        Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); CatalogueSettingsPage(onProviderChanged = { catalogueProvider = it }) }
+                        Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); CatalogueSettingsPage(onProviderChanged = { catalogueProvider = it }, onCatalogueCacheCleared = { HomeMemoryCache.clear(); homeRefreshToken++ }) }
                     }
                     page == ExtraPage.NOTIFICATIONS -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
                         Column(Modifier.fillMaxSize()) {
@@ -474,6 +481,7 @@ private fun NativeHome(
     catalogueProvider: CatalogueProvider,
     hazeState: HazeState,
     isActive: Boolean = true,
+    refreshToken: Int = 0,
     onEntry: (Int, String) -> Unit,
     onDiscover: () -> Unit,
     onLibrary: () -> Unit
@@ -529,7 +537,7 @@ private fun NativeHome(
     }
 
     val homeCacheKey = "${catalogueProvider.name}_${if (mangaMode) "manga" else "anime"}"
-    LaunchedEffect(mangaMode, catalogueProvider, refreshKey) {
+    LaunchedEffect(mangaMode, catalogueProvider, refreshKey, refreshToken) {
         val cached = HomeMemoryCache.get(homeCacheKey)
         if (cached != null) {
             categoryLists = cached.categories
@@ -795,7 +803,7 @@ private fun NativeHome(
                     }
                     LazyRow(
                         state = railState,
-                        modifier = Modifier.fillMaxWidth().height(232.dp),
+                        modifier = Modifier.fillMaxWidth().height(252.dp),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.Top
@@ -1497,16 +1505,18 @@ private fun HomePortraitCard(media: AniListMedia, modifier: Modifier = Modifier,
         }
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 1.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
                 media.title.display,
-                color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                maxLines = 1, minLines = 1, overflow = TextOverflow.Ellipsis
+                color = Color.White, fontSize = 11.sp, lineHeight = 14.sp,
+                fontWeight = FontWeight.Bold, maxLines = 2, minLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
-                media.seasonYear?.toString() ?: "Year unknown",
-                color = Color(0xFF9DAAB5), fontSize = 10.sp,
+                listOfNotNull(media.format?.replace("_", " "), media.seasonYear?.toString())
+                    .joinToString(" · ").ifBlank { "Details unavailable" },
+                color = Color(0xFF9DAAB5), fontSize = 9.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }
