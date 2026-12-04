@@ -931,7 +931,7 @@ private fun NativeHome(
                     }
                     LazyRow(
                         state = railState,
-                        modifier = Modifier.fillMaxWidth().height(232.dp),
+                        modifier = Modifier.fillMaxWidth().height(252.dp),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.Top
