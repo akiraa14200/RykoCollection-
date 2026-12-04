@@ -675,7 +675,7 @@ private fun NativeHome(
                                     Text(media.title.display, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 27.sp)
                                     Text(media.description?.replace(Regex("<[^>]*>"), "")?.replace("&mdash;", "—").orEmpty().ifBlank { "A standout story selected for your next watch or read." },
                                         color = Color(0xFFE0E7EA), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp)
-                                    Text("EXPLORE TITLE  →", color = Color(0xFF8DE7D7), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+                                    Text("EXPLORE TITLE  →", color = Color(0xFFA99BFF), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
                                 }
                             }
                         }
@@ -763,14 +763,14 @@ private fun NativeHome(
                         Text("Filter by genre", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Text("Apply a genre across every category", color = Color(0xFF9DAAB5), fontSize = 10.sp)
                     }
-                    if (selectedGenre != "All") TextButton(onClick = { selectedGenre = "All"; shownCounts = shownCounts.mapValues { 6 } }) { Text("Clear", color = Color(0xFF8DE7D7), fontSize = 11.sp) }
+                    if (selectedGenre != "All") TextButton(onClick = { selectedGenre = "All"; shownCounts = shownCounts.mapValues { 6 } }) { Text("Clear", color = Color(0xFFA99BFF), fontSize = 11.sp) }
                 }
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     items(genres, key = { it }, contentType = { "genre-chip" }) { genre ->
                         FilterChip(selected = selectedGenre == genre, onClick = { selectedGenre = genre; shownCounts = shownCounts.mapValues { 6 } },
                             label = { Text(genre, fontSize = 10.sp) },
                             colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Color(0xFF8DE7D7), selectedLabelColor = Color(0xFF0C1516),
+                                selectedContainerColor = Color(0xFFA99BFF), selectedLabelColor = Color(0xFF0C1516),
                                 containerColor = Color(0xFF172027), labelColor = Color(0xFFD9E2E6)))
                     }
                 }
@@ -907,7 +907,7 @@ private fun NativeHome(
                                     Icon(Icons.Default.PlayCircle, contentDescription = "Play trailer", tint = Color.White, modifier = Modifier.align(Alignment.Center).size(48.dp))
                                 }
                                 Text(media.title.display, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text("Official YouTube trailer", color = Color(0xFF8DE7D7), fontSize = 10.sp)
+                                Text("Official YouTube trailer", color = Color(0xFFA99BFF), fontSize = 10.sp)
                             }
                         }
                     }
@@ -985,11 +985,11 @@ private fun AiringScheduleSection(
             }
             if (selectedDate != today) {
                 TextButton(onClick = { selectedDate = today }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 4.dp)) {
-                    Text("Today", color = Color(0xFF8DE7D7), fontSize = 11.sp)
+                    Text("Today", color = Color(0xFFA99BFF), fontSize = 11.sp)
                 }
             }
             IconButton(onClick = onRefresh, enabled = !loading) {
-                Icon(Icons.Default.Refresh, contentDescription = "Refresh airing schedule", tint = Color(0xFF8DE7D7))
+                Icon(Icons.Default.Refresh, contentDescription = "Refresh airing schedule", tint = Color(0xFFA99BFF))
             }
         }
 
@@ -1013,7 +1013,7 @@ private fun AiringScheduleSection(
                 val count = schedule.count { Instant.ofEpochSecond(it.airingAt).atZone(zone).toLocalDate() == date }
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(13.dp))
-                        .background(if (selected) Color(0xFF8DE7D7) else Color(0xFF172027))
+                        .background(if (selected) Color(0xFFA99BFF) else Color(0xFF172027))
                         .clickable { selectedDate = date }
                         .padding(vertical = 9.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -1031,7 +1031,7 @@ private fun AiringScheduleSection(
                     )
                     Text(
                         count.toString(),
-                        color = if (selected) Color(0xFF0B1518) else Color(0xFF8DE7D7),
+                        color = if (selected) Color(0xFF0B1518) else Color(0xFFA99BFF),
                         fontSize = 9.sp, fontWeight = FontWeight.Bold
                     )
                 }
@@ -1056,7 +1056,7 @@ private fun AiringScheduleSection(
             }
             if (nextAiring != null) {
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("NEXT EPISODE", color = Color(0xFF8DE7D7), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    Text("NEXT EPISODE", color = Color(0xFFA99BFF), fontSize = 8.sp, fontWeight = FontWeight.Bold)
                     Text(countdownLabel(nextAiring.airingAt - now), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
@@ -1072,7 +1072,7 @@ private fun AiringScheduleSection(
                     onClick = { filter = option },
                     label = { Text(option, fontSize = 10.sp) },
                     colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Color(0xFF8DE7D7),
+                        selectedContainerColor = Color(0xFFA99BFF),
                         selectedLabelColor = Color(0xFF0B1518),
                         containerColor = Color(0xFF172027),
                         labelColor = Color(0xFFD9E2E6)
@@ -1083,7 +1083,7 @@ private fun AiringScheduleSection(
 
         if (loading && schedule.isEmpty()) {
             Row(Modifier.fillMaxWidth().padding(22.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color(0xFF8DE7D7), strokeWidth = 2.dp)
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color(0xFFA99BFF), strokeWidth = 2.dp)
                 Spacer(Modifier.width(10.dp))
                 Text("Loading this week's airing schedule…", color = Color(0xFF9DAAB5), fontSize = 11.sp)
             }
@@ -1119,7 +1119,7 @@ private fun AiringScheduleSection(
                         val itemsForPeriod = grouped[period].orEmpty()
                         if (itemsForPeriod.isNotEmpty()) {
                             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Text(period.uppercase(), color = Color(0xFF8DE7D7), fontSize = 9.sp,
+                                Text(period.uppercase(), color = Color(0xFFA99BFF), fontSize = 9.sp,
                                     fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
                                     modifier = Modifier.padding(horizontal = 17.dp))
                                 itemsForPeriod.forEach { airing ->
@@ -1200,7 +1200,7 @@ private fun HomeAiringCard(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(airing.media.title.display, color = Color.White, fontSize = 11.sp,
                 fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text("EPISODE ${airing.episode}", color = Color(0xFF8DE7D7), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text("EPISODE ${airing.episode}", color = Color(0xFFA99BFF), fontSize = 9.sp, fontWeight = FontWeight.Bold)
             Text(localTime, color = Color(0xFFB9C4CB), fontSize = 10.sp)
             Text(status, color = if (timeUntil <= 0) Color(0xFF9DAAB5) else Color(0xFFC5F36A),
                 fontSize = 8.sp, fontWeight = FontWeight.Bold)
@@ -1208,7 +1208,7 @@ private fun HomeAiringCard(
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             TextButton(onClick = onFollow, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) {
                 Text(if (followed) "Following" else "Follow",
-                    color = if (followed) Color(0xFF8DE7D7) else Color(0xFFB9C4CB), fontSize = 9.sp)
+                    color = if (followed) Color(0xFFA99BFF) else Color(0xFFB9C4CB), fontSize = 9.sp)
             }
             TextButton(
                 onClick = onReminder,
@@ -1234,7 +1234,7 @@ private fun HomeQuickAction(label: String, icon: androidx.compose.ui.graphics.ve
             verticalArrangement = Arrangement.spacedBy(6.dp),
             horizontalAlignment = Alignment.Start
         ) {
-            Icon(icon, contentDescription = null, tint = Color(0xFF8DE7D7), modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, tint = Color(0xFFA99BFF), modifier = Modifier.size(20.dp))
             Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
@@ -1256,7 +1256,7 @@ private fun HomeContinueCard(entry: LibraryEntry, onClick: () -> Unit) {
         Text(entry.title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
         Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)).background(Color(0xFF343E46))) {
-            Box(Modifier.fillMaxWidth(fraction).height(3.dp).clip(RoundedCornerShape(50)).background(Color(0xFF8DE7D7)))
+            Box(Modifier.fillMaxWidth(fraction).height(3.dp).clip(RoundedCornerShape(50)).background(Color(0xFFA99BFF)))
         }
         Text(if (entry.type == "Manga") "Chapter ${entry.progress}" else "Episode ${entry.progress}",
             color = Color(0xFF9DAAB5), fontSize = 9.sp)
@@ -1408,8 +1408,8 @@ private fun HomeInfoTile(
         verticalArrangement = Arrangement.spacedBy(6.dp),
         horizontalAlignment = Alignment.Start
     ) {
-        Icon(icon, contentDescription = null, tint = Color(0xFF8DE7D7), modifier = Modifier.size(19.dp))
-        Text(eyebrow, color = Color(0xFF8DE7D7), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+        Icon(icon, contentDescription = null, tint = Color(0xFFA99BFF), modifier = Modifier.size(19.dp))
+        Text(eyebrow, color = Color(0xFFA99BFF), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
         Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(subtitle, color = Color(0xFF9DAAB5), fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
@@ -1418,7 +1418,7 @@ private fun HomeInfoTile(
 @Composable
 private fun HomeSectionTitle(title: String, eyebrow: String) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(eyebrow, color = Color(0xFF8DE7D7), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+        Text(eyebrow, color = Color(0xFFA99BFF), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
         Text(title, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.35).sp)
     }
 }
