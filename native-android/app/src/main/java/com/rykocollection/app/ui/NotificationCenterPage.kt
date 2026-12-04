@@ -39,6 +39,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import com.rykocollection.app.data.AiringReminderScheduler
 import com.rykocollection.app.data.NotificationCenterStore
 import com.rykocollection.app.data.RykoNotificationRecord
@@ -51,6 +57,13 @@ fun NotificationCenterPage(onOpenAnime: (Int) -> Unit) {
     val context = LocalContext.current
     var records by remember { mutableStateOf(NotificationCenterStore.all(context)) }
     var airingEnabled by remember { mutableStateOf(NotificationCenterStore.airingEnabled(context)) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        airingEnabled = granted
+        NotificationCenterStore.setAiringEnabled(context, granted)
+        if (!granted) AiringReminderScheduler.cancelAll(context)
+    }
     var leadMinutes by remember { mutableStateOf(NotificationCenterStore.leadMinutes(context)) }
     val upcomingCount = AiringReminderScheduler.scheduledKeys(context).size
     val unreadCount = records.count { !it.isRead }
@@ -78,10 +91,19 @@ fun NotificationCenterPage(onOpenAnime: (Int) -> Unit) {
                     }
                     Switch(
                         checked = airingEnabled,
-                        onCheckedChange = {
-                            airingEnabled = it
-                            NotificationCenterStore.setAiringEnabled(context, it)
-                            if (!it) AiringReminderScheduler.cancelAll(context)
+                        onCheckedChange = { enabled ->
+                            if (!enabled) {
+                                airingEnabled = false
+                                NotificationCenterStore.setAiringEnabled(context, false)
+                                AiringReminderScheduler.cancelAll(context)
+                            } else if (Build.VERSION.SDK_INT >= 33 &&
+                                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                            ) {
+                                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                airingEnabled = true
+                                NotificationCenterStore.setAiringEnabled(context, true)
+                            }
                         }
                     )
                 }
