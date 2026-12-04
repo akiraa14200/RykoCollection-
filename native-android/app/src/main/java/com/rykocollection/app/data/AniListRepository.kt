@@ -236,7 +236,7 @@ class AniListRepository {
                   bannerImage averageScore format seasonYear status genres
                 }
               }
-              topRated: Page(page: 1, perPage: 18) {
+              topRated: Page(page: 1, perPage: 10) {
                 media(type: ${'$'}type, sort: SCORE_DESC, averageScore_greater: 70, isAdult: false) {
                   id title { english romaji native }
                   coverImage { large extraLarge }
@@ -374,7 +374,7 @@ class AniListRepository {
     suspend fun topRated(manga: Boolean = false): List<AniListMedia> {
         val query = """
             query(${'$'}type: MediaType!) {
-              Page(page: 1, perPage: 24) {
+              Page(page: 1, perPage: 10) {
                 media(type: ${'$'}type, sort: SCORE_DESC, averageScore_greater: 70, isAdult: false) {
                   id title { english romaji native }
                   coverImage { large extraLarge }
