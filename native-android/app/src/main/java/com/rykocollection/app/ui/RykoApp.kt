@@ -995,7 +995,7 @@ private fun NativeHome(
             if (genreItems.isEmpty()) {
                 if (loading) {
                     item(key = "section_${category}_skeletons", contentType = "home-skeleton-row") {
-                        HomeSkeletonRows()
+                        HomeSkeletonRows(homeShimmerProgress)
                     }
                 } else {
                     item(key = "section_${category}_empty", contentType = "home-empty-state") {
@@ -1583,14 +1583,10 @@ private fun rememberHomeShimmerProgress(enabled: Boolean): State<Float> {
     return transition.animateFloat(
         initialValue = 0f,
         targetValue = if (enabled) 1f else 0f,
-        animationSpec = if (enabled) {
-            infiniteRepeatable(
-                animation = tween(durationMillis = 1350, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            )
-        } else {
-            tween(durationMillis = 0)
-        },
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1350, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
         label = "home-skeleton-progress"
     )
 }
