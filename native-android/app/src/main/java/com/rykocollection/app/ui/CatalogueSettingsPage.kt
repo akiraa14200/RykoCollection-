@@ -38,7 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.Coil
+import coil.imageLoader
 import com.rykocollection.app.BuildConfig
 import com.rykocollection.app.data.AppDataCache
 import com.rykocollection.app.data.CatalogueProvider
@@ -136,7 +136,7 @@ fun CatalogueSettingsPage(
                 scope.launch {
                     clearingImages = true
                     runCatching {
-                        val loader = Coil.imageLoader(context)
+                        val loader = context.imageLoader
                         loader.memoryCache?.clear()
                         loader.diskCache?.clear()
                     }.onSuccess {
