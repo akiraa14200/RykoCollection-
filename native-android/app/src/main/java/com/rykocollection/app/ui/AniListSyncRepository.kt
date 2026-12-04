@@ -34,7 +34,28 @@ private const val ANI_GRAPHQL = "https://graphql.anilist.co"
 
 @Serializable private data class AniSyncRequest(val query: String, val variables: JsonObject = buildJsonObject {})
 @Serializable private data class AniSyncEnvelope(val data: AniSyncData? = null, val errors: List<AniSyncError> = emptyList())
-@Serializable private data class AniSyncError(val message: String = "AniList request failed")
+@Serializable private data class AniSyncError(
+    val message: String = "AniList request failed",
+    val status: Int? = null,
+    val validation: JsonObject? = null,
+    val extensions: JsonObject? = null
+)
+
+private fun AniSyncError.displayMessage(): String {
+    val details = validation?.entries?.mapNotNull { (field, value) ->
+        val messages = when (value) {
+            is JsonArray -> value.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+            is JsonPrimitive -> listOfNotNull(value.contentOrNull)
+            else -> listOf(value.toString())
+        }.filter { it.isNotBlank() }
+        if (messages.isEmpty()) null else "$field: ${messages.joinToString("; ")}"
+    }.orEmpty()
+    return when {
+        details.isNotEmpty() -> "AniList validation failed — ${details.joinToString(" · ")}"
+        status == 401 || status == 403 -> "AniList rejected the connection. Reconnect your AniList account and try again."
+        else -> message
+    }
+}
 @Serializable private data class AniSyncData(
     val Viewer: AniSyncViewer? = null,
     val MediaListCollection: AniSyncCollection? = null,
@@ -452,7 +473,7 @@ class AniListSyncRepository(private val context: Context) {
             header("Authorization", "Bearer ${token}")
             setBody(AniSyncRequest(mutation, variables))
         }.body()
-        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        response.errors.firstOrNull()?.let { throw IllegalStateException(it.displayMessage()) }
         if (response.data?.DeleteMediaListEntry?.deleted != true) {
             throw IllegalStateException("AniList did not confirm deleting list entry $entryId.")
         }
@@ -467,14 +488,14 @@ class AniListSyncRepository(private val context: Context) {
     ): AniSyncSavedEntry {
         val mediaId = entry.providerId.toIntOrNull()
             ?: throw IllegalStateException("Invalid AniList media ID for ${entry.title}.")
-        val score = entry.score?.let { value ->
+        val score = entry.score?.takeIf { it > 0.0 }?.let { value ->
             when (scoreFormat) {
                 "POINT_10", "POINT_10_DECIMAL" -> value / 10.0
                 "POINT_5" -> value / 20.0
                 "POINT_3" -> value / 100.0 * 3.0
                 else -> value
             }
-        } ?: 0.0
+        }?.coerceIn(0.0, 100.0)
         val advancedScores = listOptions?.advancedScoring.orEmpty().map { category ->
             entry.advancedScores[category] ?: 0.0
         }
@@ -499,10 +520,10 @@ class AniListSyncRepository(private val context: Context) {
             }
         """.trimIndent()
         val variables = buildJsonObject {
-            put("entryId", entry.anilistEntryId?.let { JsonPrimitive(it) } ?: JsonNull)
+            entry.anilistEntryId?.let { put("entryId", it) }
             put("mediaId", mediaId)
             put("status", statusToAni(entry.status))
-            put("score", score)
+            score?.let { put("score", it) }
             put("progress", entry.progress)
             put("progressVolumes", entry.progressVolumes)
             put("repeat", entry.repeatCount)
@@ -510,8 +531,8 @@ class AniListSyncRepository(private val context: Context) {
             put("private", entry.isPrivate)
             put("hiddenFromStatusLists", entry.hiddenFromStatusLists)
             put("notes", entry.notes?.let { JsonPrimitive(it) } ?: JsonNull)
-            put("customLists", JsonArray(customLists.map { JsonPrimitive(it) }))
-            put("advancedScores", JsonArray(advancedScores.map { JsonPrimitive(it) }))
+            if (customLists.isNotEmpty()) put("customLists", JsonArray(customLists.map { JsonPrimitive(it) }))
+            if (advancedScores.isNotEmpty()) put("advancedScores", JsonArray(advancedScores.map { JsonPrimitive(it) }))
             put("startedAt", entry.startedAtYear?.let { year ->
                 buildJsonObject {
                     put("year", year)
