@@ -68,14 +68,30 @@ object AniListAuthStore {
         prefs(context).edit().remove("access_token").apply()
     }
 
-    fun consumeCallback(context: Context, intent: Intent?) {
-        val uri = intent?.data ?: return
-        if (uri.scheme != "ryko" || uri.host != "anilist-callback") return
-        val values = uri.encodedFragment.orEmpty().split("&").mapNotNull { part ->
-            val split = part.split("=", limit = 2)
-            if (split.size == 2) Uri.decode(split[0]) to Uri.decode(split[1]) else null
-        }.toMap()
-        values["access_token"]?.takeIf { it.isNotBlank() }?.let { saveToken(context, it) }
+    fun consumeCallback(context: Context, intent: Intent?): String? {
+        val uri = intent?.data ?: return null
+        if (uri.scheme != "ryko" || uri.host != "anilist-callback") return null
+
+        // AniList's Implicit Grant returns its response in the URL fragment.
+        // Accept query parameters too for defensive compatibility, but never
+        // exchange this token at /oauth/token.
+        val fragment = uri.encodedFragment.orEmpty()
+        val fragmentUri = Uri.parse("https://callback.invalid/?$fragment")
+        val accessToken = fragmentUri.getQueryParameter("access_token")
+            ?: uri.getQueryParameter("access_token")
+        val error = fragmentUri.getQueryParameter("error")
+            ?: uri.getQueryParameter("error")
+        val errorDescription = fragmentUri.getQueryParameter("error_description")
+            ?: uri.getQueryParameter("error_description")
+
+        if (!error.isNullOrBlank()) {
+            disconnect(context)
+            return errorDescription?.takeIf { it.isNotBlank() } ?: "AniList authorization failed: $error"
+        }
+        val token = accessToken?.takeIf { it.isNotBlank() }
+            ?: return "AniList returned to RykoCollection without an access token. Please try connecting again."
+        saveToken(context, token)
+        return null
     }
 }
 
@@ -208,7 +224,9 @@ fun AniListAccountSection(isActive: Boolean = true) {
                     }
                 } else {
                     Button(onClick = {
-                        val url = "https://anilist.co/api/v2/oauth/authorize?client_id=${Uri.encode(BuildConfig.ANILIST_CLIENT_ID)}&redirect_uri=${Uri.encode(ANI_CALLBACK)}&response_type=token"
+                        // AniList Implicit Grant: the redirect URI is read from the
+                        // registered developer application; do not send a token-exchange request.
+                        val url = "https://anilist.co/api/v2/oauth/authorize?client_id=${Uri.encode(BuildConfig.ANILIST_CLIENT_ID)}&response_type=token"
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                     }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AniAccent, contentColor = Color(0xFF17151F))) {
                         Text("Connect AniList", fontWeight = FontWeight.Bold)
