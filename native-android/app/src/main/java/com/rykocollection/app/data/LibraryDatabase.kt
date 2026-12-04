@@ -184,6 +184,9 @@ interface ApiResponseCacheDao {
     @Query("SELECT COUNT(*) FROM api_response_cache")
     suspend fun count(): Int
 
+    @Query("SELECT COALESCE(SUM(payloadBytes), 0) FROM api_response_cache")
+    suspend fun totalBytes(): Long
+
     @Query("DELETE FROM api_response_cache WHERE cacheKey IN (SELECT cacheKey FROM api_response_cache ORDER BY savedAt ASC LIMIT :limit)")
     suspend fun deleteOldest(limit: Int)
 }
