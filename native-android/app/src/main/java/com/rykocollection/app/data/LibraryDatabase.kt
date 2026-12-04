@@ -189,6 +189,9 @@ interface ApiResponseCacheDao {
 
     @Query("DELETE FROM api_response_cache WHERE cacheKey IN (SELECT cacheKey FROM api_response_cache ORDER BY savedAt ASC LIMIT :limit)")
     suspend fun deleteOldest(limit: Int)
+
+    @Query("DELETE FROM api_response_cache")
+    suspend fun clearAll()
 }
 
 @Database(
