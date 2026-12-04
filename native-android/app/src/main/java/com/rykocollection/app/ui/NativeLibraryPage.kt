@@ -41,6 +41,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
 
 private val LibraryBg = Color(0xFF08080B)
@@ -49,7 +51,7 @@ private val LibraryMuted = Color(0xFFAAA8B5)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEntry: (LibraryEntry) -> Unit = {}) {
+fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState: HazeState? = null, onOpenEntry: (LibraryEntry) -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val storeRevision = LibraryStore.revision.intValue
@@ -183,7 +185,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
     val genres = remember(allEntries) { listOf("All genres") + allEntries.flatMap { it.genres }.distinct().sorted() }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(LibraryBg),
+        modifier = Modifier.fillMaxSize().then(if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier).background(LibraryBg),
         contentPadding = PaddingValues(bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
