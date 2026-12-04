@@ -47,7 +47,8 @@ object AiringReminderScheduler {
 
     fun schedule(context: Context, airing: AniListAiring) {
         val now = System.currentTimeMillis() / 1000L
-        val delaySeconds = (airing.airingAt - 15L * 60L - now).coerceAtLeast(0L)
+        val leadSeconds = NotificationCenterStore.leadMinutes(context).toLong() * 60L
+        val delaySeconds = (airing.airingAt - leadSeconds - now).coerceAtLeast(0L)
         val request = OneTimeWorkRequestBuilder<AiringReminderWorker>()
             .setInitialDelay(delaySeconds, TimeUnit.SECONDS)
             .setInputData(workDataOf(
@@ -116,15 +117,30 @@ class AiringReminderWorker(
                 android.app.PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(applicationContext, AiringReminderScheduler.channelId())
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(com.rykocollection.app.R.drawable.ic_stat_ryko)
             .setContentTitle("Episode airing soon")
-            .setContentText("$title · Episode $episode starts in about 15 minutes")
+            .setContentText("$title · Episode $episode starts in about ${NotificationCenterStore.leadMinutes(applicationContext)} minutes")
             .setStyle(
                 NotificationCompat.BigTextStyle().bigText(
-                    "$title · Episode $episode is scheduled to air in about 15 minutes."
+                    "$title · Episode $episode is scheduled to air in about ${NotificationCenterStore.leadMinutes(applicationContext)} minutes."
                 )
             )
             .setContentIntent(contentIntent)
+            .addAction(
+                android.R.drawable.ic_lock_idle_alarm,
+                "Snooze 15 min",
+                android.app.PendingIntent.getBroadcast(
+                    applicationContext,
+                    notificationId + 1,
+                    android.content.Intent(applicationContext, AiringNotificationActionReceiver::class.java).apply {
+                        action = AiringNotificationActionReceiver.ACTION_SNOOZE
+                        putExtra("title", title)
+                        putExtra("episode", episode)
+                        putExtra("media_id", mediaId)
+                    },
+                    android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+                )
+            )
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
@@ -132,6 +148,7 @@ class AiringReminderWorker(
             .setOnlyAlertOnce(true)
             .build()
         return try {
+            NotificationCenterStore.addAiring(applicationContext, title, episode, mediaId)
             NotificationManagerCompat.from(applicationContext)
                 .notify((mediaId * 31 + episode).hashCode(), notification)
             Result.success()
