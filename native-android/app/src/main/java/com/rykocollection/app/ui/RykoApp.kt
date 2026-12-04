@@ -1005,14 +1005,14 @@ private fun AiringScheduleSection(
         }
 
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             days.forEach { date ->
                 val selected = date == selectedDate
                 val count = schedule.count { Instant.ofEpochSecond(it.airingAt).atZone(zone).toLocalDate() == date }
                 Column(
-                    Modifier.width(47.dp).clip(RoundedCornerShape(13.dp))
+                    Modifier.weight(1f).clip(RoundedCornerShape(13.dp))
                         .background(if (selected) Color(0xFF8DE7D7) else Color(0xFF172027))
                         .clickable { selectedDate = date }
                         .padding(vertical = 9.dp),
@@ -1022,7 +1022,7 @@ private fun AiringScheduleSection(
                     Text(
                         if (date == today) "TODAY" else date.dayOfWeek.name.take(3),
                         color = if (selected) Color(0xFF0B1518) else Color(0xFF9DAAB5),
-                        fontSize = 8.sp, fontWeight = FontWeight.Bold
+                        fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1
                     )
                     Text(
                         date.dayOfMonth.toString(),
