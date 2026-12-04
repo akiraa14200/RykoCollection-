@@ -273,17 +273,6 @@ class AniListSyncRepository(private val context: Context) {
                                 markSyncedIfUnchanged(localType, localEntry, refreshed, scoreFormat)
                                 uploaded++
                             }
-                            // When both sides changed, the policy compares timestamps.
-                            // Local wins only when strictly newer; AniList wins ties.
-                            AniListSyncDecision.IMPORT_REMOTE -> {
-                                LibraryStore.save(context, remoteEntry.toLibraryEntry(localType, scoreFormat, localEntry.savedAt))
-                                imported++
-                            }
-                            AniListSyncDecision.UPLOAD_LOCAL -> {
-                                val refreshed = saveEntryAndRefresh(client, token, viewer.id, localEntry, scoreFormat, listOptions)
-                                markSyncedIfUnchanged(localType, localEntry, refreshed, scoreFormat)
-                                uploaded++
-                            }
                         }
                     }
                 }
