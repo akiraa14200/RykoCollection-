@@ -56,7 +56,7 @@ object AppDataCache {
                 val cached = read(key)
                 if (cached != null && isFresh(cached, ttlMillis)) return@withLock cached.payload
 
-                val online = appContext?.let(NetworkMonitor::isOnline) ?: true
+                val online = appContext?.let { NetworkMonitor.isOnline(it) } ?: true
                 if (!online) {
                     if (cached != null && System.currentTimeMillis() - cached.savedAt <= maxStaleAgeMillis) {
                         return@withLock cached.payload
