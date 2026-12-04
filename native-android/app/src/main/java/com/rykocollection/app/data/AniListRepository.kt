@@ -558,7 +558,12 @@ class AniListRepository {
             else -> 15 * 60 * 1000L
         }
         val cacheKey = AppDataCache.key("anilist-graphql", query, variables.toString())
-        val payload = AppDataCache.getOrFetch(cacheKey, ttl) {
+        val maxStale = if (query.contains("airingSchedules", ignoreCase = true)) {
+            2 * 60 * 60 * 1000L
+        } else {
+            30L * 24 * 60 * 60 * 1000
+        }
+        val payload = AppDataCache.getOrFetch(cacheKey, ttl, maxStale) {
             AniListRequestGate.awaitTurn()
             val httpResponse = client.post("https://graphql.anilist.co") {
                 contentType(ContentType.Application.Json)
