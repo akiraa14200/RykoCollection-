@@ -12,7 +12,8 @@ class LibraryConflictResolverTest {
         score: Double? = 80.0,
         notes: String? = null,
         customLists: Map<String, Boolean> = emptyMap(),
-        remoteUpdatedAt: Long = 100L
+        remoteUpdatedAt: Long = 100L,
+        dirtyFields: Set<String> = emptySet()
     ) = LibraryEntry(
         id = 12,
         type = "Manga",
@@ -26,7 +27,8 @@ class LibraryConflictResolverTest {
         score = score,
         notes = notes,
         customLists = customLists,
-        remoteUpdatedAt = remoteUpdatedAt
+        remoteUpdatedAt = remoteUpdatedAt,
+        dirtyFields = dirtyFields
     )
 
     @Test
@@ -54,7 +56,7 @@ class LibraryConflictResolverTest {
 
     @Test
     fun scoreConflictKeepsLocalScoreAndIsReported() {
-        val result = LibraryConflictResolver.merge(entry(20, score = 90.0), entry(20, score = 70.0))
+        val result = LibraryConflictResolver.merge(entry(20, score = 90.0, dirtyFields = setOf("score")), entry(20, score = 70.0))
         assertEquals(90.0, result.entry.score)
         assertTrue(result.scoreConflict)
     }
@@ -62,7 +64,7 @@ class LibraryConflictResolverTest {
     @Test
     fun longerNoteIsPreserved() {
         val result = LibraryConflictResolver.merge(
-            entry(20, notes = "Short"),
+            entry(20, notes = "Short", dirtyFields = setOf("notes")),
             entry(20, notes = "A much longer remote note")
         )
         assertEquals("A much longer remote note", result.entry.notes)
