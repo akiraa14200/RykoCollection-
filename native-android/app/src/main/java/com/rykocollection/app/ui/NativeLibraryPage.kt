@@ -49,17 +49,22 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
         if (isActive) {
             val token = AniListAuthStore.token(context)
             if (!token.isNullOrBlank()) {
-                try {
-                    val imported = AniListSyncRepository(context).importMyList()
-                    LibraryStore.awaitPendingWrites()
-                    aniListImportNotice = if (imported > 0) {
-                        "AniList sync · $imported entries added or updated"
-                    } else {
-                        "AniList checked · your Library is already up to date"
+                val prefs = context.getSharedPreferences("ryko_anilist_sync", android.content.Context.MODE_PRIVATE)
+                val lastPull = prefs.getLong("last_library_pull_at", 0L)
+                if (System.currentTimeMillis() - lastPull >= 15 * 60 * 1000L) {
+                    try {
+                        val imported = AniListSyncRepository(context).importMyList()
+                        LibraryStore.awaitPendingWrites()
+                        prefs.edit().putLong("last_library_pull_at", System.currentTimeMillis()).apply()
+                        aniListImportNotice = if (imported > 0) {
+                            "AniList sync · $imported entries added or updated"
+                        } else {
+                            "AniList checked · your Library is already up to date"
+                        }
+                    } catch (error: Throwable) {
+                        if (error is kotlinx.coroutines.CancellationException) throw error
+                        aniListImportNotice = "AniList import failed · ${error.message ?: "Unknown error"}"
                     }
-                } catch (error: Throwable) {
-                    if (error is kotlinx.coroutines.CancellationException) throw error
-                    aniListImportNotice = "AniList import failed · ${error.message ?: "Unknown error"}"
                 }
             }
         }
@@ -72,16 +77,19 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
     var reorderMode by remember { mutableStateOf(false) }
     var refreshKey by remember { mutableIntStateOf(0) }
     fun persistEntry(entry: LibraryEntry) {
-        if (AniListAuthStore.token(context).isNullOrBlank()) {
-            aniListImportNotice = "Connect your AniList account to edit your list. Local-only list changes are disabled."
-            return
-        }
         if (!entry.provider.equals("AniList", ignoreCase = true)) {
-            aniListImportNotice = "Only AniList-synced entries can be changed in this list."
+            aniListImportNotice = "Only AniList catalogue entries can be queued for AniList sync."
             return
         }
+        // Room + SyncOutbox are written atomically. Offline edits stay visible
+        // immediately and are pushed after the next successful account sync.
         LibraryStore.update(context, entry)
-        AniListSyncScheduler.syncSoon(context)
+        if (AniListAuthStore.token(context).isNullOrBlank()) {
+            aniListImportNotice = "Saved on this device · connect AniList to sync your pending changes."
+        } else {
+            aniListImportNotice = "Saved locally · syncing with AniList…"
+            AniListSyncScheduler.syncSoon(context)
+        }
         refreshKey++
     }
     val types = listOf("Anime", "Manga", "Videos")
@@ -92,10 +100,11 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
         else -> listOf("All", "Videos", "Shorts")
     }
     val allEntries = remember(refreshKey, selectedType, refreshToken, storeRevision) {
-        if (mediaType == "Videos" || AniListAuthStore.token(context).isNullOrBlank()) {
+        if (mediaType == "Videos") {
             emptyList()
         } else {
-            // Room is a cache for the connected AniList account, not a separate local list.
+            // Room remains visible while offline or logged out; sync is paused,
+            // not the user's access to their cached library.
             LibraryStore.entries(context, mediaType).filter { it.provider.equals("AniList", ignoreCase = true) }
         }
     }
@@ -285,11 +294,16 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
                                 },
                                 onOpen = { onOpenEntry(entry) },
                                 onRemove = {
-                                    if (AniListAuthStore.token(context).isNullOrBlank()) {
-                                        aniListImportNotice = "Connect your AniList account to remove entries from your list."
-                                    } else if (entry.provider.equals("AniList", ignoreCase = true)) {
+                                    if (entry.provider.equals("AniList", ignoreCase = true)) {
+                                        // LibraryStore writes a durable deletion tombstone before
+                                        // removing the cached row; the worker sends it after login.
                                         LibraryStore.remove(context, entry.type, entry.id, "AniList")
-                                        AniListSyncScheduler.syncSoon(context)
+                                        if (!AniListAuthStore.token(context).isNullOrBlank()) {
+                                            AniListSyncScheduler.syncSoon(context)
+                                            aniListImportNotice = "Removal queued · syncing with AniList…"
+                                        } else {
+                                            aniListImportNotice = "Removal saved on this device · it will sync after reconnecting."
+                                        }
                                         refreshKey++
                                     }
                                 },
