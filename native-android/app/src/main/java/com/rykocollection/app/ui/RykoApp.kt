@@ -570,7 +570,7 @@ private fun NativeHome(
         try {
             if (extras != null) {
                 val primary = extras.homeDiscoveryPrimary(mangaMode)
-                categoryLists = primary
+                categoryLists = categoryLists + primary
                 featured = primary["Trending"].orEmpty().take(5)
                 shownCounts = categories.associateWith { 6 }
                 loading = false
@@ -599,7 +599,7 @@ private fun NativeHome(
                     "Trending" to trending.distinctBy { it.id },
                     "Popular" to popular.distinctBy { it.id }
                 )
-                categoryLists = firstSections
+                categoryLists = categoryLists + firstSections
                 featured = trending.take(5)
                 shownCounts = categories.associateWith { 6 }
                 loading = false
