@@ -116,7 +116,7 @@ class AiringReminderWorker(
                     AiringReminderScheduler.channelId(),
                     "Anime airing reminders",
                     NotificationManager.IMPORTANCE_DEFAULT
-                ).apply { description = "Reminders before followed anime episodes air" }
+                ).apply { description = "Reminders before anime episodes air" }
             )
         }
         val notificationId = (mediaId * 31 + episode).hashCode()
