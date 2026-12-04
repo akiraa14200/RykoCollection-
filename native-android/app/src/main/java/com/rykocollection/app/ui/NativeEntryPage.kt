@@ -123,8 +123,10 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
     }
     val libraryType = if (mangaMode) "Manga" else "Anime"
     val libraryRevision = LibraryStore.revision.intValue
-    val currentLibraryEntry = LibraryStore.entries(context, libraryType).firstOrNull {
-        it.provider.equals("AniList", true) && it.providerId == item.id.toString()
+    val currentLibraryEntry = remember(libraryRevision, id, mangaMode) {
+        LibraryStore.entries(context, libraryType).firstOrNull {
+            it.provider.equals("AniList", true) && it.providerId == item.id.toString()
+        }
     }
 
     Column(Modifier.fillMaxSize().background(Color.Black)) {
