@@ -219,6 +219,41 @@ class AniListSyncRepository(private val context: Context) {
      */
     suspend fun syncMyList(): AniListSyncResult = operationMutex.withLock { syncMyListLocked() }
 
+    /**
+     * Performs a foreground, server-confirmed save. The caller must not mark an
+     * entry as saved until this returns successfully.
+     */
+    suspend fun saveEntryToAniList(entry: LibraryEntry): AniListSaveConfirmation = operationMutex.withLock {
+        require(entry.provider.equals("AniList", true)) {
+            "Open this title from the AniList catalogue before saving it."
+        }
+        require(entry.type == "Anime" || entry.type == "Manga") {
+            "Only Anime and Manga entries can be saved to AniList."
+        }
+        val token = AniListAuthStore.token(context)?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("AniList is not connected. Connect your account and try again.")
+        LibraryStore.awaitPendingWrites()
+        val client = newClient()
+        try {
+            val viewer = fetchViewer(client, token)
+            val scoreFormat = viewer.mediaListOptions?.scoreFormat ?: entry.scoreFormat
+            val listOptions = if (entry.type == "Manga") viewer.mediaListOptions?.mangaList
+                else viewer.mediaListOptions?.animeList
+            val refreshed = saveEntryAndRefresh(
+                client, token, viewer.id, entry.copy(scoreFormat = scoreFormat), scoreFormat, listOptions
+            )
+            AniListSaveConfirmation(
+                entry = refreshed.toLibraryEntry(entry.type, scoreFormat, entry.savedAt)
+                    .copy(localRevision = entry.localRevision),
+                accountName = viewer.name.orEmpty(),
+                anilistEntryId = refreshed.id,
+                updatedAt = refreshed.updatedAt
+            )
+        } finally {
+            client.close()
+        }
+    }
+
     private suspend fun syncMyListLocked(): AniListSyncResult {
         val token = AniListAuthStore.token(context)
             ?: throw IllegalStateException("Connect your AniList account before syncing.")
