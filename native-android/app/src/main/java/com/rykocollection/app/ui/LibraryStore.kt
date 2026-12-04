@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import com.rykocollection.app.data.LibraryDatabase
 import com.rykocollection.app.data.LibraryEntryEntity
 import com.rykocollection.app.data.AniListDeletionEntity
+import com.rykocollection.app.data.SyncOperationEntity
+import androidx.room.withTransaction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -15,6 +17,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.util.concurrent.Executors
 
 @Serializable
@@ -51,7 +55,10 @@ data class LibraryEntry(
     val scoreFormat: String = "POINT_100",
     val remoteUpdatedAt: Long = 0L,
     val localRevision: Long = 0L,
-    val lastSyncedAt: Long = 0L
+    val lastSyncedAt: Long = 0L,
+    val dirty: Boolean = false,
+    val deletedLocally: Boolean = false,
+    val lastReadAt: Long? = null
 )
 
 /**
@@ -220,9 +227,54 @@ object LibraryStore {
         }
     }
 
+    /**
+     * User edits are committed to Room and the durable outbox in one transaction.
+     * The in-memory snapshot is updated first so Compose responds immediately.
+     */
+    @Synchronized
     fun update(context: Context, entry: LibraryEntry) {
-        save(context, entry.copy(updatedAt = System.currentTimeMillis()))
+        check(initialized) { "LibraryStore.initialize must complete before the Library is modified." }
+        val now = System.currentTimeMillis()
+        val previous = cachedEntries.firstOrNull {
+            it.type == entry.type && it.provider.equals(entry.provider, true) && it.providerId == entry.providerId
+        }
+        val updated = entry.copy(
+            updatedAt = now,
+            localRevision = maxOf(entry.localRevision, previous?.localRevision ?: 0L) + 1L,
+            dirty = true,
+            lastReadAt = if (previous == null || previous.progress != entry.progress) now else entry.lastReadAt ?: previous.lastReadAt
+        )
+        cachedEntries = cachedEntries.filterNot {
+            it.type == updated.type && it.provider.equals(updated.provider, true) && it.providerId == updated.providerId
+        } + updated
+        revision.intValue++
+
+        val appContext = context.applicationContext
+        val entity = updated.toEntity()
+        val entryKey = "${updated.type}:${updated.provider.lowercase()}:${updated.providerId}"
+        val operation = SyncOperationEntity(
+            operationId = java.util.UUID.randomUUID().toString(),
+            entryKey = entryKey,
+            mediaType = updated.type,
+            provider = updated.provider,
+            providerId = updated.providerId,
+            operationType = "UPDATE",
+            payloadJson = Json.encodeToString(updated),
+            createdAt = now
+        )
+        persistenceScope.launch {
+            runCatching {
+                val database = LibraryDatabase.get(appContext)
+                database.withTransaction {
+                    database.libraryEntryDao().upsert(entity)
+                    database.syncOutboxDao().enqueue(operation)
+                }
+            }.onFailure { Log.e(TAG, "Could not atomically persist the library edit and sync operation.", it) }
+        }
     }
+
+    suspend fun pendingOutboxCount(context: Context): Int =
+        LibraryDatabase.get(context.applicationContext).syncOutboxDao().count()
 
     private fun enqueueUpsert(context: Context, entry: LibraryEntry) {
         val appContext = context.applicationContext
@@ -351,7 +403,10 @@ object LibraryStore {
         scoreFormat = scoreFormat,
         remoteUpdatedAt = remoteUpdatedAt,
         localRevision = localRevision,
-        lastSyncedAt = lastSyncedAt
+        lastSyncedAt = lastSyncedAt,
+        dirty = dirty,
+        deletedLocally = deletedLocally,
+        lastReadAt = lastReadAt
     )
 
     private fun LibraryEntryEntity.toLibraryEntryOrNull(): LibraryEntry? = runCatching {
@@ -391,7 +446,10 @@ object LibraryStore {
             scoreFormat = scoreFormat,
             remoteUpdatedAt = remoteUpdatedAt,
             localRevision = localRevision,
-            lastSyncedAt = lastSyncedAt
+            lastSyncedAt = lastSyncedAt,
+            dirty = dirty,
+            deletedLocally = deletedLocally,
+            lastReadAt = lastReadAt
         )
     }.getOrNull()
 }
