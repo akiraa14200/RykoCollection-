@@ -1,9 +1,11 @@
 package com.rykocollection.app.data
 
 import android.content.Context
+import com.rykocollection.app.core.network.NetworkMonitor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
@@ -23,10 +25,11 @@ object AppDataCache {
     private val memory = ConcurrentHashMap<String, Entry>()
     private val locks = ConcurrentHashMap<String, Mutex>()
 
-    @Volatile
-    private var dao: ApiResponseCacheDao? = null
+    @Volatile private var dao: ApiResponseCacheDao? = null
+    @Volatile private var appContext: Context? = null
 
     fun initialize(context: Context) {
+        appContext = context.applicationContext
         dao = runCatching {
             LibraryDatabase.get(context.applicationContext).apiResponseCacheDao()
         }.getOrNull()
@@ -52,6 +55,14 @@ object AppDataCache {
             mutex.withLock {
                 val cached = read(key)
                 if (cached != null && isFresh(cached, ttlMillis)) return@withLock cached.payload
+
+                val online = appContext?.let(NetworkMonitor::isOnline) ?: true
+                if (!online) {
+                    if (cached != null && System.currentTimeMillis() - cached.savedAt <= maxStaleAgeMillis) {
+                        return@withLock cached.payload
+                    }
+                    throw IOException("No internet connection and no saved copy is available.")
+                }
 
                 try {
                     val freshPayload = fetch()
@@ -88,19 +99,15 @@ object AppDataCache {
         remember(key, Entry(payload, now))
         runCatching {
             val cacheDao = dao ?: return@runCatching
-            cacheDao.put(
-                ApiResponseCacheEntity(
-                    cacheKey = key,
-                    payload = payload,
-                    savedAt = now,
-                    payloadBytes = payload.toByteArray(Charsets.UTF_8).size
-                )
-            )
+            cacheDao.put(ApiResponseCacheEntity(
+                cacheKey = key,
+                payload = payload,
+                savedAt = now,
+                payloadBytes = payload.toByteArray(Charsets.UTF_8).size
+            ))
             cacheDao.deleteOlderThan(now - MAX_STALE_AGE_MS)
             val count = cacheDao.count()
-            if (count > MAX_DISK_ENTRIES) {
-                cacheDao.deleteOldest(count - MAX_DISK_ENTRIES + 20)
-            }
+            if (count > MAX_DISK_ENTRIES) cacheDao.deleteOldest(count - MAX_DISK_ENTRIES + 20)
             var totalBytes = cacheDao.totalBytes()
             while (totalBytes > MAX_DISK_BYTES && cacheDao.count() > 10) {
                 val currentCount = cacheDao.count()
