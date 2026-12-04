@@ -1,5 +1,7 @@
 package com.rykocollection.app.data
 
+import com.rykocollection.app.ui.AniListRequestGate
+
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.android.Android
@@ -63,10 +65,13 @@ class AniListRankingRepository {
             install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; isLenient = true }) }
         }
         try {
-            val response: AniListRankEnvelope = client.post("https://graphql.anilist.co") {
+            AniListRequestGate.awaitTurn()
+            val httpResponse = client.post("https://graphql.anilist.co") {
                 contentType(ContentType.Application.Json)
                 setBody(mapOf("query" to query))
-            }.body()
+            }
+            AniListRequestGate.check(httpResponse)
+            val response: AniListRankEnvelope = httpResponse.body()
             response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
             return response.data?.Page?.media.orEmpty()
                 .filter { it.averageScore != null || sort != "TOP_RATED" }
