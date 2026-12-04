@@ -10,7 +10,8 @@ package com.rykocollection.app.ui
 internal enum class AniListSyncDecision {
     NO_CHANGE,
     IMPORT_REMOTE,
-    UPLOAD_LOCAL
+    UPLOAD_LOCAL,
+    MERGE_FIELDS
 }
 
 internal object AniListSyncPolicy {
@@ -29,8 +30,8 @@ internal object AniListSyncPolicy {
             !localChanged && !remoteChanged -> AniListSyncDecision.NO_CHANGE
             localChanged && !remoteChanged -> AniListSyncDecision.UPLOAD_LOCAL
             !localChanged && remoteChanged -> AniListSyncDecision.IMPORT_REMOTE
-            localUpdatedAt > remoteUpdatedMillis -> AniListSyncDecision.UPLOAD_LOCAL
-            else -> AniListSyncDecision.IMPORT_REMOTE
+            localChanged && remoteChanged -> AniListSyncDecision.MERGE_FIELDS
+            else -> AniListSyncDecision.NO_CHANGE
         }
     }
 }
