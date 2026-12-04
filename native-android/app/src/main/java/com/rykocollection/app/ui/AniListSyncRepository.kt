@@ -468,11 +468,14 @@ class AniListSyncRepository(private val context: Context) {
             }
         """.trimIndent()
         val variables = buildJsonObject { put("id", entryId) }
-        val response: AniSyncMutationEnvelope = client.post(ANI_GRAPHQL) {
+        AniListRequestGate.awaitTurn()
+        val httpResponse = client.post(ANI_GRAPHQL) {
             contentType(ContentType.Application.Json)
             header("Authorization", "Bearer ${token}")
             setBody(AniSyncRequest(mutation, variables))
-        }.body()
+        }
+        AniListRequestGate.check(httpResponse)
+        val response: AniSyncMutationEnvelope = httpResponse.body()
         response.errors.firstOrNull()?.let { throw IllegalStateException(it.displayMessage()) }
         if (response.data?.DeleteMediaListEntry?.deleted != true) {
             throw IllegalStateException("AniList did not confirm deleting list entry $entryId.")
@@ -548,11 +551,14 @@ class AniListSyncRepository(private val context: Context) {
                 }
             } ?: JsonNull)
         }
-        val response: AniSyncMutationEnvelope = client.post(ANI_GRAPHQL) {
+        AniListRequestGate.awaitTurn()
+        val httpResponse = client.post(ANI_GRAPHQL) {
             contentType(ContentType.Application.Json)
             header("Authorization", "Bearer ${token}")
             setBody(AniSyncRequest(mutation, variables))
-        }.body()
+        }
+        AniListRequestGate.check(httpResponse)
+        val response: AniSyncMutationEnvelope = httpResponse.body()
         response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
         val saved = response.data?.SaveMediaListEntry
             ?: throw IllegalStateException("AniList did not confirm saving ${entry.title}.")
@@ -609,11 +615,14 @@ class AniListSyncRepository(private val context: Context) {
         query: String,
         variables: JsonObject = buildJsonObject {}
     ): AniSyncEnvelope {
-        val response: AniSyncEnvelope = client.post(ANI_GRAPHQL) {
+        AniListRequestGate.awaitTurn()
+        val httpResponse = client.post(ANI_GRAPHQL) {
             contentType(ContentType.Application.Json)
             header("Authorization", "Bearer ${token}")
             setBody(AniSyncRequest(query, variables))
-        }.body()
+        }
+        AniListRequestGate.check(httpResponse)
+        val response: AniSyncEnvelope = httpResponse.body()
         response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
         return response
     }
