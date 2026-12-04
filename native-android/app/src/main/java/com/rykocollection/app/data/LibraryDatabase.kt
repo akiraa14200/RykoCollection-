@@ -56,7 +56,10 @@ data class LibraryEntryEntity(
     @ColumnInfo(defaultValue = "'POINT_100'") val scoreFormat: String = "POINT_100",
     @ColumnInfo(defaultValue = "0") val remoteUpdatedAt: Long = 0L,
     @ColumnInfo(defaultValue = "0") val localRevision: Long = 0L,
-    @ColumnInfo(defaultValue = "0") val lastSyncedAt: Long = 0L
+    @ColumnInfo(defaultValue = "0") val lastSyncedAt: Long = 0L,
+    @ColumnInfo(defaultValue = "0") val dirty: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val deletedLocally: Boolean = false,
+    val lastReadAt: Long? = null
 )
 
 @Dao
@@ -78,6 +81,41 @@ interface LibraryEntryDao {
 
     @Query("SELECT COUNT(*) FROM library_entries")
     suspend fun count(): Int
+}
+
+@Entity(tableName = "sync_outbox", indices = [Index(value = ["entryKey", "createdAt"])])
+data class SyncOperationEntity(
+    @PrimaryKey val operationId: String,
+    val entryKey: String,
+    val mediaType: String,
+    val provider: String,
+    val providerId: String,
+    val operationType: String,
+    val payloadJson: String,
+    val createdAt: Long,
+    @ColumnInfo(defaultValue = "0") val attemptCount: Int = 0,
+    val lastError: String? = null
+)
+
+@Dao
+interface SyncOutboxDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun enqueue(operation: SyncOperationEntity)
+
+    @Query("SELECT * FROM sync_outbox ORDER BY createdAt ASC")
+    suspend fun pending(): List<SyncOperationEntity>
+
+    @Query("SELECT COUNT(*) FROM sync_outbox")
+    suspend fun count(): Int
+
+    @Query("DELETE FROM sync_outbox WHERE operationId = :operationId")
+    suspend fun complete(operationId: String)
+
+    @Query("DELETE FROM sync_outbox WHERE entryKey = :entryKey")
+    suspend fun completeForEntry(entryKey: String)
+
+    @Query("UPDATE sync_outbox SET attemptCount = attemptCount + 1, lastError = :error WHERE operationId = :operationId")
+    suspend fun recordFailure(operationId: String, error: String)
 }
 
 @Entity(tableName = "anilist_sync_deletions", indices = [Index(value = ["mediaType", "provider", "providerId"], unique = true)])
@@ -123,14 +161,15 @@ interface AniListSyncConflictDao {
     @Query("DELETE FROM anilist_sync_conflicts WHERE id = :id") suspend fun complete(id: Long)
 }
 @Database(
-    entities = [LibraryEntryEntity::class, AniListDeletionEntity::class, AniListSyncConflictEntity::class],
-    version = 4,
+    entities = [LibraryEntryEntity::class, AniListDeletionEntity::class, AniListSyncConflictEntity::class, SyncOperationEntity::class],
+    version = 5,
     exportSchema = false
 )
 abstract class LibraryDatabase : RoomDatabase() {
     abstract fun libraryEntryDao(): LibraryEntryDao
     abstract fun aniListDeletionDao(): AniListDeletionDao
     abstract fun aniListSyncConflictDao(): AniListSyncConflictDao
+    abstract fun syncOutboxDao(): SyncOutboxDao
 
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -169,6 +208,16 @@ abstract class LibraryDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE library_entries ADD COLUMN dirty INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE library_entries ADD COLUMN deletedLocally INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE library_entries ADD COLUMN lastReadAt INTEGER")
+                db.execSQL("CREATE TABLE IF NOT EXISTS sync_outbox (operationId TEXT NOT NULL PRIMARY KEY, entryKey TEXT NOT NULL, mediaType TEXT NOT NULL, provider TEXT NOT NULL, providerId TEXT NOT NULL, operationType TEXT NOT NULL, payloadJson TEXT NOT NULL, createdAt INTEGER NOT NULL, attemptCount INTEGER NOT NULL DEFAULT 0, lastError TEXT)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_sync_outbox_entryKey_createdAt ON sync_outbox(entryKey, createdAt)")
+            }
+        }
+
         @Volatile private var INSTANCE: LibraryDatabase? = null
 
         fun get(context: Context): LibraryDatabase =
@@ -177,7 +226,7 @@ abstract class LibraryDatabase : RoomDatabase() {
                     context.applicationContext,
                     LibraryDatabase::class.java,
                     "ryko_library.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { INSTANCE = it }
             }
     }
 }
