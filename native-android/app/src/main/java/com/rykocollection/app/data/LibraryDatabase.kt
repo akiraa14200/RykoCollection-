@@ -161,9 +161,36 @@ interface AniListSyncConflictDao {
     @Query("SELECT * FROM anilist_sync_conflicts ORDER BY createdAt ASC") suspend fun pending(): List<AniListSyncConflictEntity>
     @Query("DELETE FROM anilist_sync_conflicts WHERE id = :id") suspend fun complete(id: Long)
 }
+
+@Entity(tableName = "api_response_cache")
+data class ApiResponseCacheEntity(
+    @PrimaryKey val cacheKey: String,
+    val payload: String,
+    val savedAt: Long,
+    val payloadBytes: Int
+)
+
+@Dao
+interface ApiResponseCacheDao {
+    @Query("SELECT * FROM api_response_cache WHERE cacheKey = :key LIMIT 1")
+    suspend fun get(key: String): ApiResponseCacheEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun put(entry: ApiResponseCacheEntity)
+
+    @Query("DELETE FROM api_response_cache WHERE savedAt < :cutoff")
+    suspend fun deleteOlderThan(cutoff: Long)
+
+    @Query("SELECT COUNT(*) FROM api_response_cache")
+    suspend fun count(): Int
+
+    @Query("DELETE FROM api_response_cache WHERE cacheKey IN (SELECT cacheKey FROM api_response_cache ORDER BY savedAt ASC LIMIT :limit)")
+    suspend fun deleteOldest(limit: Int)
+}
+
 @Database(
-    entities = [LibraryEntryEntity::class, AniListDeletionEntity::class, AniListSyncConflictEntity::class, SyncOperationEntity::class],
-    version = 6,
+    entities = [LibraryEntryEntity::class, AniListDeletionEntity::class, AniListSyncConflictEntity::class, SyncOperationEntity::class, ApiResponseCacheEntity::class],
+    version = 7,
     exportSchema = false
 )
 abstract class LibraryDatabase : RoomDatabase() {
@@ -225,6 +252,12 @@ abstract class LibraryDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS api_response_cache (cacheKey TEXT NOT NULL PRIMARY KEY, payload TEXT NOT NULL, savedAt INTEGER NOT NULL, payloadBytes INTEGER NOT NULL)")
+            }
+        }
+
         @Volatile private var INSTANCE: LibraryDatabase? = null
 
         fun get(context: Context): LibraryDatabase =
@@ -233,7 +266,7 @@ abstract class LibraryDatabase : RoomDatabase() {
                     context.applicationContext,
                     LibraryDatabase::class.java,
                     "ryko_library.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build().also { INSTANCE = it }
             }
     }
 }
