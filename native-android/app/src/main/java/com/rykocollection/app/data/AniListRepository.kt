@@ -11,6 +11,8 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -181,6 +183,7 @@ data class AniListCharacterImage(
 )
 
 class AniListRepository {
+    private val cacheJson = Json { ignoreUnknownKeys = true; isLenient = true }
     private val client = HttpClient(Android) {
         install(ContentNegotiation) {
             json(Json {
@@ -547,20 +550,31 @@ class AniListRepository {
         query: String,
         variables: JsonObject
     ): AniListEnvelope {
-        AniListRequestGate.awaitTurn()
-        val httpResponse = client.post("https://graphql.anilist.co") {
-            contentType(ContentType.Application.Json)
-            setBody(AniListGraphQLRequest(query, variables))
+        val ttl = when {
+            query.contains("search:", ignoreCase = true) -> 10 * 60 * 1000L
+            query.contains("airingSchedules", ignoreCase = true) -> 5 * 60 * 1000L
+            query.contains("Media(id:", ignoreCase = true) ||
+                query.contains("characters(page:", ignoreCase = true) -> 12 * 60 * 60 * 1000L
+            else -> 15 * 60 * 1000L
         }
-        AniListRequestGate.check(httpResponse)
-        val result: AniListEnvelope = httpResponse.body()
+        val cacheKey = AppDataCache.key("anilist-graphql", query, variables.toString())
+        val payload = AppDataCache.getOrFetch(cacheKey, ttl) {
+            AniListRequestGate.awaitTurn()
+            val httpResponse = client.post("https://graphql.anilist.co") {
+                contentType(ContentType.Application.Json)
+                setBody(AniListGraphQLRequest(query, variables))
+            }
+            AniListRequestGate.check(httpResponse)
+            val result: AniListEnvelope = httpResponse.body()
 
-        if (result.errors.isNotEmpty() && result.data == null) {
-            throw IllegalStateException(
-                result.errors.joinToString(" · ") { it.message }
-            )
+            if (result.errors.isNotEmpty() && result.data == null) {
+                throw IllegalStateException(
+                    result.errors.joinToString(" · ") { it.message }
+                )
+            }
+            cacheJson.encodeToString(AniListEnvelope.serializer(), result)
         }
-        return result
+        return cacheJson.decodeFromString(AniListEnvelope.serializer(), payload)
     }
 
     fun close() = client.close()
