@@ -204,7 +204,14 @@ class AniListSyncRepository(private val context: Context) {
                 }
             } finally { client.close() }
         } else {
-            LibraryStore.save(context, Json.decodeFromString<LibraryEntry>(conflict.remoteSnapshotJson))
+            // This conflict card represents a score conflict. Keep the merged
+            // progress/status/notes/custom-lists and apply only AniList's score.
+            val remote = Json.decodeFromString<LibraryEntry>(conflict.remoteSnapshotJson)
+            LibraryStore.update(context, local.copy(score = remote.score, scoreFormat = remote.scoreFormat))
+            LibraryStore.awaitPendingWrites()
+            if (!AniListAuthStore.token(context).isNullOrBlank()) {
+                AniListSyncScheduler.syncSoon(context)
+            }
         }
         dao.complete(conflict.id)
         return true
@@ -347,6 +354,43 @@ class AniListSyncRepository(private val context: Context) {
                                 val refreshed = saveEntryAndRefresh(client, token, viewer.id, localEntry, scoreFormat, listOptions)
                                 markSyncedIfUnchanged(localType, localEntry, refreshed, scoreFormat)
                                 uploaded++
+                            }
+                            AniListSyncDecision.MERGE_FIELDS -> {
+                                val remoteSnapshot = remoteEntry.toLibraryEntry(localType, scoreFormat, localEntry.savedAt)
+                                val merge = LibraryConflictResolver.merge(localEntry, remoteSnapshot)
+                                if (merge.scoreConflict) {
+                                    conflictDao.upsert(
+                                        AniListSyncConflictEntity(
+                                            mediaType = localType,
+                                            provider = "AniList",
+                                            providerId = remoteEntry.mediaId.toString(),
+                                            title = localEntry.title,
+                                            cover = localEntry.cover,
+                                            localSnapshotJson = Json.encodeToString(merge.entry),
+                                            remoteSnapshotJson = Json.encodeToString(remoteSnapshot),
+                                            localUpdatedAt = localEntry.updatedAt,
+                                            remoteUpdatedAt = remoteEntry.updatedAt,
+                                            createdAt = System.currentTimeMillis()
+                                        )
+                                    )
+                                }
+                                if (merge.shouldPush) {
+                                    val mergedLocal = merge.entry.copy(updatedAt = localEntry.updatedAt, dirty = true)
+                                    LibraryStore.save(context, mergedLocal)
+                                    LibraryStore.awaitPendingWrites()
+                                    val refreshed = saveEntryAndRefresh(
+                                        client, token, viewer.id, mergedLocal, scoreFormat, listOptions
+                                    )
+                                    markSyncedIfUnchanged(localType, mergedLocal, refreshed, scoreFormat)
+                                    uploaded++
+                                } else {
+                                    LibraryStore.save(context, remoteSnapshot.copy(dirty = false))
+                                    LibraryStore.awaitPendingWrites()
+                                    LibraryDatabase.get(context).syncOutboxDao().completeForEntry(
+                                        "$localType:anilist:${remoteEntry.mediaId}"
+                                    )
+                                    imported++
+                                }
                             }
                         }
                     }
