@@ -2,6 +2,11 @@ package com.rykocollection.app.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.downloader.Downloader
@@ -14,6 +19,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
+@Serializable
 data class YouTubeSearchResult(
     val id: String,
     val title: String,
@@ -46,31 +52,37 @@ object NewPipeYouTubeSearch {
         withContext(Dispatchers.IO) {
             val normalized = query.trim()
             if (normalized.length < 2) return@withContext emptyList()
-            initializeIfNeeded()
+            val safeLimit = limit.coerceIn(1, 50)
+            val cacheKey = AppDataCache.key("youtube-search", normalized.lowercase(), safeLimit.toString())
+            val json = Json { ignoreUnknownKeys = true; isLenient = true }
+            val payload = AppDataCache.getOrFetch(cacheKey, 15 * 60 * 1000L) {
+                initializeIfNeeded()
+                val service = ServiceList.YouTube
+                val handler = service.searchQHFactory.fromQuery(normalized)
+                val info = SearchInfo.getInfo(service, handler)
 
-            val service = ServiceList.YouTube
-            val handler = service.searchQHFactory.fromQuery(normalized)
-            val info = SearchInfo.getInfo(service, handler)
-
-            info.relatedItems
-                .filterIsInstance<StreamInfoItem>()
-                .asSequence()
-                .filter { it.url.startsWith("https://www.youtube.com/") || it.url.startsWith("https://youtu.be/") }
-                .distinctBy { it.url }
-                .take(limit.coerceIn(1, 50))
-                .map { item ->
-                    YouTubeSearchResult(
-                        id = "newpipe-" + item.url.substringAfter("v=", item.url.substringAfterLast('/')),
-                        title = item.name,
-                        url = item.url,
-                        thumbnail = item.thumbnails.firstOrNull()?.url.orEmpty(),
-                        channel = item.uploaderName.orEmpty(),
-                        description = item.shortDescription.orEmpty(),
-                        durationSeconds = item.duration,
-                        viewCount = item.viewCount
-                    )
-                }
-                .toList()
+                val results = info.relatedItems
+                    .filterIsInstance<StreamInfoItem>()
+                    .asSequence()
+                    .filter { it.url.startsWith("https://www.youtube.com/") || it.url.startsWith("https://youtu.be/") }
+                    .distinctBy { it.url }
+                    .take(safeLimit)
+                    .map { item ->
+                        YouTubeSearchResult(
+                            id = "newpipe-" + item.url.substringAfter("v=", item.url.substringAfterLast('/')),
+                            title = item.name,
+                            url = item.url,
+                            thumbnail = item.thumbnails.firstOrNull()?.url.orEmpty(),
+                            channel = item.uploaderName.orEmpty(),
+                            description = item.shortDescription.orEmpty(),
+                            durationSeconds = item.duration,
+                            viewCount = item.viewCount
+                        )
+                    }
+                    .toList()
+                json.encodeToString(ListSerializer(YouTubeSearchResult.serializer()), results)
+            }
+            json.decodeFromString(ListSerializer(YouTubeSearchResult.serializer()), payload)
         }
 }
 
