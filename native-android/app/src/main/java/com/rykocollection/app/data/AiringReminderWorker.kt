@@ -46,6 +46,7 @@ object AiringReminderScheduler {
             .getStringSet(REMINDERS, emptySet()).orEmpty().toSet()
 
     fun schedule(context: Context, airing: AniListAiring) {
+        if (!NotificationCenterStore.airingEnabled(context)) return
         val now = System.currentTimeMillis() / 1000L
         val leadSeconds = NotificationCenterStore.leadMinutes(context).toLong() * 60L
         val delaySeconds = (airing.airingAt - leadSeconds - now).coerceAtLeast(0L)
