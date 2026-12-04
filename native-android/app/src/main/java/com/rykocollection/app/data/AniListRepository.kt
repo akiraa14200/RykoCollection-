@@ -330,6 +330,30 @@ class AniListRepository {
         return request(query, variables).data?.Page?.media.orEmpty()
     }
 
+    suspend fun airingSchedule(from: Long, until: Long, page: Int = 1): List<AniListAiring> {
+        val query = """
+            query($from: Int!, $until: Int!, $page: Int!) {
+              Page(page: $page, perPage: 50) {
+                airingSchedules(airingAt_greater: $from, airingAt_lesser: $until, sort: TIME) {
+                  airingAt
+                  episode
+                  media {
+                    id title { english romaji native }
+                    coverImage { large extraLarge }
+                    bannerImage averageScore format seasonYear status genres
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject {
+            put("from", from.toInt())
+            put("until", until.toInt())
+            put("page", page)
+        }
+        return request(query, variables).data?.Page?.airingSchedules.orEmpty()
+    }
+
     suspend fun weeklyReleaseMedia(manga: Boolean = false): List<AniListMedia> {
         if (manga) return recentlyUpdatedManga()
         val from = (System.currentTimeMillis() / 1000L).toInt()
