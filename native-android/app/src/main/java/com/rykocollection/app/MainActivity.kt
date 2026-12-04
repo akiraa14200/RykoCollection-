@@ -46,8 +46,11 @@ class MainActivity : ComponentActivity() {
             if (!roomReady) {
                 Log.w("RykoLibrary", "Room is unavailable. The app is showing the preserved legacy Library for this session.")
             } else {
-                runCatching { com.rykocollection.app.ui.AniListSyncScheduler.schedule(applicationContext) }
-                    .onFailure { Log.w("RykoAniList", "Could not schedule periodic AniList sync.", it) }
+                runCatching {
+                    com.rykocollection.app.ui.AniListSyncScheduler.schedule(applicationContext)
+                    // A connected account gets an app-open sync as well as the periodic safety net.
+                    com.rykocollection.app.ui.AniListSyncScheduler.syncSoon(applicationContext)
+                }.onFailure { Log.w("RykoAniList", "Could not schedule AniList sync.", it) }
             }
 
             setContent {
