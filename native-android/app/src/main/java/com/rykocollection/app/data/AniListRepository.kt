@@ -332,9 +332,9 @@ class AniListRepository {
 
     suspend fun airingSchedule(from: Long, until: Long, page: Int = 1): List<AniListAiring> {
         val query = """
-            query(${'
-              Page(page: $page, perPage: 50) {
-                airingSchedules(airingAt_greater: $from, airingAt_lesser: $until, sort: TIME) {
+            query(${'$'}from: Int!, ${'$'}until: Int!, ${'$'}page: Int!) {
+              Page(page: ${'$'}page, perPage: 50) {
+                airingSchedules(airingAt_greater: ${'$'}from, airingAt_lesser: ${'$'}until, sort: TIME) {
                   airingAt
                   episode
                   media {
@@ -353,7 +353,6 @@ class AniListRepository {
         }
         return request(query, variables).data?.Page?.airingSchedules.orEmpty()
     }
-
     suspend fun weeklyReleaseMedia(manga: Boolean = false): List<AniListMedia> {
         if (manga) return recentlyUpdatedManga()
         val from = (System.currentTimeMillis() / 1000L).toInt()
