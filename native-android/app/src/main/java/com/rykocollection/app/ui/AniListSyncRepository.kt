@@ -273,18 +273,16 @@ class AniListSyncRepository(private val context: Context) {
                                 markSyncedIfUnchanged(localType, localEntry, refreshed, scoreFormat)
                                 uploaded++
                             }
-                            AniListSyncDecision.CONFLICT_UPLOAD_LOCAL,
-                            AniListSyncDecision.CONFLICT_IMPORT_REMOTE -> {
-                                conflicts++
-                                val remoteSnapshot = remoteEntry.toLibraryEntry(localType, scoreFormat, localEntry.savedAt)
-                                conflictDao.upsert(AniListSyncConflictEntity(
-                                    mediaType = localType, provider = "AniList", providerId = localEntry.providerId,
-                                    title = localEntry.title, cover = localEntry.cover,
-                                    localSnapshotJson = Json.encodeToString(localEntry),
-                                    remoteSnapshotJson = Json.encodeToString(remoteSnapshot),
-                                    localUpdatedAt = localEntry.updatedAt, remoteUpdatedAt = remoteEntry.updatedAt,
-                                    createdAt = System.currentTimeMillis()
-                                ))
+                            // When both sides changed, the policy compares timestamps.
+                            // Local wins only when strictly newer; AniList wins ties.
+                            AniListSyncDecision.IMPORT_REMOTE -> {
+                                LibraryStore.save(context, remoteEntry.toLibraryEntry(localType, scoreFormat, localEntry.savedAt))
+                                imported++
+                            }
+                            AniListSyncDecision.UPLOAD_LOCAL -> {
+                                val refreshed = saveEntryAndRefresh(client, token, viewer.id, localEntry, scoreFormat, listOptions)
+                                markSyncedIfUnchanged(localType, localEntry, refreshed, scoreFormat)
+                                uploaded++
                             }
                         }
                     }
@@ -599,7 +597,7 @@ class AniListSyncRepository(private val context: Context) {
         priority = priority ?: 0,
         isPrivate = isPrivate,
         hiddenFromStatusLists = hiddenFromStatusLists,
-        customLists = customLists,
+        customLists = customLists.toLibraryCustomLists(),
         anilistEntryId = id,
         scoreFormat = scoreFormat,
         remoteUpdatedAt = updatedAt,
