@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
             }
 
             val roomReady = LibraryStore.initialize(applicationContext)
+            if (roomReady) com.rykocollection.app.data.AppDataCache.initialize(applicationContext)
             if (!roomReady) {
                 Log.w("RykoLibrary", "Room is unavailable. The app is showing the preserved legacy Library for this session.")
             } else {
