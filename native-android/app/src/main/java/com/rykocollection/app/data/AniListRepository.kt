@@ -1,5 +1,7 @@
 package com.rykocollection.app.data
 
+import com.rykocollection.app.ui.AniListRequestGate
+
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.android.Android
@@ -523,10 +525,13 @@ class AniListRepository {
         query: String,
         variables: JsonObject
     ): AniListEnvelope {
-        val result: AniListEnvelope = client.post("https://graphql.anilist.co") {
+        AniListRequestGate.awaitTurn()
+        val httpResponse = client.post("https://graphql.anilist.co") {
             contentType(ContentType.Application.Json)
             setBody(AniListGraphQLRequest(query, variables))
-        }.body()
+        }
+        AniListRequestGate.check(httpResponse)
+        val result: AniListEnvelope = httpResponse.body()
 
         if (result.errors.isNotEmpty() && result.data == null) {
             throw IllegalStateException(
