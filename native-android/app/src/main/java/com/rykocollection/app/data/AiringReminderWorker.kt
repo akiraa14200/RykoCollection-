@@ -97,13 +97,39 @@ class AiringReminderWorker(
                 ).apply { description = "Reminders before followed anime episodes air" }
             )
         }
+        val notificationId = (mediaId * 31 + episode).hashCode()
+        val openAppIntent = android.content.Intent(
+            applicationContext,
+            com.rykocollection.app.MainActivity::class.java
+        ).apply {
+            flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("airing_media_id", mediaId)
+            putExtra("airing_episode", episode)
+        }
+        val contentIntent = android.app.PendingIntent.getActivity(
+            applicationContext,
+            notificationId,
+            openAppIntent,
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or
+                android.app.PendingIntent.FLAG_IMMUTABLE
+        )
         val notification = NotificationCompat.Builder(applicationContext, AiringReminderScheduler.channelId())
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("Episode airing soon")
             .setContentText("$title · Episode $episode starts in about 15 minutes")
-            .setStyle(NotificationCompat.BigTextStyle().bigText("$title · Episode $episode is scheduled to air soon."))
+            .setStyle(
+                NotificationCompat.BigTextStyle().bigText(
+                    "$title · Episode $episode is scheduled to air in about 15 minutes."
+                )
+            )
+            .setContentIntent(contentIntent)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setOnlyAlertOnce(true)
             .build()
         return try {
             NotificationManagerCompat.from(applicationContext)
