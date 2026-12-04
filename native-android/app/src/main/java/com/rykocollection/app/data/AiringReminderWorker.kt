@@ -75,6 +75,18 @@ object AiringReminderScheduler {
         prefs.edit().putStringSet(REMINDERS, keys).apply()
     }
 
+    fun cancelAll(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val keys = prefs.getStringSet(REMINDERS, emptySet()).orEmpty().toSet()
+        keys.forEach { key ->
+            val parts = key.split(":")
+            val mediaId = parts.getOrNull(0)?.toIntOrNull() ?: return@forEach
+            val episode = parts.getOrNull(1)?.toIntOrNull() ?: return@forEach
+            WorkManager.getInstance(context).cancelUniqueWork(uniqueName(mediaId, episode))
+        }
+        prefs.edit().putStringSet(REMINDERS, emptySet()).apply()
+    }
+
     fun key(airing: AniListAiring) = reminderKey(airing.media.id, airing.episode)
 
     internal fun channelId() = CHANNEL_ID
