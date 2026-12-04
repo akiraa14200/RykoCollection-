@@ -19,6 +19,14 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -84,7 +92,7 @@ data class AniListSyncResult(
     val priority: Int? = null,
     @SerialName("private") val isPrivate: Boolean = false,
     val hiddenFromStatusLists: Boolean = false,
-    val customLists: Map<String, Boolean> = emptyMap(),
+    val customLists: JsonElement? = null,
     val startedAt: AniSyncFuzzyDate? = null,
     val completedAt: AniSyncFuzzyDate? = null,
     val updatedAt: Long = 0,
@@ -117,6 +125,23 @@ data class AniListSyncResult(
     val extraLarge: String? = null
 ) {
     val url: String get() = extraLarge ?: large.orEmpty()
+}
+
+
+/**
+ * AniList has returned customLists as null, a list of names, or an object
+ * depending on the API response shape. Normalize all supported forms into
+ * RykoCollection's stable local Boolean map.
+ */
+private fun JsonElement?.toLibraryCustomLists(): Map<String, Boolean> = when (this) {
+    null, JsonNull -> emptyMap()
+    is JsonArray -> mapNotNull { item ->
+        item.jsonPrimitive.contentOrNull?.let { it to true }
+    }.toMap()
+    is JsonObject -> entries.mapNotNull { (name, value) ->
+        value.jsonPrimitive.booleanOrNull?.let { name to it }
+    }.toMap()
+    else -> emptyMap()
 }
 
 /** Syncs AniList-owned entries only. Other providers are never uploaded. */
