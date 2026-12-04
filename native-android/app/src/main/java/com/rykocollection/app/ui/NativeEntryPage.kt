@@ -45,9 +45,10 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
     var hasMore by remember(id, mangaMode, providerName){ mutableStateOf(false) }
     var loadingMore by remember{ mutableStateOf(false) }
     var selected by remember{ mutableStateOf<AniListCharacterEdge?>(null) }
-    var isSaved by remember(id, mangaMode, providerName) { mutableStateOf(LibraryStore.contains(context, if (mangaMode) "Manga" else "Anime", id, providerName)) }
+    var isSaved by remember(id, mangaMode, providerName) { mutableStateOf(providerName.equals("AniList", true) && LibraryStore.contains(context, if (mangaMode) "Manga" else "Anime", id, "AniList")) }
     var showLibraryStatus by remember(id, mangaMode, providerName) { mutableStateOf(false) }
     var showAniListConnectPrompt by remember(id, mangaMode, providerName) { mutableStateOf(false) }
+    var showAniListOnlyPrompt by remember(id, mangaMode, providerName) { mutableStateOf(false) }
     var showOpinionDialog by remember(id) { mutableStateOf(false) }
     var showPlatformDialog by remember(id) { mutableStateOf(false) }
     var platformChoices by remember(id) { mutableStateOf<List<AniListExternalLink>>(emptyList()) }
@@ -99,8 +100,10 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(destination))) }
             }
         }, onSave = {
-            if (providerName.equals("AniList", ignoreCase = true) && AniListAuthStore.token(context).isNullOrBlank()) {
+            if (AniListAuthStore.token(context).isNullOrBlank()) {
                 showAniListConnectPrompt = true
+            } else if (!providerName.equals("AniList", ignoreCase = true)) {
+                showAniListOnlyPrompt = true
             } else {
                 showLibraryStatus = true
             }
@@ -287,7 +290,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                 Text("CONNECT ANILIST", color = EAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                 Text("Connect your AniList account to save this title", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "AniList is the catalogue for this title. To keep your list in sync and save entries to your AniList account, connect AniList first. Your list will use RykoCollection's existing local database and sync system.",
+                    "RykoCollection does not create a guest or local-only list. Connect AniList to save entries to your AniList account. A local cache is used only to display your synced AniList list and queue changes until sync completes.",
                     color = EMuted, fontSize = 12.sp, lineHeight = 18.sp
                 )
                 Button(
@@ -308,9 +311,30 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
         }
     }
 
+    if (showAniListOnlyPrompt) {
+        Dialog(onDismissRequest = { showAniListOnlyPrompt = false }) {
+            Column(
+                Modifier.fillMaxWidth()
+                    .rykoGlass(24.dp, Color(0xF01A1A20), 0.48f)
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("ANILIST CATALOGUE REQUIRED", color = EAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                Text("Open this title from AniList to add it to your list", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "This page is supplied by $providerName. Its ID may not match AniList, so saving it could add the wrong title. Switch the catalogue to AniList, then save it to your connected account.",
+                    color = EMuted, fontSize = 12.sp, lineHeight = 18.sp
+                )
+                TextButton(onClick = { showAniListOnlyPrompt = false }, modifier = Modifier.align(Alignment.End)) {
+                    Text("Got it", color = EAccent)
+                }
+            }
+        }
+    }
+
     if (showLibraryStatus) {
         val type = if (mangaMode) "Manga" else "Anime"
-        val current = LibraryStore.entries(context, type).firstOrNull { it.provider.equals(providerName, true) && it.providerId == item.id.toString() }
+        val current = LibraryStore.entries(context, type).firstOrNull { it.provider.equals("AniList", true) && it.providerId == item.id.toString() }
         val statuses = if (mangaMode) listOf("Plan to Read", "Reading", "Completed", "On Hold", "Dropped", "Repeating")
             else listOf("Plan to Watch", "Watching", "Completed", "On Hold", "Dropped", "Repeating")
         LibraryStatusDialog(
@@ -319,13 +343,16 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
             statuses = statuses,
             selectedStatus = current?.status,
             onSelect = { status ->
-                if (providerName.equals("AniList", ignoreCase = true) && AniListAuthStore.token(context).isNullOrBlank()) {
+                if (AniListAuthStore.token(context).isNullOrBlank()) {
                     showLibraryStatus = false
                     showAniListConnectPrompt = true
+                } else if (!providerName.equals("AniList", ignoreCase = true)) {
+                    showLibraryStatus = false
+                    showAniListOnlyPrompt = true
                 } else {
                 val savedEntry = LibraryEntry(
                     id = item.id, type = type, title = item.title.display,
-                    provider = providerName, providerId = item.id.toString(),
+                    provider = "AniList", providerId = item.id.toString(),
                     cover = item.coverImage?.imageUrl.orEmpty(), format = item.format.orEmpty(),
                     status = status, progress = current?.progress ?: 0,
                     total = (if (mangaMode) item.chapters else item.episodes) ?: current?.total ?: 0,
@@ -340,7 +367,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                     updatedAt = System.currentTimeMillis()
                 )
                 LibraryStore.save(context, savedEntry)
-                if (providerName.equals("AniList", ignoreCase = true)) AniListSyncScheduler.syncSoon(context)
+                AniListSyncScheduler.syncSoon(context)
                 isSaved = true
                 showLibraryStatus = false
                 }
@@ -349,12 +376,12 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
             onScoreSave = if (current != null) ({ score ->
                 val updated = current.copy(score = score)
                 LibraryStore.update(context, updated)
-                if (providerName.equals("AniList", ignoreCase = true)) AniListSyncScheduler.syncSoon(context)
+                AniListSyncScheduler.syncSoon(context)
                 showLibraryStatus = false
             }) else null,
             onRemove = if (current != null) ({
-                LibraryStore.remove(context, type, item.id, providerName)
-                if (providerName.equals("AniList", ignoreCase = true)) AniListSyncScheduler.syncSoon(context)
+                LibraryStore.remove(context, type, item.id, "AniList")
+                AniListSyncScheduler.syncSoon(context)
                 isSaved = false
                 showLibraryStatus = false
             }) else null,
