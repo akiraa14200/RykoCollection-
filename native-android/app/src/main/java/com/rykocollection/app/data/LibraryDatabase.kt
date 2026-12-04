@@ -198,6 +198,7 @@ abstract class LibraryDatabase : RoomDatabase() {
     abstract fun aniListDeletionDao(): AniListDeletionDao
     abstract fun aniListSyncConflictDao(): AniListSyncConflictDao
     abstract fun syncOutboxDao(): SyncOutboxDao
+    abstract fun apiResponseCacheDao(): ApiResponseCacheDao
 
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
