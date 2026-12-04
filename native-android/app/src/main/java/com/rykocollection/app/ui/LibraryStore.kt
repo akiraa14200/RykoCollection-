@@ -58,7 +58,8 @@ data class LibraryEntry(
     val lastSyncedAt: Long = 0L,
     val dirty: Boolean = false,
     val deletedLocally: Boolean = false,
-    val lastReadAt: Long? = null
+    val lastReadAt: Long? = null,
+    val dirtyFields: Set<String> = emptySet()
 )
 
 /**
@@ -242,7 +243,21 @@ object LibraryStore {
             updatedAt = now,
             localRevision = maxOf(entry.localRevision, previous?.localRevision ?: 0L) + 1L,
             dirty = true,
-            lastReadAt = if (previous == null || previous.progress != entry.progress) now else entry.lastReadAt ?: previous.lastReadAt
+            lastReadAt = if (previous == null || previous.progress != entry.progress) now else entry.lastReadAt ?: previous.lastReadAt,
+            dirtyFields = (previous?.dirtyFields.orEmpty() + buildSet {
+                if (previous == null || previous.progress != entry.progress) add("progress")
+                if (previous == null || previous.status != entry.status) add("status")
+                if (previous == null || previous.score != entry.score) add("score")
+                if (previous == null || previous.notes != entry.notes) add("notes")
+                if (previous == null || previous.customLists != entry.customLists) add("customLists")
+                if (previous == null || previous.progressVolumes != entry.progressVolumes) add("progressVolumes")
+                if (previous == null || previous.repeatCount != entry.repeatCount) add("repeatCount")
+                if (previous == null || previous.isPrivate != entry.isPrivate) add("isPrivate")
+                if (previous == null || previous.hiddenFromStatusLists != entry.hiddenFromStatusLists) add("hiddenFromStatusLists")
+                if (previous == null || previous.priority != entry.priority) add("priority")
+                if (previous == null || previous.startedAtYear != entry.startedAtYear || previous.startedAtMonth != entry.startedAtMonth || previous.startedAtDay != entry.startedAtDay) add("startedAt")
+                if (previous == null || previous.completedAtYear != entry.completedAtYear || previous.completedAtMonth != entry.completedAtMonth || previous.completedAtDay != entry.completedAtDay) add("completedAt")
+            })
         )
         cachedEntries = cachedEntries.filterNot {
             it.type == updated.type && it.provider.equals(updated.provider, true) && it.providerId == updated.providerId
@@ -406,7 +421,8 @@ object LibraryStore {
         lastSyncedAt = lastSyncedAt,
         dirty = dirty,
         deletedLocally = deletedLocally,
-        lastReadAt = lastReadAt
+        lastReadAt = lastReadAt,
+        dirtyFieldsJson = JSONArray(dirtyFields.sorted()).toString()
     )
 
     private fun LibraryEntryEntity.toLibraryEntryOrNull(): LibraryEntry? = runCatching {
@@ -449,7 +465,11 @@ object LibraryStore {
             lastSyncedAt = lastSyncedAt,
             dirty = dirty,
             deletedLocally = deletedLocally,
-            lastReadAt = lastReadAt
+            lastReadAt = lastReadAt,
+            dirtyFields = runCatching {
+                val values = JSONArray(dirtyFieldsJson)
+                (0 until values.length()).mapNotNull { values.optString(it).takeIf(String::isNotBlank) }.toSet()
+            }.getOrDefault(emptySet())
         )
     }.getOrNull()
 }
