@@ -401,7 +401,7 @@ fun NativeRykoTube(isActive: Boolean = true) {
                                 if (search.isBlank() && tubeHistory.isNotEmpty()) {
                                     item(key = "tube-search-history") {
                                         LazyRow(contentPadding = PaddingValues(horizontal = 2.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                            items(tubeHistory) { term -> AssistChip(onClick = { search = term }, label = { Text(term, maxLines = 1) }) }
+                                            items(tubeHistory.distinct(), key = { it }, contentType = { "tube-history-chip" }) { term -> AssistChip(onClick = { search = term }, label = { Text(term, maxLines = 1) }) }
                                         }
                                     }
                                 }
