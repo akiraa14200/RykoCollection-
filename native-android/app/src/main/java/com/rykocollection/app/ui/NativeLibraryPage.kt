@@ -72,8 +72,16 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
     var reorderMode by remember { mutableStateOf(false) }
     var refreshKey by remember { mutableIntStateOf(0) }
     fun persistEntry(entry: LibraryEntry) {
+        if (AniListAuthStore.token(context).isNullOrBlank()) {
+            aniListImportNotice = "Connect your AniList account to edit your list. Local-only list changes are disabled."
+            return
+        }
+        if (!entry.provider.equals("AniList", ignoreCase = true)) {
+            aniListImportNotice = "Only AniList-synced entries can be changed in this list."
+            return
+        }
         LibraryStore.update(context, entry)
-        if (entry.provider.equals("AniList", ignoreCase = true)) AniListSyncScheduler.syncSoon(context)
+        AniListSyncScheduler.syncSoon(context)
         refreshKey++
     }
     val types = listOf("Anime", "Manga", "Videos")
@@ -84,7 +92,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
         else -> listOf("All", "Videos", "Shorts")
     }
     val allEntries = remember(refreshKey, selectedType, refreshToken, storeRevision) {
-        if (mediaType == "Videos") emptyList() else LibraryStore.entries(context, mediaType)
+        if (mediaType == "Videos") emptyList() else LibraryStore.entries(context, mediaType).filter { it.provider.equals("AniList", ignoreCase = true) }
     }
     val counts = remember(allEntries) { allEntries.groupingBy(LibraryEntry::status).eachCount() }
     val hasCustomOrder = mediaType != "Videos" && LibraryStore.hasCustomOrder(context, mediaType)
@@ -272,9 +280,13 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
                                 },
                                 onOpen = { onOpenEntry(entry) },
                                 onRemove = {
-                                    LibraryStore.remove(context, entry.type, entry.id, entry.provider)
-                                    if (entry.provider.equals("AniList", ignoreCase = true)) AniListSyncScheduler.syncSoon(context)
-                                    refreshKey++
+                                    if (AniListAuthStore.token(context).isNullOrBlank()) {
+                                        aniListImportNotice = "Connect your AniList account to remove entries from your list."
+                                    } else if (entry.provider.equals("AniList", ignoreCase = true)) {
+                                        LibraryStore.remove(context, entry.type, entry.id, "AniList")
+                                        AniListSyncScheduler.syncSoon(context)
+                                        refreshKey++
+                                    }
                                 },
                                 onProgress = { delta ->
                                     val maximum = entry.total.takeIf { it > 0 } ?: Int.MAX_VALUE
