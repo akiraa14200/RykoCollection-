@@ -80,6 +80,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
     var refreshKey by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(refreshKey, storeRevision) {
+        LibraryStore.awaitPendingWrites()
         pendingOutboxCount = runCatching { LibraryStore.pendingOutboxCount(context) }
             .getOrDefault(pendingOutboxCount)
     }
