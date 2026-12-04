@@ -85,6 +85,7 @@ class AiringReminderWorker(
     params: WorkerParameters
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
+        if (!NotificationCenterStore.airingEnabled(applicationContext)) return Result.success()
         val title = inputData.getString("title") ?: return Result.failure()
         val episode = inputData.getInt("episode", 0)
         val mediaId = inputData.getInt("media_id", 0)
