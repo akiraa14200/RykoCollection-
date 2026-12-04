@@ -19,7 +19,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -32,7 +31,6 @@ private val EBg=Color(0xFF080808)
 private val ESurface=Color(0xB31B1B1F)
 private val EAccent=Color(0xFFA99BFF)
 private val EMuted=Color(0xFFAAA8B5)
-private val EntryFont = FontFamily.SansSerif
 
 @Composable
 fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onSignIn:()->Unit = {}) {
@@ -481,7 +479,7 @@ private fun EntryProgressCounter(
         }
         Text(
             if (total > 0) "$progress / $total" else "$progress / —",
-            color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = EntryFont, maxLines = 1
+            color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1
         )
         IconButton(onClick = { onChange(1) }, enabled = !saving && (total <= 0 || progress < total), modifier = Modifier.size(30.dp)) {
             Icon(Icons.Default.Add, contentDescription = "Increase progress", tint = if (!saving && (total <= 0 || progress < total)) EAccent else EMuted, modifier = Modifier.size(17.dp))
@@ -506,7 +504,7 @@ private fun EntryHero(m:AniListDetail,manga:Boolean,providerName:String,saved:Bo
             AsyncImage(m.coverImage?.imageUrl,m.title.display,Modifier.width(105.dp).height(148.dp).clip(RoundedCornerShape(12.dp)),contentScale=ContentScale.Crop)
             Column(Modifier.weight(1f).padding(start=12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
                 Text("${m.format ?: if(manga) "MANGA" else "ANIME"} · ${m.seasonYear ?: m.startDate?.year ?: "YEAR N/A"}",color=EAccent,fontSize=9.sp,fontWeight=FontWeight.Bold)
-                Text(m.title.display,color=Color.White,fontSize=25.sp,fontWeight=FontWeight.ExtraBold,fontFamily=EntryFont,maxLines=3,overflow=TextOverflow.Ellipsis,lineHeight=29.sp)
+                Text(m.title.display,color=Color.White,fontSize=25.sp,fontWeight=FontWeight.ExtraBold,maxLines=3,overflow=TextOverflow.Ellipsis,lineHeight=29.sp)
                 m.title.native?.takeIf{it.isNotBlank() && it!=m.title.display}?.let{Text(it,color=EMuted,fontSize=12.sp,fontFamily=EntryFont,maxLines=1,overflow=TextOverflow.Ellipsis)}
                 Text(listOfNotNull(m.averageScore?.let{"★ ${it/10.0}/10"},m.status?.replace('_',' '),m.popularity?.let{"Popularity $it"}).joinToString(" · "),color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Medium,maxLines=2)
                 Text(m.genres.take(3).joinToString(" • "),color=EMuted,fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
