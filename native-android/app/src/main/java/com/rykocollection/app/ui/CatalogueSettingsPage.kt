@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Storage
@@ -135,6 +136,24 @@ fun CatalogueSettingsPage(
                     CatalogueProvider.KITSU -> "Kitsu is active for new searches. Saved entries retain their original provider."
                 },
                 color = SettingsMuted, fontSize = 11.sp, lineHeight = 16.sp
+            )
+        }
+
+        SettingsGroup(title = "LIBRARY & SYNC") {
+            val connectedToAniList = !AniListAuthStore.token(context).isNullOrBlank()
+            SettingsAction(
+                icon = Icons.Outlined.Sync,
+                title = "Sync AniList library now",
+                subtitle = if (connectedToAniList) "Queue a two-way sync. It runs when a network connection is available." else "Connect AniList from the Account tab before syncing.",
+                enabled = connectedToAniList
+            ) {
+                runCatching { AniListSyncScheduler.syncSoon(context) }
+                    .onSuccess { Toast.makeText(context, "AniList sync queued", Toast.LENGTH_SHORT).show() }
+                    .onFailure { Toast.makeText(context, "Could not queue AniList sync", Toast.LENGTH_SHORT).show() }
+            }
+            Text(
+                "Your local library remains available offline. Sync sends AniList-owned changes only; entries from other catalogue providers are not uploaded.",
+                color = SettingsMuted, fontSize = 10.sp, lineHeight = 15.sp
             )
         }
 
