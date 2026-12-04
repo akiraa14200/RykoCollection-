@@ -937,6 +937,8 @@ private fun AiringScheduleSection(
     var today by remember { mutableStateOf(LocalDate.now(zone)) }
     var selectedDate by remember(today) { mutableStateOf(today) }
     var filter by remember { mutableStateOf("All") }
+    var expandedPeriods by remember { mutableStateOf(setOf("Morning")) }
+    var showAllPeriods by remember { mutableStateOf(emptySet<String>()) }
     var now by remember { mutableStateOf(System.currentTimeMillis() / 1000L) }
     var pendingReminder by remember { mutableStateOf<AniListAiring?>(null) }
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -1110,40 +1112,56 @@ private fun AiringScheduleSection(
                         val hour = Instant.ofEpochSecond(airing.airingAt).atZone(zone).hour
                         when {
                             hour < 12 -> "Morning"
-                            hour < 17 -> "Afternoon"
-                            hour < 21 -> "Evening"
-                            else -> "Night"
-                        }
-                    }
-                    listOf("Morning", "Afternoon", "Evening", "Night").forEach { period ->
+                            hour < 17 -> "Afterno                    listOf("Morning", "Afternoon", "Evening", "Night").forEach { period ->
                         val itemsForPeriod = grouped[period].orEmpty()
                         if (itemsForPeriod.isNotEmpty()) {
+                            val expanded = period in expandedPeriods
+                            val showAll = period in showAllPeriods
+                            val displayedItems = if (showAll) itemsForPeriod else itemsForPeriod.take(3)
                             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Text(period.uppercase(), color = Color(0xFFA99BFF), fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
-                                    modifier = Modifier.padding(horizontal = 17.dp))
-                                itemsForPeriod.forEach { airing ->
-                                    val key = AiringReminderScheduler.key(airing)
-                                    HomeAiringCard(
-                                        airing = airing,
-                                        now = now,
-                                        timeFormatter = dateFormatter,
-                                        followed = airing.media.id in followedIds,
-                                        reminderSet = key in reminderKeys,
-                                        onOpen = { onEntry(airing.media.id) },
-                                        onFollow = { onFollow(airing.media.id) },
-                                        onReminder = {
-                                            val enable = key !in reminderKeys
-                                            if (enable && Build.VERSION.SDK_INT >= 33 &&
-                                                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                                            ) {
-                                                pendingReminder = airing
-                                                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                            } else {
-                                                onReminder(airing, enable)
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 17.dp)
+                                        .clip(RoundedCornerShape(9.dp)).clickable {
+                                            expandedPeriods = if (expanded) expandedPeriods - period else expandedPeriods + period
+                                        }.padding(vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(period.uppercase(), color = Color(0xFFA99BFF), fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                    Spacer(Modifier.width(7.dp))
+                                    Text("${itemsForPeriod.size} episodes", color = Color(0xFF9DAAB5), fontSize = 10.sp)
+                                    Spacer(Modifier.weight(1f))
+                                    Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                        contentDescription = if (expanded) "Collapse $period" else "Expand $period",
+                                        tint = Color(0xFF9DAAB5), modifier = Modifier.size(18.dp))
+                                }
+                                if (expanded) {
+                                    displayedItems.forEach { airing ->
+                                        val key = AiringReminderScheduler.key(airing)
+                                        HomeAiringCard(
+                                            airing = airing, now = now, timeFormatter = dateFormatter,
+                                            followed = airing.media.id in followedIds, reminderSet = key in reminderKeys,
+                                            onOpen = { onEntry(airing.media.id) },
+                                            onFollow = { onFollow(airing.media.id) },
+                                            onReminder = {
+                                                val enable = key !in reminderKeys
+                                                if (enable && Build.VERSION.SDK_INT >= 33 &&
+                                                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                                                ) {
+                                                    pendingReminder = airing
+                                                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                                } else onReminder(airing, enable)
                                             }
+                                        )
+                                    }
+                                    if (itemsForPeriod.size > 3) {
+                                        TextButton(onClick = {
+                                            showAllPeriods = if (showAll) showAllPeriods - period else showAllPeriods + period
+                                        }, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 3.dp)) {
+                                            Text(if (showAll) "Show less" else "Show all ${itemsForPeriod.size} episodes",
+                                                color = Color(0xFFA99BFF), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                         }
-                                    )
+                                    }
                                 }
                             }
                         }
@@ -1193,12 +1211,12 @@ private fun HomeAiringCard(
         AsyncImage(
             model = airing.media.coverImage?.imageUrl,
             contentDescription = airing.media.title.display,
-            modifier = Modifier.size(width = 55.dp, height = 72.dp).clip(RoundedCornerShape(9.dp))
+            modifier = Modifier.size(width = 66.dp, height = 88.dp).clip(RoundedCornerShape(10.dp))
                 .background(Color(0xFF202832)),
             contentScale = ContentScale.Crop
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(airing.media.title.display, color = Color.White, fontSize = 11.sp,
+            Text(airing.media.title.display, color = Color.White, fontSize = 13.sp,
                 fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text("EPISODE ${airing.episode}", color = Color(0xFFA99BFF), fontSize = 9.sp, fontWeight = FontWeight.Bold)
             Text(localTime, color = Color(0xFFB9C4CB), fontSize = 10.sp)
