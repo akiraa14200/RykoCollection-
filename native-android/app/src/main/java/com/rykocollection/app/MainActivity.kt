@@ -4,6 +4,9 @@ import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
 import com.rykocollection.app.data.LibraryMigration
@@ -16,6 +19,8 @@ import io.github.jan.supabase.auth.handleDeeplinks
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private var pendingAiringMediaId by mutableStateOf<Int?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -23,6 +28,7 @@ class MainActivity : ComponentActivity() {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
+        pendingAiringMediaId = intent.getIntExtra("airing_media_id", 0).takeIf { it > 0 }
         AniListAuthStore.consumeCallback(this, intent)
         SupabaseProvider.initialize()
         if (com.rykocollection.app.BuildConfig.SUPABASE_PUBLISHABLE_KEY.isNotBlank()) {
@@ -55,7 +61,10 @@ class MainActivity : ComponentActivity() {
 
             setContent {
                 RykoTheme {
-                    RykoApp()
+                    RykoApp(
+                        initialMediaId = pendingAiringMediaId,
+                        onNotificationHandled = { pendingAiringMediaId = null }
+                    )
                 }
             }
         }
@@ -64,6 +73,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        pendingAiringMediaId = intent.getIntExtra("airing_media_id", 0).takeIf { it > 0 }
         AniListAuthStore.consumeCallback(this, intent)
         if (!AniListAuthStore.token(this).isNullOrBlank()) {
             com.rykocollection.app.ui.AniListSyncScheduler.syncSoon(applicationContext)
