@@ -20,17 +20,17 @@ class AniListSyncPolicyTest {
     }
 
     @Test
-    fun newerLocalSideWinsWhenBothChanged() {
-        assertEquals(AniListSyncDecision.UPLOAD_LOCAL, AniListSyncPolicy.decide(100, 102_001, 102))
+    fun bothChangedUseFieldLevelMergeWhenLocalIsNewer() {
+        assertEquals(AniListSyncDecision.MERGE_FIELDS, AniListSyncPolicy.decide(100, 102_001, 102))
     }
 
     @Test
-    fun newerRemoteSideWinsWhenBothChanged() {
-        assertEquals(AniListSyncDecision.IMPORT_REMOTE, AniListSyncPolicy.decide(100, 101_000, 102))
+    fun bothChangedUseFieldLevelMergeWhenRemoteIsNewer() {
+        assertEquals(AniListSyncDecision.MERGE_FIELDS, AniListSyncPolicy.decide(100, 101_000, 102))
     }
 
     @Test
-    fun equalTimestampsPreferRemoteDeterministically() {
-        assertEquals(AniListSyncDecision.IMPORT_REMOTE, AniListSyncPolicy.decide(100, 102_000, 102))
+    fun equalTimestampsAlsoUseFieldLevelMerge() {
+        assertEquals(AniListSyncDecision.MERGE_FIELDS, AniListSyncPolicy.decide(100, 102_000, 102))
     }
 }
