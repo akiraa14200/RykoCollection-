@@ -21,13 +21,8 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -136,10 +131,10 @@ data class AniListSyncResult(
 private fun JsonElement?.toLibraryCustomLists(): Map<String, Boolean> = when (this) {
     null, JsonNull -> emptyMap()
     is JsonArray -> mapNotNull { item ->
-        item.jsonPrimitive.contentOrNull?.let { it to true }
+        (item as? JsonPrimitive)?.contentOrNull?.let { it to true }
     }.toMap()
     is JsonObject -> entries.mapNotNull { (name, value) ->
-        value.jsonPrimitive.booleanOrNull?.let { name to it }
+        (value as? JsonPrimitive)?.booleanOrNull?.let { name to it }
     }.toMap()
     else -> emptyMap()
 }
