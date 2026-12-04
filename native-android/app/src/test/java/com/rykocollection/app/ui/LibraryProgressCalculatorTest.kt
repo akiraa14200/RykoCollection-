@@ -27,7 +27,7 @@ class LibraryProgressCalculatorTest {
     fun firstProgressAutomaticallySetsStartedDate() {
         val result = LibraryProgressCalculator.apply(entry(), 1, 1_767_000_000_000L)
         assertEquals(1, result.progress)
-        assertEquals(2026, result.startedAtYear)
+        assertEquals(Calendar.getInstance().apply { timeInMillis = 1_767_000_000_000L }.get(Calendar.YEAR), result.startedAtYear)
         assertEquals(true, result.startedAtMonth != null)
         assertEquals(true, result.startedAtDay != null)
         assertEquals("Reading", result.status)
@@ -38,7 +38,7 @@ class LibraryProgressCalculatorTest {
         val result = LibraryProgressCalculator.apply(entry(progress = 9, total = 10), 10, 1_767_000_000_000L)
         assertEquals(10, result.progress)
         assertEquals("Completed", result.status)
-        assertEquals(2026, result.completedAtYear)
+        assertEquals(Calendar.getInstance().apply { timeInMillis = 1_767_000_000_000L }.get(Calendar.YEAR), result.completedAtYear)
     }
 
     @Test
