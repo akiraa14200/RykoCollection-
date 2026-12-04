@@ -1,13 +1,19 @@
 package com.rykocollection.app
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.lifecycleScope
+import com.rykocollection.app.data.LibraryMigration
 import com.rykocollection.app.data.SupabaseProvider
-import io.github.jan.supabase.auth.handleDeeplinks
+import com.rykocollection.app.ui.AniListAuthStore
+import com.rykocollection.app.ui.LibraryStore
 import com.rykocollection.app.ui.RykoApp
 import com.rykocollection.app.ui.theme.RykoTheme
+import io.github.jan.supabase.auth.handleDeeplinks
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -17,13 +23,37 @@ class MainActivity : ComponentActivity() {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
+        AniListAuthStore.consumeCallback(this, intent)
         SupabaseProvider.initialize()
         if (com.rykocollection.app.BuildConfig.SUPABASE_PUBLISHABLE_KEY.isNotBlank()) {
             runCatching { SupabaseProvider.client.handleDeeplinks(intent) }
         }
-        setContent {
-            RykoTheme {
-                RykoApp()
+
+        // Finish the local-only migration and hydrate the Room-backed Library
+        // before Compose can read or mutate it. This avoids an empty-library
+        // flash and prevents an early user action from overwriting old data.
+        lifecycleScope.launch {
+            runCatching {
+                val copied = LibraryMigration.migrateIfNeeded(applicationContext)
+                if (copied > 0) {
+                    Log.i("RykoLibrary", "Migrated $copied legacy entries to Room.")
+                }
+            }.onFailure {
+                Log.e("RykoLibrary", "Legacy Library migration failed; legacy preferences were preserved.", it)
+            }
+
+            val roomReady = LibraryStore.initialize(applicationContext)
+            if (!roomReady) {
+                Log.w("RykoLibrary", "Room is unavailable. The app is showing the preserved legacy Library for this session.")
+            } else {
+                runCatching { com.rykocollection.app.ui.AniListSyncScheduler.schedule(applicationContext) }
+                    .onFailure { Log.w("RykoAniList", "Could not schedule periodic AniList sync.", it) }
+            }
+
+            setContent {
+                RykoTheme {
+                    RykoApp()
+                }
             }
         }
     }
@@ -31,6 +61,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        AniListAuthStore.consumeCallback(this, intent)
         if (com.rykocollection.app.BuildConfig.SUPABASE_PUBLISHABLE_KEY.isNotBlank()) {
             runCatching { SupabaseProvider.client.handleDeeplinks(intent) }
         }

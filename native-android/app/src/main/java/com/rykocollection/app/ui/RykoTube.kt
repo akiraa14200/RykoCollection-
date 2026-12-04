@@ -50,9 +50,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
-import com.rykocollection.app.BuildConfig
 import com.rykocollection.app.data.AniListMedia
 import com.rykocollection.app.data.AniListRepository
+import com.rykocollection.app.data.NewPipeYouTubeSearch
+import com.rykocollection.app.data.YouTubeSearchResult
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.android.Android
 import io.ktor.client.request.get
@@ -65,9 +66,8 @@ import java.net.URLEncoder
 import java.util.Locale
 import android.widget.Toast
 
-private const val TUBE_PAGE_SIZE = 40
 private const val TUBE_CACHE_MS = 10 * 60 * 1000L
-private const val TUBE_PUBLIC_KEY_FALLBACK = "sb_publishable_XrJYTYAGNjlfPsWlP1SfUg_-yr9HBrq"
+private const val TUBE_PAGE_SIZE = 50
 
 private data class TubeVideo(
     val id: String,
@@ -128,68 +128,37 @@ private fun thumbnailFor(url: String, titleCover: String): String {
 
 private val tubeHttpClient by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { HttpClient(Android) }
 
-private suspend fun fetchTubePage(page: Int): List<TubeVideo> = withContext(Dispatchers.IO) {
-    val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
-    val key = BuildConfig.SUPABASE_PUBLISHABLE_KEY.ifBlank { TUBE_PUBLIC_KEY_FALLBACK }
-    require(baseUrl.startsWith("https://") && baseUrl.contains(".supabase.co")) { "RykoTube has an invalid Supabase project URL." }
-    require(key.isNotBlank()) { "RykoTube is missing its Supabase publishable key." }
-    val from = (page - 1) * TUBE_PAGE_SIZE
-    val to = from + TUBE_PAGE_SIZE - 1
-    // Keep this projection aligned with the proven web getRelatedVideos() query.
-    // related_videos does not contain title_name, title_format, or title_cover.
-    val select = "id,title_id,legacy_title_id,video_url,platform,video_title,creator_name,creator_avatar_url,action_type,action_url,sort_order,created_at,source_id,titles!related_videos_title_id_fkey(name,media_type,cover_url,genres)"
-    val url = "$baseUrl/rest/v1/related_videos?select=$select&order=sort_order.asc,created_at.desc&offset=$from&limit=$TUBE_PAGE_SIZE"
-    val response = tubeHttpClient.get(url) {
-            header("apikey", key)
-            header("Accept", "application/json")
-            header("Range", "$from-$to")
-        }
-        val body = response.bodyAsText()
-        if (response.status.value !in 200..299) {
-            val detail = body.take(240).replace(Regex("\\s+"), " ")
-            throw IllegalStateException("Supabase HTTP ${response.status.value}: ${detail.ifBlank { "Unable to read related_videos." }}")
-        }
-        val rows = Json.parseToJsonElement(body).jsonArray
-        rows.mapNotNull { item ->
-            val row = item.jsonObject
-            val videoUrl = row.string("video_url")
-            if (videoUrl.isBlank()) return@mapNotNull null
-            val platform = row.string("platform")
-            val title = row["titles"]?.let { runCatching { it.jsonObject }.getOrNull() }
+// AniList is the independent source for the trailer feed; Supabase is not called here.
+private suspend fun fetchTubePage(page: Int): List<TubeVideo> {
+    // RykoTube's trailer feed comes directly from AniList. No Supabase URL,
+    // key, table, channel source, or discovery queue is required.
+    val repository = AniListRepository()
+    return try {
+        repository.popularVideoTrailers(page).mapNotNull { media ->
+            val trailer = media.trailer ?: return@mapNotNull null
+            val trailerId = trailer.id?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            if (!trailer.site.equals("youtube", ignoreCase = true)) return@mapNotNull null
+            val videoUrl = "https://www.youtube.com/watch?v=$trailerId"
             TubeVideo(
-                id = row.string("id").ifBlank { videoUrl },
-                title = row.string("video_title").ifBlank { "Untitled video" },
+                id = "anilist-${media.id}",
+                title = media.title.display,
                 url = videoUrl,
-                platform = platform,
-                thumb = thumbnailFor(videoUrl, title?.string("cover_url").orEmpty()),
-                creator = row.string("creator_name").ifBlank { "RykoCollection" },
-                creatorAvatar = row.string("creator_avatar_url"),
-                titleName = title?.string("name").orEmpty(),
-                titleFormat = title?.string("media_type").orEmpty(),
-                sourceId = row.string("source_id"),
-                short = isTubeShort(videoUrl, platform),
-                genres = title?.get("genres")?.let { raw -> runCatching { raw.jsonArray.mapNotNull { it.jsonPrimitive.contentOrNull } }.getOrNull() }.orEmpty()
+                platform = "youtube",
+                thumb = trailer.thumbnail?.takeIf { it.isNotBlank() }
+                    ?: "https://i.ytimg.com/vi/$trailerId/hqdefault.jpg",
+                creator = "AniList",
+                creatorAvatar = "",
+                titleName = media.title.display,
+                titleFormat = media.format.orEmpty(),
+                sourceId = "",
+                short = false,
+                genres = media.genres
             )
         }.distinctBy { it.id }
+    } finally {
+        repository.close()
+    }
 }
-
-private suspend fun fetchTubeSources(): List<TubeSource> = withContext(Dispatchers.IO) {
-    val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
-    val key = BuildConfig.SUPABASE_PUBLISHABLE_KEY.ifBlank { TUBE_PUBLIC_KEY_FALLBACK }
-    val response = tubeHttpClient.get("$baseUrl/rest/v1/video_discovery_sources?select=id,source_type,label&enabled=eq.true&order=label.asc") {
-            header("apikey", key)
-            header("Accept", "application/json")
-        }
-        val body = response.bodyAsText()
-        if (response.status.value !in 200..299) {
-            throw IllegalStateException("Could not load channels and playlists (HTTP ${response.status.value}).")
-        }
-        Json.parseToJsonElement(body).jsonArray.map { item ->
-            val row = item.jsonObject
-            TubeSource(row.string("id"), row.string("source_type"), row.string("label"))
-        }.filter { it.id.isNotBlank() && it.label.isNotBlank() }
-}
-
 
 /**
  * Entirely on-device related ranking. It preserves the feed's source order for the
@@ -294,7 +263,7 @@ private fun rankMainFeed(
 }
 
 @Composable
-fun NativeRykoTube() {
+fun NativeRykoTube(isActive: Boolean = true) {
     var videos by remember { mutableStateOf(TubeFeedCache.videos) }
     var loading by remember { mutableStateOf(videos.isEmpty()) }
     var loadingMore by remember { mutableStateOf(false) }
@@ -315,6 +284,9 @@ fun NativeRykoTube() {
     var refreshToken by remember { mutableIntStateOf(0) }
     var catalogueResults by remember { mutableStateOf<List<AniListMedia>>(emptyList()) }
     var catalogueLoading by remember { mutableStateOf(false) }
+    var youtubeResults by remember { mutableStateOf<List<YouTubeSearchResult>>(emptyList()) }
+    var youtubeSearchLoading by remember { mutableStateOf(false) }
+    var youtubeSearchError by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val libraryEntries = remember(videos, refreshToken) { LibraryStore.entries(context) }
     val focusManager = LocalFocusManager.current
@@ -337,12 +309,24 @@ fun NativeRykoTube() {
         finally { repository.close(); catalogueLoading = false }
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(search) {
+        val term = search.trim()
+        if (term.length < 2) {
+            youtubeResults = emptyList()
+            youtubeSearchError = null
+            youtubeSearchLoading = false
+            return@LaunchedEffect
+        }
+        kotlinx.coroutines.delay(550)
+        youtubeSearchLoading = true
+        youtubeSearchError = null
         try {
-            sources = fetchTubeSources()
-            sourceError = null
+            youtubeResults = NewPipeYouTubeSearch.search(term, 30)
         } catch (t: Throwable) {
-            sourceError = t.message ?: "Channels and playlists could not be loaded."
+            youtubeResults = emptyList()
+            youtubeSearchError = t.message ?: "YouTube search is temporarily unavailable."
+        } finally {
+            youtubeSearchLoading = false
         }
     }
 
@@ -358,7 +342,7 @@ fun NativeRykoTube() {
             val firstPage = fetchTubePage(1)
             videos = firstPage
             page = 1
-            hasMore = firstPage.size == TUBE_PAGE_SIZE
+            hasMore = firstPage.isNotEmpty()
             TubeFeedCache.videos = firstPage
             TubeFeedCache.savedAt = System.currentTimeMillis()
         } catch (t: Throwable) {
@@ -389,17 +373,20 @@ fun NativeRykoTube() {
             else -> 0
         }
     }
-    val filtered = videos.filter { video ->
-        val formatMatches = when (selectedFormat) {
-            "Videos" -> !video.short
-            "Shorts" -> video.short
-            else -> true
+    val filtered = remember(videos, selectedFormat, query, libraryEntries) {
+        videos.filter { video ->
+            val formatMatches = when (selectedFormat) {
+                "TV" -> video.titleFormat.equals("TV", true) || video.titleFormat.equals("TV_SHORT", true)
+                "Movies" -> video.titleFormat.equals("MOVIE", true)
+                "Specials" -> video.titleFormat in setOf("OVA", "ONA", "SPECIAL")
+                else -> true
+            }
+            val textMatches = query.isBlank() || relevance(video) > 0
+            formatMatches && textMatches
+        }.let { matches ->
+            if (query.isNotBlank()) matches.sortedByDescending(::relevance)
+            else rankMainFeed(matches, libraryEntries, context)
         }
-        val textMatches = query.isBlank() || relevance(video) > 0
-        formatMatches && textMatches && (selectedSource.isBlank() || video.sourceId == selectedSource)
-    }.let { matches ->
-        if (query.isNotBlank()) matches.sortedByDescending(::relevance)
-        else rankMainFeed(matches, libraryEntries, context)
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -407,40 +394,10 @@ fun NativeRykoTube() {
             TubePlayer(selected!!, rankRelatedVideos(selected!!, filtered, context), filtered.filter { it.short }) { selected = null }
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxSize().hazeSource(tubeHazeState ?: error("RykoTube HazeState is missing")).background(Color.Black),
+                modifier = Modifier.fillMaxSize().then(tubeHazeState?.takeIf { isActive }?.let { Modifier.hazeSource(it) } ?: Modifier).background(Color.Black),
                 contentPadding = PaddingValues(start = 0.dp, end = 0.dp, top = 140.dp, bottom = 144.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                                if (sources.isNotEmpty()) {
-                                    item(key = "tube-discovery-sources") {
-                                        val channels = sources.filterNot { it.type.contains("playlist", true) }.let { if (selectedSourceType == "channel") it else emptyList() }
-                                        val playlists = sources.filter { it.type.contains("playlist", true) }.let { if (selectedSourceType == "playlist") it else emptyList() }
-                                        Column(Modifier.fillMaxWidth().rykoGlass(20.dp, Color(0x6618181B), 0.24f).padding(vertical = 5.dp)) {
-                                            Row(Modifier.fillMaxWidth().clickable { channelsExpanded = !channelsExpanded }.padding(horizontal = 13.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                Text("Channels", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                                                Text("${channels.size}", color = Color.Gray, fontSize = 11.sp)
-                                                Icon(if (channelsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, "Toggle channels", tint = Color.LightGray)
-                                            }
-                                            if (channelsExpanded) LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                item { FilterChip(selected = selectedSource.isBlank(), onClick = { selectedSource = "" }, label = { Text("All channels") }) }
-                                                items(channels, key = { it.id }) { source -> FilterChip(selected = selectedSource == source.id, onClick = { selectedSource = if (selectedSource == source.id) "" else source.id }, label = { Text(source.label, maxLines = 1) }) }
-                                            }
-                                            if (playlists.isNotEmpty()) {
-                                                Divider(color = Color.White.copy(alpha = 0.08f), modifier = Modifier.padding(horizontal = 12.dp))
-                                                Row(Modifier.fillMaxWidth().clickable { playlistsExpanded = !playlistsExpanded }.padding(horizontal = 13.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                    Text("Playlists", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                                                    Text("${playlists.size}", color = Color.Gray, fontSize = 11.sp)
-                                                    Icon(if (playlistsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, "Toggle playlists", tint = Color.LightGray)
-                                                }
-                                                if (playlistsExpanded) LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                    items(playlists, key = { it.id }) { source -> FilterChip(selected = selectedSource == source.id, onClick = { selectedSource = if (selectedSource == source.id) "" else source.id }, label = { Text(source.label, maxLines = 1) }) }
-                                                }
-                                            }
-                                        }
-                                    }
-                                } else if (sourceError != null) {
-                                    item(key = "tube-source-error") { Text("Channel and playlist filters unavailable", color = Color.Gray, fontSize = 11.sp) }
-                                }
                                 if (search.isBlank() && tubeHistory.isNotEmpty()) {
                                     item(key = "tube-search-history") {
                                         LazyRow(contentPadding = PaddingValues(horizontal = 2.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -478,6 +435,52 @@ fun NativeRykoTube() {
                                 }
 
                 
+                                if (search.trim().length >= 2) {
+                                    item(key = "tube-newpipe-search-results") {
+                                        Column(
+                                            Modifier.fillMaxWidth().rykoGlass(18.dp, Color(0x7718181B), 0.18f).padding(vertical = 8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                                        ) {
+                                            Row(
+                                                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text("YOUTUBE VIDEOS", color = Color(0xFFA99BFF), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                                if (youtubeSearchLoading) CircularProgressIndicator(color = Color(0xFFA99BFF), modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                                Text("${youtubeResults.size} results", color = Color.LightGray, fontSize = 10.sp)
+                                            }
+                                            when {
+                                                youtubeSearchLoading && youtubeResults.isEmpty() -> Text("Searching YouTube…", color = Color.LightGray, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                                                youtubeResults.isNotEmpty() -> LazyRow(
+                                                    contentPadding = PaddingValues(horizontal = 12.dp),
+                                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                                ) {
+                                                    items(youtubeResults, key = { it.id }) { result ->
+                                                        val video = remember(result, search) {
+                                                            TubeVideo(
+                                                                id = result.id,
+                                                                title = result.title,
+                                                                url = result.url,
+                                                                platform = "youtube",
+                                                                thumb = result.thumbnail,
+                                                                creator = result.channel.ifBlank { "YouTube creator" },
+                                                                creatorAvatar = "",
+                                                                titleName = search.trim(),
+                                                                titleFormat = "",
+                                                                sourceId = "newpipe",
+                                                                short = false
+                                                            )
+                                                        }
+                                                        TubeVideoCard(video, isActive = isActive) { selected = video }
+                                                    }
+                                                }
+                                                youtubeSearchError != null -> Text(youtubeSearchError.orEmpty(), color = Color.LightGray, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                                                else -> Text("No YouTube videos found for this search.", color = Color.LightGray, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                                            }
+                                        }
+                                    }
+                                }
+
                                 when {
                                     loading && videos.isEmpty() -> item(key = "tube-loading") {
                                         Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color(0xFFA99BFF)) }
@@ -503,7 +506,7 @@ fun NativeRykoTube() {
                                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                                         Text(if (rowIndex == 0) "Shorts" else "More Shorts", color = Color(0xFFA99BFF), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                                         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 4.dp)) {
-                                                            items(shortBatch, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }) { selected = video } }
+                                                            items(shortBatch, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }, isActive = isActive) { selected = video } }
                                                         }
                                                     }
                                                 }
@@ -516,7 +519,7 @@ fun NativeRykoTube() {
                                                 item(key = "regular-heading-$regularIndex") {
                                                     Text(if (regularIndex == 0) "Recommended videos" else "More videos", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                                 }
-                                                items(batch, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }) { selected = video } }
+                                                items(batch, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }, isActive = isActive) { selected = video } }
                                                 regularIndex += batch.size
                                                 if (shortIndex < shorts.size) {
                                                     val batchSize = 6 + ((shorts[shortIndex].id.hashCode().toUInt().toLong() % 5L).toInt())
@@ -525,7 +528,7 @@ fun NativeRykoTube() {
                                                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                                             Text("Shorts", color = Color(0xFFA99BFF), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                                             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 4.dp)) {
-                                                                items(shortBatch, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }) { selected = video } }
+                                                                items(shortBatch, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }, isActive = isActive) { selected = video } }
                                                             }
                                                         }
                                                     }
@@ -537,13 +540,13 @@ fun NativeRykoTube() {
                                                     item(key = "shorts-only-row-$rowIndex") {
                                                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                                             Text(if (rowIndex == 0) "Shorts" else "More Shorts", color = Color(0xFFA99BFF), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                                                            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(shortBatch, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }) { selected = video } } }
+                                                            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(shortBatch, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }, isActive = isActive) { selected = video } } }
                                                         }
                                                     }
                                                 }
                                             }
                                         } else {
-                                            items(regular, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }) { selected = video } }
+                                            items(regular, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }, isActive = isActive) { selected = video } }
                                         }
                                         if (hasMore) {
                                             item(key = "load-more") {
@@ -572,17 +575,17 @@ fun NativeRykoTube() {
                                     Icon(Icons.Default.Menu, contentDescription = "Open RykoTube menu", tint = Color.White)
                                 }
                                 DropdownMenu(expanded = tubeMenuExpanded, onDismissRequest = { tubeMenuExpanded = false }) {
-                                    DropdownMenuItem(text = { Text("Videos") }, onClick = {
-                                        selectedFormat = "Videos"; selectedSourceType = "all"; selectedSource = ""; tubeMenuExpanded = false
+                                    DropdownMenuItem(text = { Text("All trailers") }, onClick = {
+                                        selectedFormat = "All"; tubeMenuExpanded = false
                                     })
-                                    DropdownMenuItem(text = { Text("Shorts") }, onClick = {
-                                        selectedFormat = "Shorts"; selectedSourceType = "all"; selectedSource = ""; tubeMenuExpanded = false
+                                    DropdownMenuItem(text = { Text("TV series") }, onClick = {
+                                        selectedFormat = "TV"; tubeMenuExpanded = false
                                     })
-                                    DropdownMenuItem(text = { Text("Channels") }, onClick = {
-                                        selectedFormat = "All"; selectedSourceType = "channel"; selectedSource = ""; tubeMenuExpanded = false
+                                    DropdownMenuItem(text = { Text("Movies") }, onClick = {
+                                        selectedFormat = "Movies"; tubeMenuExpanded = false
                                     })
-                                    DropdownMenuItem(text = { Text("Playlists") }, onClick = {
-                                        selectedFormat = "All"; selectedSourceType = "playlist"; selectedSource = ""; tubeMenuExpanded = false
+                                    DropdownMenuItem(text = { Text("OVA & specials") }, onClick = {
+                                        selectedFormat = "Specials"; tubeMenuExpanded = false
                                     })
                                 }
                             }
@@ -621,7 +624,7 @@ fun NativeRykoTube() {
             val ids = videos.mapTo(mutableSetOf()) { it.id }
             videos = videos + next.filterNot { it.id in ids }
             page = nextPage
-            hasMore = next.size == TUBE_PAGE_SIZE
+            hasMore = next.isNotEmpty()
             TubeFeedCache.videos = videos
             TubeFeedCache.savedAt = System.currentTimeMillis()
         } catch (t: Throwable) {
@@ -633,9 +636,9 @@ fun NativeRykoTube() {
 }
 
 @Composable
-private fun TubeVideoCard(video: TubeVideo, onImpression: (() -> Unit)? = null, onClick: () -> Unit) {
+private fun TubeVideoCard(video: TubeVideo, onImpression: (() -> Unit)? = null, isActive: Boolean = true, onClick: () -> Unit) {
     val context = LocalContext.current
-    LaunchedEffect(video.id) { onImpression?.invoke() }
+    LaunchedEffect(video.id, isActive) { if (isActive) onImpression?.invoke() }
     var menuExpanded by remember(video.id) { mutableStateOf(false) }
     var saved by remember(video.id) {
         mutableStateOf(
@@ -808,6 +811,7 @@ private fun TubePlayer(video: TubeVideo, recommendations: List<TubeVideo>, short
 @Composable
 fun NativeLibraryVideos(
     refreshToken: Int = 0,
+    isActive: Boolean = true,
     searchQuery: String = "",
     formatFilter: String = "All",
     modifier: Modifier = Modifier
@@ -822,11 +826,13 @@ fun NativeLibraryVideos(
     var error by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<TubeVideo?>(null) }
 
-    LaunchedEffect(refreshToken) {
+    LaunchedEffect(refreshToken, isActive) {
+        if (!isActive) return@LaunchedEffect
         savedIds = prefs.getStringSet("ids", emptySet()).orEmpty().toSet()
     }
 
-    LaunchedEffect(savedIds) {
+    LaunchedEffect(savedIds, isActive) {
+        if (!isActive) return@LaunchedEffect
         if (savedIds.isEmpty()) {
             videos = emptyList()
             loading = false
@@ -898,7 +904,7 @@ fun NativeLibraryVideos(
                     Text("${visibleVideos.size} shown · ${videos.size} saved", color = Color(0xFFAAA8B5), fontSize = 11.sp)
                 }
             }
-            items(visibleVideos, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }) { selected = video } }
+            items(visibleVideos, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }, isActive = isActive) { selected = video } }
         }
     }
 }

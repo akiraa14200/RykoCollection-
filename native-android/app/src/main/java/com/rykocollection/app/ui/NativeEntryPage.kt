@@ -24,16 +24,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
-import com.rykocollection.app.BuildConfig
 import com.rykocollection.app.data.*
-import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.intOrNull
-import io.github.jan.supabase.postgrest.postgrest
 
 private val EBg=Color(0xFF080808)
 private val ESurface=Color(0xB31B1B1F)
@@ -41,61 +33,48 @@ private val EAccent=Color(0xFFA99BFF)
 private val EMuted=Color(0xFFAAA8B5)
 
 @Composable
-fun NativeEntryPage(id:Int,mangaMode:Boolean,onSignIn:()->Unit = {}) {
+fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onSignIn:()->Unit = {}) {
     val context= LocalContext.current
     val scope= rememberCoroutineScope()
-    var media by remember(id){ mutableStateOf<AniListDetail?>(null) }
-    var loading by remember(id){ mutableStateOf(true) }
-    var error by remember(id){ mutableStateOf<String?>(null) }
-    var tab by remember(id){ mutableIntStateOf(0) }
-    var chars by remember(id){ mutableStateOf<List<AniListCharacterEdge>>(emptyList()) }
-    var page by remember(id){ mutableIntStateOf(1) }
-    var hasMore by remember(id){ mutableStateOf(false) }
+    var media by remember(id, mangaMode, providerName){ mutableStateOf<AniListDetail?>(null) }
+    var loading by remember(id, mangaMode, providerName){ mutableStateOf(true) }
+    var error by remember(id, mangaMode, providerName){ mutableStateOf<String?>(null) }
+    var tab by remember(id, mangaMode, providerName){ mutableIntStateOf(0) }
+    var chars by remember(id, mangaMode, providerName){ mutableStateOf<List<AniListCharacterEdge>>(emptyList()) }
+    var page by remember(id, mangaMode, providerName){ mutableIntStateOf(1) }
+    var hasMore by remember(id, mangaMode, providerName){ mutableStateOf(false) }
     var loadingMore by remember{ mutableStateOf(false) }
     var selected by remember{ mutableStateOf<AniListCharacterEdge?>(null) }
-    var isSaved by remember(id, mangaMode) { mutableStateOf(LibraryStore.contains(context, if (mangaMode) "Manga" else "Anime", id)) }
-    var showLibraryStatus by remember(id, mangaMode) { mutableStateOf(false) }
+    var isSaved by remember(id, mangaMode, providerName) { mutableStateOf(LibraryStore.contains(context, if (mangaMode) "Manga" else "Anime", id, providerName)) }
+    var showLibraryStatus by remember(id, mangaMode, providerName) { mutableStateOf(false) }
+    var showAniListConnectPrompt by remember(id, mangaMode, providerName) { mutableStateOf(false) }
     var showOpinionDialog by remember(id) { mutableStateOf(false) }
-    var showSignInPrompt by remember(id) { mutableStateOf(false) }
+    var showPlatformDialog by remember(id) { mutableStateOf(false) }
+    var platformChoices by remember(id) { mutableStateOf<List<AniListExternalLink>>(emptyList()) }
     var selectedOpinion by remember(id) { mutableIntStateOf(0) }
     var opinionMessage by remember { mutableStateOf<String?>(null) }
     var savingOpinion by remember { mutableStateOf(false) }
     var hasOpinion by remember(id, mangaMode) { mutableStateOf(false) }
 
-    LaunchedEffect(id, mangaMode) {
-        val user = runCatching { SupabaseProvider.client.auth.currentUserOrNull()?.id }.getOrNull()
-        if (user != null) {
-            runCatching {
-                val rows = SupabaseProvider.client.postgrest["ryko_media_opinions"].select {
-                    filter {
-                        eq("user_id", user)
-                        eq("anilist_media_id", id)
-                        eq("media_type", if (mangaMode) "manga" else "anime")
-                    }
-                }.decodeList<JsonObject>()
-                val existingOpinion = rows.firstOrNull()?.get("opinion")?.jsonPrimitive?.intOrNull ?: 0
-                selectedOpinion = existingOpinion.takeIf { it in 1..5 } ?: 0
-                hasOpinion = existingOpinion in 1..5
-                opinionMessage = null
-            }.onFailure {
-                hasOpinion = false
-                opinionMessage = "Couldn't load your saved opinion. ${it.message ?: ""}".trim()
-            }
-        } else {
-            hasOpinion = false
-            selectedOpinion = 0
-        }
+    LaunchedEffect(id, mangaMode, providerName) {
+        val key = "opinion:${providerName.lowercase()}:${if (mangaMode) "manga" else "anime"}:$id"
+        val saved = context.getSharedPreferences("ryko_local_opinions", android.content.Context.MODE_PRIVATE)
+            .getInt(key, 0)
+        selectedOpinion = saved.takeIf { it in 1..5 } ?: 0
+        hasOpinion = saved in 1..5
+        opinionMessage = null
     }
 
-    LaunchedEffect(id) {
-        val api=AniListRepository()
+    LaunchedEffect(id, providerName, mangaMode) {
+        val provider = CatalogueProvider.from(providerName)
+        val api = CatalogueProviderRepository(provider)
         try {
-            media=api.getMedia(id)
-            chars=media?.characters?.edges.orEmpty()
-            hasMore=chars.size>=18
-            if(media==null) error="AniList could not find this entry."
-        } catch(t:Throwable){ error=t.message ?: "Entry details could not be loaded." }
-        finally { api.close(); loading=false }
+            media = api.getMedia(id, mangaMode)
+            chars = media?.characters?.edges.orEmpty()
+            hasMore = chars.size >= 18
+            if (media == null) error = "$providerName could not find this entry."
+        } catch (t: Throwable) { if (t is kotlinx.coroutines.CancellationException) throw t; error = t.message ?: "Entry details could not be loaded." }
+        finally { api.close(); loading = false }
     }
     if(loading && media==null) {
         Box(Modifier.fillMaxSize().background(Color.Black),contentAlignment=Alignment.Center){CircularProgressIndicator(color=EAccent)}
@@ -110,29 +89,41 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,onSignIn:()->Unit = {}) {
         return
     }
     Column(Modifier.fillMaxSize().background(Color.Black)) {
-        EntryHero(item, mangaMode, saved = isSaved, hasOpinion = hasOpinion, onSave = {
-            showLibraryStatus = true
+        EntryHero(item, mangaMode, providerName, saved = isSaved, hasOpinion = hasOpinion, onReadWatch = {
+            val choices = officialPlatformLinks(item, mangaMode)
+            if (choices.size > 1) {
+                platformChoices = choices
+                showPlatformDialog = true
+            } else {
+                val destination = choices.firstOrNull()?.url ?: googlePlatformSearch(item.title.display, mangaMode)
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(destination))) }
+            }
+        }, onSave = {
+            if (providerName.equals("AniList", ignoreCase = true) && AniListAuthStore.token(context).isNullOrBlank()) {
+                showAniListConnectPrompt = true
+            } else {
+                showLibraryStatus = true
+            }
         }, onOpinion = {
-            val signedIn = BuildConfig.SUPABASE_PUBLISHABLE_KEY.isNotBlank() && runCatching { SupabaseProvider.client.auth.currentUserOrNull() != null }.getOrDefault(false)
-            if (signedIn) showOpinionDialog = true else showSignInPrompt = true
+            showOpinionDialog = true
         }) {
             val share=Intent(Intent.ACTION_SEND).apply {
                 type="text/plain"
-                putExtra(Intent.EXTRA_TEXT,"https://anilist.co/${if(mangaMode) "manga" else "anime"}/${item.id}")
+                putExtra(Intent.EXTRA_TEXT, (when (providerName) { "Jikan" -> "https://myanimelist.net/"; "Kitsu" -> "https://kitsu.io/"; else -> "https://anilist.co/" }) + (if (mangaMode) "manga" else "anime") + "/${item.id}")
             }
             context.startActivity(Intent.createChooser(share,"Share entry"))
         }
         TabRow(selectedTabIndex=tab,modifier=Modifier.padding(horizontal=10.dp).rykoGlass(18.dp, Color(0xD91B1B1F), 0.34f),containerColor=Color.Transparent,contentColor=EAccent) {
-            listOf("Overview","Characters","Details","Comments").forEachIndexed { i,label ->
+            listOf("Overview","Characters","Details",if(mangaMode) "Chapters" else "Episodes").forEachIndexed { i,label ->
                 Tab(selected=tab==i,onClick={tab=i},text={Text(label,fontSize=11.sp,maxLines=1)})
             }
         }
         when(tab) {
-            0 -> EntryOverview(item,mangaMode)
+            0 -> EntryOverview(item,mangaMode,providerName)
             1 -> LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(start=14.dp, top=14.dp, end=14.dp, bottom=144.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
                 item {
                     Row(verticalAlignment=Alignment.CenterVertically){
-                        Column(Modifier.weight(1f)){Text("Characters",color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold);Text("Profiles and roles from AniList",color=EMuted,fontSize=11.sp)}
+                        Column(Modifier.weight(1f)){Text("Characters",color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold);Text("Character information from $providerName",color=EMuted,fontSize=11.sp)}
                         Text("${chars.size} loaded",color=EAccent,fontSize=11.sp)
                     }
                 }
@@ -157,7 +148,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,onSignIn:()->Unit = {}) {
                             loadingMore=true
                             val api=AniListRepository()
                             try {
-                                val next=api.getCharacters(id,page+1)
+                                val next=if (providerName == "AniList") api.getCharacters(id,page+1) else emptyList()
                                 if(next.isEmpty()) hasMore=false else {
                                     val known=chars.map{it.node.id}.toSet()
                                     chars=chars+next.filter{it.node.id !in known}
@@ -171,25 +162,60 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,onSignIn:()->Unit = {}) {
                     }
                 }
             }
-            2 -> EntryMetadata(item,mangaMode)
-            else -> EntryCommentsPlaceholder()
+            2 -> EntryMetadata(item,mangaMode,providerName)
+            3 -> EntryEpisodeChapterSection(item, mangaMode)
+            else -> EntryOverview(item,mangaMode,providerName)
         }
     }
     selected?.let { CharacterDialog(it){selected=null} }
 
-    if (showSignInPrompt) {
-        AlertDialog(
-            onDismissRequest = { showSignInPrompt = false },
-            containerColor = Color(0xFF191820),
-            title = { Text("Sign in to share your opinion", color = Color.White, fontWeight = FontWeight.Bold) },
-            text = { Text("Your opinion is saved to your Ryko account and counts toward the separate anime or manga community rankings.", color = EMuted, fontSize = 12.sp) },
-            confirmButton = {
-                TextButton(onClick = { showSignInPrompt = false; onSignIn() }) {
-                    Text("Go to Account", color = EAccent)
+    if (showPlatformDialog) {
+        Dialog(onDismissRequest = { showPlatformDialog = false }) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .rykoGlass(24.dp, Color(0xF01A1A20), 0.48f)
+                    .padding(17.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    if (mangaMode) "Read on" else "Watch on",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    if (mangaMode) "Choose an available reading platform." else "Choose an available streaming platform.",
+                    color = EMuted,
+                    fontSize = 11.sp
+                )
+                platformChoices.forEach { link ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .rykoGlass(13.dp, Color(0x661D1D24), 0.28f)
+                            .clickable {
+                                showPlatformDialog = false
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.url)))
+                                }
+                            }
+                            .padding(horizontal = 13.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(link.site.ifBlank { "Open platform" }, color = Color(0xFFE5E3EC), fontSize = 13.sp)
+                        Icon(Icons.Default.OpenInNew, null, tint = EAccent, modifier = Modifier.size(17.dp))
+                    }
                 }
-            },
-            dismissButton = { TextButton(onClick = { showSignInPrompt = false }) { Text("Not now", color = EMuted) } }
-        )
+                TextButton(
+                    onClick = { showPlatformDialog = false },
+                    modifier = Modifier.align(Alignment.End)
+                ) {
+                    Text("Close", color = EMuted)
+                }
+            }
+        }
     }
 
     if (showOpinionDialog) {
@@ -228,33 +254,11 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,onSignIn:()->Unit = {}) {
                                 savingOpinion = true
                                 opinionMessage = null
                                 try {
-                                    val userId = SupabaseProvider.client.auth.currentUserOrNull()?.id
-                                        ?: error("Please sign in again before saving your opinion.")
-                                    SupabaseProvider.client.postgrest["ryko_media_opinions"].upsert(
-                                        buildJsonObject {
-                                            put("user_id", userId)
-                                            put("media_type", if (mangaMode) "manga" else "anime")
-                                            put("anilist_media_id", item.id)
-                                            put("media_title", item.title.display)
-                                            put("cover_url", item.coverImage?.imageUrl)
-                                            put("opinion", selectedOpinion)
-                                        }
-                                    ) {
-                                        onConflict = "media_type,anilist_media_id,user_id"
-                                    }
-                                    val confirmed = SupabaseProvider.client.postgrest["ryko_media_opinions"].select {
-                                        filter {
-                                            eq("user_id", userId)
-                                            eq("anilist_media_id", item.id)
-                                            eq("media_type", if (mangaMode) "manga" else "anime")
-                                        }
-                                    }.decodeList<JsonObject>().firstOrNull()
-                                        ?.get("opinion")?.jsonPrimitive?.intOrNull
-                                    check(confirmed == selectedOpinion) {
-                                        "Supabase did not confirm the saved opinion. Please try again."
-                                    }
+                                    val key = "opinion:${providerName.lowercase()}:${if (mangaMode) "manga" else "anime"}:${item.id}"
+                                    context.getSharedPreferences("ryko_local_opinions", android.content.Context.MODE_PRIVATE)
+                                        .edit().putInt(key, selectedOpinion).apply()
                                     hasOpinion = true
-                                    opinionMessage = null
+                                    opinionMessage = "Saved on this device only."
                                     showOpinionDialog = false
                                 } catch (t: Throwable) {
                                     opinionMessage = t.message ?: "Your opinion could not be saved. Please try again."
@@ -272,30 +276,85 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,onSignIn:()->Unit = {}) {
         }
     }
 
+    if (showAniListConnectPrompt) {
+        Dialog(onDismissRequest = { showAniListConnectPrompt = false }) {
+            Column(
+                Modifier.fillMaxWidth()
+                    .rykoGlass(24.dp, Color(0xF01A1A20), 0.48f)
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("CONNECT ANILIST", color = EAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                Text("Connect your AniList account to save this title", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "AniList is the catalogue for this title. To keep your list in sync and save entries to your AniList account, connect AniList first. Your list will use RykoCollection's existing local database and sync system.",
+                    color = EMuted, fontSize = 12.sp, lineHeight = 18.sp
+                )
+                Button(
+                    onClick = {
+                        showAniListConnectPrompt = false
+                        onSignIn()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = EAccent, contentColor = Color(0xFF17151F))
+                ) {
+                    Text("Go to AniList connection", fontWeight = FontWeight.Bold)
+                }
+                TextButton(
+                    onClick = { showAniListConnectPrompt = false },
+                    modifier = Modifier.align(Alignment.End)
+                ) { Text("Not now", color = EMuted) }
+            }
+        }
+    }
+
     if (showLibraryStatus) {
         val type = if (mangaMode) "Manga" else "Anime"
-        val current = LibraryStore.entries(context, type).firstOrNull { it.id == item.id }
-        val statuses = if (mangaMode) listOf("Plan to Read", "Reading", "Completed", "On Hold", "Dropped")
-            else listOf("Plan to Watch", "Watching", "Completed", "On Hold", "Dropped")
+        val current = LibraryStore.entries(context, type).firstOrNull { it.provider.equals(providerName, true) && it.providerId == item.id.toString() }
+        val statuses = if (mangaMode) listOf("Plan to Read", "Reading", "Completed", "On Hold", "Dropped", "Repeating")
+            else listOf("Plan to Watch", "Watching", "Completed", "On Hold", "Dropped", "Repeating")
         LibraryStatusDialog(
             title = item.title.display,
             subtitle = if (mangaMode) "Choose your reading status" else "Choose your watching status",
             statuses = statuses,
             selectedStatus = current?.status,
             onSelect = { status ->
-                LibraryStore.save(context, LibraryEntry(
+                if (providerName.equals("AniList", ignoreCase = true) && AniListAuthStore.token(context).isNullOrBlank()) {
+                    showLibraryStatus = false
+                    showAniListConnectPrompt = true
+                } else {
+                val savedEntry = LibraryEntry(
                     id = item.id, type = type, title = item.title.display,
+                    provider = providerName, providerId = item.id.toString(),
                     cover = item.coverImage?.imageUrl.orEmpty(), format = item.format.orEmpty(),
                     status = status, progress = current?.progress ?: 0,
                     total = (if (mangaMode) item.chapters else item.episodes) ?: current?.total ?: 0,
                     savedAt = current?.savedAt ?: System.currentTimeMillis(),
-                    genres = item.genres.distinct()
-                ))
+                    genres = item.genres.distinct(), score = current?.score, notes = current?.notes,
+                    repeatCount = current?.repeatCount ?: 0,
+                    anilistEntryId = current?.anilistEntryId,
+                    scoreFormat = current?.scoreFormat ?: "POINT_100",
+                    remoteUpdatedAt = current?.remoteUpdatedAt ?: 0L,
+                    localRevision = current?.localRevision ?: 0L,
+                    lastSyncedAt = current?.lastSyncedAt ?: 0L,
+                    updatedAt = System.currentTimeMillis()
+                )
+                LibraryStore.save(context, savedEntry)
+                if (providerName.equals("AniList", ignoreCase = true)) AniListSyncScheduler.syncSoon(context)
                 isSaved = true
                 showLibraryStatus = false
+                }
             },
+            selectedScore = current?.score,
+            onScoreSave = if (current != null) ({ score ->
+                val updated = current.copy(score = score)
+                LibraryStore.update(context, updated)
+                if (providerName.equals("AniList", ignoreCase = true)) AniListSyncScheduler.syncSoon(context)
+                showLibraryStatus = false
+            }) else null,
             onRemove = if (current != null) ({
-                LibraryStore.remove(context, type, item.id)
+                LibraryStore.remove(context, type, item.id, providerName)
+                if (providerName.equals("AniList", ignoreCase = true)) AniListSyncScheduler.syncSoon(context)
                 isSaved = false
                 showLibraryStatus = false
             }) else null,
@@ -305,7 +364,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,onSignIn:()->Unit = {}) {
 }
 
 @Composable
-private fun EntryHero(m:AniListDetail,manga:Boolean,saved:Boolean,hasOpinion:Boolean,onSave:()->Unit,onOpinion:()->Unit,onShare:()->Unit) {
+private fun EntryHero(m:AniListDetail,manga:Boolean,providerName:String,saved:Boolean,hasOpinion:Boolean,onReadWatch:()->Unit,onSave:()->Unit,onOpinion:()->Unit,onShare:()->Unit) {
     Box(Modifier.fillMaxWidth().height(276.dp).background(ESurface)){
         AsyncImage(m.bannerImage ?: m.coverImage?.imageUrl,m.title.display,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x44000000),Color(0xFF08080C)))))
@@ -320,11 +379,19 @@ private fun EntryHero(m:AniListDetail,manga:Boolean,saved:Boolean,hasOpinion:Boo
                 Text(m.genres.take(3).joinToString(" • "),color=Color(0xFFD6D6D6),fontSize=9.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                 Row(verticalAlignment=Alignment.CenterVertically){
                     IconButton(onClick=onSave,modifier=Modifier.size(34.dp)){Icon(if(saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, if(saved) "In Library" else "Add to Library",tint=if(saved) EAccent else Color.White)}
-                    IconButton(onClick=onOpinion,modifier=Modifier.size(34.dp)){Icon(if(hasOpinion) Icons.Default.Favorite else Icons.Default.FavoriteBorder,if(hasOpinion) "Opinion saved" else "Share your opinion",tint=if(hasOpinion) Color(0xFFFF405D) else Color(0xFFFF7C9C))}
+                    if (providerName == "AniList") { IconButton(onClick=onOpinion,modifier=Modifier.size(34.dp)){Icon(if(hasOpinion) Icons.Default.Favorite else Icons.Default.FavoriteBorder,if(hasOpinion) "Opinion saved" else "Share your opinion",tint=if(hasOpinion) Color(0xFFFF405D) else Color(0xFFFF7C9C))} }
                     IconButton(onClick=onShare,modifier=Modifier.size(34.dp)){Icon(Icons.Default.Share,"Share",tint=Color.White)}
                     TextButton(onClick={
-                        context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://anilist.co/" + (if(manga) "manga" else "anime") + "/" + m.id)))
-                    }){Text("AniList ↗",color=Color.White,fontSize=9.sp)}
+                        val base = when (providerName) {
+                            "Jikan" -> "https://myanimelist.net/"
+                            "Kitsu" -> "https://kitsu.io/"
+                            else -> "https://anilist.co/"
+                        }
+                        context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(base + (if(manga) "manga" else "anime") + "/" + m.id)))
+                    }){Text("$providerName ↗",color=Color.White,fontSize=9.sp)}
+                    TextButton(onClick=onReadWatch, contentPadding=PaddingValues(horizontal=3.dp, vertical=0.dp)) {
+                        Text(if (manga) "READ ↗" else "WATCH ↗", color=EAccent, fontSize=9.sp, fontWeight=FontWeight.Bold)
+                    }
                 }
             }
         }
@@ -335,12 +402,12 @@ private fun EntryHero(m:AniListDetail,manga:Boolean,saved:Boolean,hasOpinion:Boo
 }
 
 @Composable
-private fun ColumnScope.EntryOverview(m:AniListDetail,manga:Boolean) {
+private fun ColumnScope.EntryOverview(m:AniListDetail,manga:Boolean,providerName:String) {
     val context=LocalContext.current
     LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(start=16.dp, top=16.dp, end=16.dp, bottom=144.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
         item {
             Text("STORY",color=EAccent,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.4.sp)
-            Text(clean(m.description).ifBlank{"No synopsis has been provided by AniList."},color=Color(0xFFE0E0E0),fontSize=13.sp,lineHeight=20.sp,modifier=Modifier.fillMaxWidth().rykoGlass(16.dp, Color(0xD91B1B1F), 0.20f).padding(14.dp).padding(top=7.dp))
+            Text(clean(m.description).ifBlank{"No synopsis has been provided by $providerName."},color=Color(0xFFE0E0E0),fontSize=13.sp,lineHeight=20.sp,modifier=Modifier.fillMaxWidth().rykoGlass(16.dp, Color(0xD91B1B1F), 0.20f).padding(14.dp).padding(top=7.dp))
         }
         item {
             Text("OFFICIAL TRAILER",color=EAccent,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.4.sp)
@@ -359,7 +426,7 @@ private fun ColumnScope.EntryOverview(m:AniListDetail,manga:Boolean) {
                     Icon(Icons.Default.PlayCircle,null,tint=Color.White,modifier=Modifier.align(Alignment.Center).size(56.dp))
                 }
                 Text("Trailer supplied by AniList · YouTube",color=EMuted,fontSize=10.sp)
-            } else EEmpty("No official trailer is listed on AniList.")
+            } else EEmpty(if (providerName == "AniList") "No official trailer is listed on AniList." else "Trailer information is not supplied by $providerName.")
         }
         item {
             Text("ENTRY SNAPSHOT",color=EAccent,fontSize=10.sp,fontWeight=FontWeight.Bold)
@@ -373,7 +440,7 @@ private fun ColumnScope.EntryOverview(m:AniListDetail,manga:Boolean) {
 }
 
 @Composable
-private fun ColumnScope.EntryMetadata(m:AniListDetail,manga:Boolean) {
+private fun ColumnScope.EntryMetadata(m:AniListDetail,manga:Boolean,providerName:String) {
     LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(start=16.dp, top=16.dp, end=16.dp, bottom=144.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         item{Text("METADATA",color=EAccent,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.4.sp)}
         item{EInfo("Type",m.format)}
@@ -413,19 +480,179 @@ private fun ColumnScope.EntryMetadata(m:AniListDetail,manga:Boolean) {
                 }.padding(vertical=4.dp)){Text(link.site,color=Color.White,fontSize=12.sp)}}
             }
         }
-        item{Text("Metadata provided by AniList. Missing fields are not estimated.",color=EMuted,fontSize=10.sp)}
+        item{Text("Metadata provided by $providerName. Missing fields are not estimated.",color=EMuted,fontSize=10.sp)}
     }
 }
+
 
 @Composable
-private fun ColumnScope.EntryCommentsPlaceholder(){
-    Column(Modifier.fillMaxWidth().weight(1f).padding(22.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-        Text("COMMUNITY DISCUSSION",color=EAccent,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.4.sp)
-        Text("Comments connection pending",color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=9.dp))
-        Text("This build does not yet have the verified entry-comment table and moderation rules. No sample comments are shown or submitted.",color=EMuted,fontSize=12.sp,lineHeight=18.sp,modifier=Modifier.padding(top=7.dp))
+private fun EntryEpisodeChapterSection(media: AniListDetail, mangaMode: Boolean) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val api = remember(context.applicationContext) { EpisodeChapterRepository(context) }
+    val normalizedTitle = remember(media.id) {
+        (media.title.english ?: media.title.romaji ?: media.title.native ?: media.title.display)
+            .trim().lowercase()
+            .replace("&", " and ")
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim().replace(" ", "_").take(80)
+    }
+    val firstCacheKey = if (mangaMode) "mangaChapters:$normalizedTitle:0" else "animeEpisodes:${media.id}"
+    var rows by remember(media.id, mangaMode) {
+        mutableStateOf(api.cachedPage(firstCacheKey)?.items.orEmpty())
+    }
+    var total by remember(media.id, mangaMode) {
+        mutableIntStateOf(if (mangaMode) media.chapters ?: 0 else media.episodes ?: 0)
+    }
+    var source by remember(media.id, mangaMode) {
+        mutableStateOf(api.cachedPage(firstCacheKey)?.source ?: if (mangaMode) "Searching sources…" else "Episode metadata")
+    }
+    var page by remember(media.id, mangaMode) { mutableIntStateOf(0) }
+    var loading by remember(media.id, mangaMode) { mutableStateOf(false) }
+    var hasMore by remember(media.id, mangaMode) {
+        mutableStateOf(mangaMode && (api.cachedPage(firstCacheKey)?.hasMore == true))
+    }
+    var message by remember(media.id, mangaMode) { mutableStateOf<String?>(null) }
+
+    fun load(next: Boolean, forceRefresh: Boolean = false) {
+        if (loading) return
+        loading = true
+        scope.launch {
+            val requestedPage = if (next) page + 1 else 0
+            try {
+                val result = if (mangaMode) {
+                    api.mangaChapters(media, requestedPage, forceRefresh)
+                } else {
+                    api.animeEpisodes(media.id, forceRefresh)
+                }
+                rows = if (next) (rows + result.items).distinctBy { it.number to it.title } else result.items
+                source = result.source
+                if (result.total > 0 && (total <= 0 || !mangaMode)) total = result.total
+                page = requestedPage
+                hasMore = mangaMode && result.hasMore
+                message = if (rows.isEmpty()) {
+                    if (mangaMode && result.source.contains("metadata", true)) {
+                        "The matching title was found, but this fallback only provides a chapter count—not individual chapter records."
+                    } else if (mangaMode) {
+                        "No individual chapter records were returned. Try refreshing when the source is available."
+                    } else {
+                        "No episode metadata is available for this title yet."
+                    }
+                } else null
+            } catch (t: Throwable) {
+                message = if (rows.isNotEmpty()) {
+                    "Showing saved metadata. The latest refresh failed; try again when your connection is stable."
+                } else {
+                    "Couldn't connect to the chapter sources. Check your connection and retry."
+                }
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    LaunchedEffect(media.id, mangaMode) { load(false) }
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 144.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        item {
+            Column(
+                Modifier.fillMaxWidth().rykoGlass(14.dp).padding(13.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Text(if (mangaMode) "CHAPTER LIST" else "EPISODE LIST", color = EAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (mangaMode) "$total chapters" else "$total episodes",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    if (mangaMode) "Chapter records: ${rows.size} · Source: $source"
+                    else "Episode titles: ${rows.size}",
+                    color = EMuted,
+                    fontSize = 10.sp
+                )
+                if (message != null) {
+                    Text(message!!, color = EMuted, fontSize = 10.sp, lineHeight = 14.sp)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (mangaMode) "Search checks alternate titles and uses a secondary chapter source when the first source has no records. Counts are kept separate from chapter listings."
+                        else "Episode metadata is loaded with a cached connection.",
+                        color = EMuted,
+                        fontSize = 10.sp,
+                        lineHeight = 14.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { load(false, true) }, enabled = !loading) {
+                        Text("Refresh", color = EAccent, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+        if (loading && rows.isEmpty()) {
+            item {
+                Box(Modifier.fillMaxWidth().padding(25.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = EAccent)
+                }
+            }
+        }
+        if (rows.isEmpty() && !loading) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    EEmpty(message ?: if (mangaMode) "No chapter records are available." else "No episode titles are available.")
+                    Button(
+                        onClick = { load(false, true) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = ESurface, contentColor = EAccent)
+                    ) { Text("Retry") }
+                }
+            }
+        }
+        items(rows.size) { index ->
+            val row = rows[index]
+            Row(
+                Modifier.fillMaxWidth().rykoGlass(12.dp).padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "${if (mangaMode) "CH." else "EP."} ${row.number}",
+                    color = EAccent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.width(64.dp)
+                )
+                Column(Modifier.weight(1f)) {
+                    Text(row.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        listOf(row.language.uppercase(), row.date.take(10)).filter { it.isNotBlank() }.joinToString(" · "),
+                        color = EMuted,
+                        fontSize = 9.sp
+                    )
+                }
+            }
+        }
+        if (mangaMode && hasMore && rows.isNotEmpty()) {
+            item {
+                Button(
+                    onClick = { load(true) },
+                    enabled = !loading,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = ESurface, contentColor = EAccent)
+                ) {
+                    if (loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    else Text("Load more chapters")
+                }
+            }
+        }
+        item { Text("Metadata only. Episode and chapter files are not hosted here.", color = EMuted, fontSize = 10.sp) }
     }
 }
-
 @Composable
 private fun CharacterDialog(edge:AniListCharacterEdge,onClose:()->Unit){
     val c=edge.node
@@ -464,4 +691,34 @@ private fun CharacterDialog(edge:AniListCharacterEdge,onClose:()->Unit){
 }
 @Composable private fun EEmpty(text:String){Text(text,color=EMuted,fontSize=12.sp,modifier=Modifier.fillMaxWidth().rykoGlass(12.dp).padding(14.dp))}
 private fun clean(v:String?)=v.orEmpty().replace(Regex("<[^>]*>")," ").replace("&mdash;","—").replace("&amp;","&").replace(Regex("\\s+")," ").trim()
+
+private fun officialPlatformLinks(media: AniListDetail, manga: Boolean): List<AniListExternalLink> {
+    val mangaPlatformHints = listOf(
+        "webtoon", "tapas", "tappytoon", "lezhin", "manta", "pocket comics",
+        "mangaplus", "manga plus", "viz", "k manga", "kodansha", "comikey",
+        "azuki", "bookwalker", "yen press", "seven seas", "j-novel", "crunchyroll"
+    )
+    return media.externalLinks
+        .asSequence()
+        .filter { it.url.startsWith("https://", ignoreCase = true) }
+        .filter { link ->
+            if (!manga) {
+                link.type.equals("STREAMING", ignoreCase = true)
+            } else {
+                link.type.equals("INFO", ignoreCase = true) &&
+                    mangaPlatformHints.any { hint ->
+                        link.site.contains(hint, ignoreCase = true) ||
+                            link.url.contains(hint.replace(" ", ""), ignoreCase = true)
+                    }
+            }
+        }
+        .distinctBy { it.url }
+        .toList()
+}
+
+private fun googlePlatformSearch(title: String, manga: Boolean): String {
+    val query = if (manga) "$title official manga read" else "$title official anime watch"
+    return "https://www.google.com/search?q=" + Uri.encode(query)
+}
+
 private fun countdown(s:Long):String{if(s<=0)return "Soon";val d=s/86400;val h=s%86400/3600;val m=s%3600/60;return if(d>0)"${d}d ${h}h" else if(h>0)"${h}h ${m}m" else "${m}m"}

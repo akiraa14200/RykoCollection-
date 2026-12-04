@@ -4,11 +4,12 @@ run-name: RykoCollection native APK (${{ github.ref_name }})
 on:
   workflow_dispatch:
   push:
-    branches: [kotlin-native, egress-optimization]
+    branches: [kotlin-native, egress-optimization, egress-cache-phase2]
     paths:
       - 'native-android/**'
       - '.github/workflows/android-native.yml'
 
+# Native build for the AniList-powered RykoTube integration.
 permissions:
   contents: read
 
@@ -38,14 +39,15 @@ jobs:
       - name: Assemble native debug APK
         shell: bash
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_URL: https://rykocollection-egress-cache.rykocollection.workers.dev
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          ANILIST_CLIENT_ID: ${{ vars.ANILIST_CLIENT_ID }}
         run: |
           # Retry transient dependency repository gateway failures, but fail immediately on code errors.
           for attempt in 1 2 3; do
             echo "Android build attempt ${attempt}/3"
             set +e
-            gradle -p native-android :app:assembleDebug --no-daemon 2>&1 | tee "build-attempt-${attempt}.log"
+            gradle -p native-android :app:assembleDebug --no-daemon --stacktrace --info 2>&1 | tee "build-attempt-${attempt}.log"
             status=${PIPESTATUS[0]}
             set -e
             if [ "${status}" -eq 0 ]; then

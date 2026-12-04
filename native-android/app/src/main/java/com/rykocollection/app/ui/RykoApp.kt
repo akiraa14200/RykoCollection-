@@ -6,6 +6,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -64,12 +66,20 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,6 +87,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -92,15 +103,44 @@ import android.content.Intent
 import android.content.Context
 import android.net.Uri
 import coil.compose.AsyncImage
+import coil.compose.AsyncImagePainter
 import com.rykocollection.app.data.AniListMedia
 import com.rykocollection.app.data.AniListDetail
 import com.rykocollection.app.data.AniListRepository
+import com.rykocollection.app.data.CatalogueProvider
+import com.rykocollection.app.data.CatalogueProviderRepository
+import com.rykocollection.app.data.CatalogueProviderStore
 import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 
 private enum class MainTab(val label: String) { HOME("Home"), BROWSE("Browse"), VIDEO("Video"), LIBRARY("Library"), ACCOUNT("Account") }
+
+private data class HomeSnapshot(
+    val categories: Map<String, List<AniListMedia>>,
+    val featured: List<AniListMedia>,
+    val savedAt: Long
+)
+
+private object HomeMemoryCache {
+    private val snapshots = mutableMapOf<String, HomeSnapshot>()
+    private const val MAX_AGE_MS = 10 * 60 * 1000L
+
+    @Synchronized
+    fun get(key: String): HomeSnapshot? {
+        val snapshot = snapshots[key] ?: return null
+        return snapshot.takeIf { System.currentTimeMillis() - it.savedAt < MAX_AGE_MS }
+    }
+
+    @Synchronized
+    fun put(key: String, categories: Map<String, List<AniListMedia>>, featured: List<AniListMedia>) {
+        snapshots[key] = HomeSnapshot(categories, featured, System.currentTimeMillis())
+    }
+}
 private enum class ExtraPage(val label: String) { TRENDING("Ryko Top Trending"), NEWS("Newsroom"), SETTINGS("Settings") }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -112,9 +152,17 @@ fun RykoApp() {
     var extraPage by remember { mutableStateOf<ExtraPage?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     var mangaMode by remember { mutableStateOf(false) }
+    var catalogueProvider by remember { mutableStateOf(CatalogueProviderStore.get(context)) }
     var selectedEntry by remember { mutableStateOf<Int?>(null) }
+    var selectedEntryProvider by remember { mutableStateOf("AniList") }
     var showExitDialog by remember { mutableStateOf(false) }
     var libraryRefreshToken by remember { mutableStateOf(0) }
+
+    val homeActive = tab == MainTab.HOME && selectedEntry == null && extraPage == null
+    val browseActive = tab == MainTab.BROWSE && selectedEntry == null && extraPage == null
+    val videoActive = tab == MainTab.VIDEO && selectedEntry == null && extraPage == null
+    val libraryActive = tab == MainTab.LIBRARY && selectedEntry == null && extraPage == null
+    val accountActive = tab == MainTab.ACCOUNT && selectedEntry == null && extraPage == null
 
     BackHandler {
         when {
@@ -140,44 +188,77 @@ fun RykoApp() {
 
             // Keep visited tabs composed while hidden so their data and scroll state survive tab changes.
             if (visitedTabs.contains(MainTab.HOME)) {
-                Box(Modifier.fillMaxSize().hazeSource(hazeState).graphicsLayer { alpha = if (tab == MainTab.HOME && selectedEntry == null && extraPage == null) 1f else 0f }.zIndex(if (tab == MainTab.HOME && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.HOME && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
-                    Box(Modifier.fillMaxSize()) { NativeHome(mangaMode, onEntry = { selectedEntry = it }) }
+                Box(Modifier.fillMaxSize().rykoPageTransition(homeActive).zIndex(if (homeActive) 1f else -1f).then(if (homeActive) Modifier else Modifier.offset(x = 10000.dp))) {
+                    CompositionLocalProvider(LocalRykoHazeState provides null) {
+                        Box(Modifier.fillMaxSize()) { NativeHome(mangaMode, catalogueProvider, hazeState, isActive = homeActive, onEntry = { id, provider -> selectedEntry = id; selectedEntryProvider = provider }, onDiscover = { tab = MainTab.BROWSE; if (!visitedTabs.contains(MainTab.BROWSE)) visitedTabs.add(MainTab.BROWSE) }) }
+                    }
                 }
             }
             if (visitedTabs.contains(MainTab.BROWSE)) {
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (tab == MainTab.BROWSE && selectedEntry == null && extraPage == null) 1f else 0f }.zIndex(if (tab == MainTab.BROWSE && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.BROWSE && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
-                    CompositionLocalProvider(LocalRykoHazeState provides browseHazeState) {
-                        Box(Modifier.fillMaxSize()) { BrowsePage(mangaMode, onEntry = { selectedEntry = it }) }
+                Box(Modifier.fillMaxSize().rykoPageTransition(browseActive).zIndex(if (browseActive) 1f else -1f).then(if (browseActive) Modifier else Modifier.offset(x = 10000.dp))) {
+                    CompositionLocalProvider(LocalRykoHazeState provides if (browseActive) browseHazeState else null) {
+                        Box(Modifier.fillMaxSize()) { BrowsePage(mangaMode, catalogueProvider, isActive = browseActive, onEntry = { id, provider -> selectedEntry = id; selectedEntryProvider = provider }) }
                     }
                 }
             }
             if (visitedTabs.contains(MainTab.VIDEO)) {
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (tab == MainTab.VIDEO && selectedEntry == null && extraPage == null) 1f else 0f }.zIndex(if (tab == MainTab.VIDEO && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.VIDEO && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
-                    CompositionLocalProvider(LocalRykoHazeState provides videoHazeState) {
-                        NativeRykoTube()
+                Box(Modifier.fillMaxSize().rykoPageTransition(videoActive).zIndex(if (videoActive) 1f else -1f).then(if (videoActive) Modifier else Modifier.offset(x = 10000.dp))) {
+                    CompositionLocalProvider(LocalRykoHazeState provides if (videoActive) videoHazeState else null) {
+                        NativeRykoTube(isActive = videoActive)
                     }
                 }
             }
             if (visitedTabs.contains(MainTab.LIBRARY)) {
-                Box(Modifier.fillMaxSize().hazeSource(hazeState).graphicsLayer { alpha = if (tab == MainTab.LIBRARY && selectedEntry == null && extraPage == null) 1f else 0f }.zIndex(if (tab == MainTab.LIBRARY && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.LIBRARY && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
-                    Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativeLibraryPage(refreshToken = libraryRefreshToken) }
+                Box(Modifier.fillMaxSize().then(if (libraryActive) Modifier.hazeSource(hazeState) else Modifier).rykoPageTransition(libraryActive).zIndex(if (libraryActive) 1f else -1f).then(if (libraryActive) Modifier else Modifier.offset(x = 10000.dp))) {
+                    CompositionLocalProvider(LocalRykoHazeState provides if (libraryActive) hazeState else null) {
+                    Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(84.dp)); NativeLibraryPage(refreshToken = libraryRefreshToken, isActive = libraryActive, onOpenEntry = { entry -> selectedEntry = entry.id; selectedEntryProvider = entry.provider; mangaMode = entry.type == "Manga" }) }
+                    }
                 }
             }
             if (visitedTabs.contains(MainTab.ACCOUNT)) {
-                Box(Modifier.fillMaxSize().hazeSource(hazeState).graphicsLayer { alpha = if (tab == MainTab.ACCOUNT && selectedEntry == null && extraPage == null) 1f else 0f }.zIndex(if (tab == MainTab.ACCOUNT && selectedEntry == null && extraPage == null) 1f else -1f).then(if (tab == MainTab.ACCOUNT && selectedEntry == null && extraPage == null) Modifier else Modifier.offset(x = 10000.dp))) {
-                    Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativeAccountPage() }
+                Box(Modifier.fillMaxSize().then(if (accountActive) Modifier.hazeSource(hazeState) else Modifier).rykoPageTransition(accountActive).zIndex(if (accountActive) 1f else -1f).then(if (accountActive) Modifier else Modifier.offset(x = 10000.dp))) {
+                    CompositionLocalProvider(LocalRykoHazeState provides if (accountActive) hazeState else null) {
+                    Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativeAccountPage(isActive = accountActive) { id, isManga -> selectedEntry = id; selectedEntryProvider = "AniList"; mangaMode = isManga } }
+                    }
                 }
             }
 
-            if (selectedEntry != null) Box(Modifier.fillMaxSize().hazeSource(hazeState)) { Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); EntryDetails(selectedEntry!!, mangaMode) { selectedEntry = null; tab = MainTab.ACCOUNT } } }
-            else when (extraPage) {
-                ExtraPage.TRENDING -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) { Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativeRankingPage() } }
-                ExtraPage.NEWS -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) { Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativeNewsroomPage() } }
-                ExtraPage.SETTINGS -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) { Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativePlaceholder("Settings", "Appearance, language, notifications and app preferences.") } }
-                null -> Unit
+            androidx.compose.animation.AnimatedContent(
+                targetState = selectedEntry to extraPage,
+                transitionSpec = {
+                    androidx.compose.animation.fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                        androidx.compose.animation.slideInHorizontally(tween(240)) { it / 16 } togetherWith
+                        androidx.compose.animation.fadeOut(tween(160))
+                },
+                label = "rykoPageNavigation"
+            ) { state ->
+                val (entryId, page) = state
+                when {
+                    entryId != null -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
+                        Column(Modifier.fillMaxSize()) {
+                            Spacer(Modifier.height(109.dp))
+                            EntryDetails(entryId, mangaMode, selectedEntryProvider) {
+                                selectedEntry = null
+                                tab = MainTab.ACCOUNT
+                                if (!visitedTabs.contains(MainTab.ACCOUNT)) visitedTabs.add(MainTab.ACCOUNT)
+                            }
+                        }
+                    }
+                    page == ExtraPage.TRENDING -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
+                        Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativeRankingPage() }
+                    }
+                    page == ExtraPage.NEWS -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
+                        Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); NativeNewsroomPage() }
+                    }
+                    page == ExtraPage.SETTINGS -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
+                        Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); CatalogueSettingsPage(onProviderChanged = { catalogueProvider = it }) }
+                    }
+                    else -> Unit
+                }
             }
 
             if (tab != MainTab.VIDEO && tab != MainTab.BROWSE) {
+                CompositionLocalProvider(LocalRykoHazeState provides hazeState) {
                 Row(
                         modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
                             .statusBarsPadding().padding(horizontal = 12.dp, vertical = 7.dp)
@@ -192,14 +273,20 @@ fun RykoApp() {
                             }
                         }
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(29.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFFA99BFF)), contentAlignment = Alignment.Center) {
-                                Text("R", color = Color(0xFF101010), fontWeight = FontWeight.Black)
+                            if (tab == MainTab.LIBRARY && selectedEntry == null && extraPage == null) {
+                                Text("Library", color = Color(0xFFF7F7FB), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            } else {
+                                Box(Modifier.size(29.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFFA99BFF)), contentAlignment = Alignment.Center) {
+                                    Text("R", color = Color(0xFF101010), fontWeight = FontWeight.Black)
+                                }
+                                Spacer(Modifier.width(9.dp))
+                                Text("RYKOCOLLECTION", color = Color(0xFFF7F7FB), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.7.sp)
                             }
-                            Spacer(Modifier.width(9.dp))
-                            Text("RYKOCOLLECTION", color = Color(0xFFF7F7FB), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.7.sp)
                         }
-                        IconButton(onClick = { selectedEntry = null; tab = MainTab.BROWSE; extraPage = null }) {
-                            Icon(Icons.Default.Search, contentDescription = "Search", tint = Color.White)
+                        if (tab != MainTab.LIBRARY) {
+                            IconButton(onClick = { selectedEntry = null; tab = MainTab.BROWSE; extraPage = null }) {
+                                Icon(Icons.Default.Search, contentDescription = "Search", tint = Color.White)
+                            }
                         }
                         Box {
                             IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.Menu, contentDescription = "Ryko menu", tint = Color.White) }
@@ -211,6 +298,7 @@ fun RykoApp() {
                             }
                         }
                     }
+                }
             }
 
 
@@ -218,6 +306,7 @@ fun RykoApp() {
             CompositionLocalProvider(LocalRykoHazeState provides when (tab) {
                     MainTab.BROWSE -> browseHazeState
                     MainTab.VIDEO -> videoHazeState
+                    MainTab.HOME -> hazeState
                     else -> hazeState
                 }) {
                 RykoBottomNavigation(
@@ -249,6 +338,31 @@ fun RykoApp() {
 
 
 @Composable
+private fun Modifier.rykoPageTransition(visible: Boolean): Modifier {
+    val alpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = tween(220, easing = FastOutSlowInEasing),
+        label = "rykoPageAlpha"
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (visible) 1f else 0.985f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+        label = "rykoPageScale"
+    )
+    val slide by animateFloatAsState(
+        targetValue = if (visible) 0f else 14f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+        label = "rykoPageSlide"
+    )
+    return this.graphicsLayer {
+        this.alpha = alpha
+        scaleX = scale
+        scaleY = scale
+        translationX = slide
+    }
+}
+
+@Composable
 private fun RykoBottomNavigation(
     selectedTab: MainTab,
     visible: Boolean,
@@ -277,6 +391,16 @@ private fun RykoBottomNavigation(
                 MainTab.ACCOUNT -> Icons.Default.Person
             }
             val selected = selectedTab == item
+            val indicatorColor by animateColorAsState(
+                targetValue = if (selected) Color(0x32FFFFFF) else Color.Transparent,
+                animationSpec = tween(190, easing = FastOutSlowInEasing),
+                label = "tabIndicatorColor"
+            )
+            val iconScale by animateFloatAsState(
+                targetValue = if (selected) 1f else 0.94f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+                label = "tabIconScale"
+            )
             Column(
                 Modifier.weight(1f)
                     .clip(RoundedCornerShape(22.dp))
@@ -287,13 +411,13 @@ private fun RykoBottomNavigation(
             ) {
                 Box(
                     Modifier.clip(RoundedCornerShape(50))
-                        .background(if (selected) Color(0x32FFFFFF) else Color.Transparent)
+                        .background(indicatorColor)
                         .padding(horizontal = 16.dp, vertical = 5.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(icon, contentDescription = item.label,
                         tint = if (selected) Color.White else Color(0xFFB9B9C0),
-                        modifier = Modifier.size(23.dp))
+                        modifier = Modifier.size(23.dp).graphicsLayer { scaleX = iconScale; scaleY = iconScale })
                 }
                 Text(item.label, color = if (selected) Color.White else Color(0xFFB9B9C0),
                     fontSize = 10.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
@@ -303,221 +427,464 @@ private fun RykoBottomNavigation(
 }
 
 @Composable
-private fun NativeHome(mangaMode: Boolean, onEntry: (Int) -> Unit) {
-    var trending by remember(mangaMode) { mutableStateOf<List<AniListMedia>>(emptyList()) }
-    var featured by remember(mangaMode) { mutableStateOf<List<AniListMedia>>(emptyList()) }
-    var recommendations by remember(mangaMode) { mutableStateOf<List<AniListMedia>>(emptyList()) }
-    var episodes by remember(mangaMode) { mutableStateOf<List<com.rykocollection.app.data.AniListAiring>>(emptyList()) }
-    var updatedManga by remember(mangaMode) { mutableStateOf<List<AniListMedia>>(emptyList()) }
-    var videos by remember(mangaMode) { mutableStateOf<List<AniListMedia>>(emptyList()) }
-    var loading by remember(mangaMode) { mutableStateOf(true) }
-    var error by remember(mangaMode) { mutableStateOf<String?>(null) }
+private fun NativeHome(
+    mangaMode: Boolean,
+    catalogueProvider: CatalogueProvider,
+    hazeState: HazeState,
+    isActive: Boolean = true,
+    onEntry: (Int, String) -> Unit,
+    onDiscover: () -> Unit
+) {
+    var categoryLists by remember(mangaMode, catalogueProvider) { mutableStateOf<Map<String, List<AniListMedia>>>(emptyMap()) }
+    var featured by remember(mangaMode, catalogueProvider) { mutableStateOf<List<AniListMedia>>(emptyList()) }
+    var videos by remember(mangaMode, catalogueProvider) { mutableStateOf<List<AniListMedia>>(emptyList()) }
+    var loading by remember(mangaMode, catalogueProvider) { mutableStateOf(true) }
+    var error by remember(mangaMode, catalogueProvider) { mutableStateOf<String?>(null) }
+    var selectedGenre by remember(mangaMode) { mutableStateOf("All") }
+    var shownCounts by remember(mangaMode, catalogueProvider) { mutableStateOf(emptyMap<String, Int>()) }
+    var refreshKey by remember(mangaMode, catalogueProvider) { mutableStateOf(0) }
     val context = LocalContext.current
+    val categories = listOf("Trending", "Weekly Releases", "New Releases", "Popular", "Top Rated", "Upcoming")
+    val genres = listOf("All", "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Mystery", "Psychological", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural")
 
-    LaunchedEffect(mangaMode) {
+    val homeCacheKey = "${catalogueProvider.name}_${if (mangaMode) "manga" else "anime"}"
+    LaunchedEffect(mangaMode, catalogueProvider, refreshKey) {
+        val cached = HomeMemoryCache.get(homeCacheKey)
+        if (cached != null) {
+            categoryLists = cached.categories
+            featured = cached.featured
+            shownCounts = categories.associateWith { 6 }
+            loading = false
+            error = null
+            return@LaunchedEffect
+        }
+
         loading = true
         error = null
-        val repository = AniListRepository()
+        // AniList Home is fetched in one aliased GraphQL request. Other providers
+        // need only two catalogue requests; the remaining sections are derived locally.
+        val catalogue = if (catalogueProvider == CatalogueProvider.ANILIST) null
+            else CatalogueProviderRepository(catalogueProvider)
+        val extras = if (catalogueProvider == CatalogueProvider.ANILIST) AniListRepository() else null
         try {
-            featured = repository.featuredMedia(mangaMode)
-            trending = repository.trendingMedia(mangaMode)
-            recommendations = repository.popularRecommendations(mangaMode)
-            if (mangaMode) {
-                updatedManga = repository.recentlyUpdatedManga()
-                episodes = emptyList()
-                videos = emptyList()
+            val result = if (extras != null) {
+                val loaded = extras.homeDiscovery(mangaMode)
+                loaded to loaded["Trending"].orEmpty().take(5)
             } else {
-                episodes = repository.latestAiringEpisodes()
-                videos = repository.popularVideoTrailers()
-                updatedManga = emptyList()
+                val loaded = coroutineScope {
+                    val trendingTask = async { catalogue!!.trendingMedia(mangaMode) }
+                    val popularTask = async { catalogue!!.popularRecommendations(mangaMode) }
+                    trendingTask.await() to popularTask.await()
+                }
+                val trending = loaded.first
+                val popular = loaded.second
+                val combined = (trending + popular).distinctBy { it.id }
+                val weekly = combined.filter {
+                    it.status.equals("RELEASING", true) || it.status.equals("PUBLISHING", true)
+                }
+                val newReleases = combined.filter {
+                    it.status.equals("RELEASING", true) || it.status.equals("FINISHED", true)
+                }.sortedByDescending { it.seasonYear ?: 0 }
+                val topRated = combined.filter { (it.averageScore ?: 0) >= 70 }
+                    .sortedByDescending { it.averageScore ?: 0 }
+                val upcoming = combined.filter {
+                    it.status.equals("NOT_YET_RELEASED", true) || it.status.equals("UPCOMING", true)
+                }
+                mapOf(
+                    "Trending" to trending.distinctBy { it.id },
+                    "Weekly Releases" to weekly.distinctBy { it.id },
+                    "New Releases" to newReleases.distinctBy { it.id },
+                    "Popular" to popular.distinctBy { it.id },
+                    "Top Rated" to topRated.distinctBy { it.id },
+                    "Upcoming" to upcoming.distinctBy { it.id }
+                ) to trending.take(5)
             }
+
+            categoryLists = result.first
+            featured = result.second
+            HomeMemoryCache.put(homeCacheKey, result.first, result.second)
+            shownCounts = categories.associateWith { 6 }
+            if (categoryLists.values.all { it.isEmpty() }) error = "The catalogue returned no titles. Check your connection or catalogue provider."
         } catch (t: Throwable) {
-            error = t.message ?: "Some home sections could not be loaded."
+            if (t is kotlinx.coroutines.CancellationException) throw t
+            error = t.message ?: "Discovery catalogue could not be loaded."
         } finally {
-            repository.close()
+            catalogue?.close()
+            extras?.close()
             loading = false
         }
     }
 
+    val homeListState = rememberLazyListState()
+    var videosRequested by remember(mangaMode, catalogueProvider) { mutableStateOf(false) }
+    LaunchedEffect(homeListState, mangaMode, catalogueProvider, isActive) {
+        if (!isActive || mangaMode || catalogueProvider != CatalogueProvider.ANILIST) return@LaunchedEffect
+        if (!mangaMode && catalogueProvider == CatalogueProvider.ANILIST) {
+            snapshotFlow {
+                val layout = homeListState.layoutInfo
+                layout.visibleItemsInfo.lastOrNull()?.index to layout.totalItemsCount
+            }.collect { (lastVisible, totalItems) ->
+                if (!videosRequested && lastVisible != null && totalItems > 0 && lastVisible >= totalItems - 2) {
+                    videosRequested = true
+                    val trailerRepository = AniListRepository()
+                    try {
+                        videos = trailerRepository.popularVideoTrailers()
+                    } catch (t: Throwable) {
+                        if (t is kotlinx.coroutines.CancellationException) {
+                            videosRequested = false
+                            throw t
+                        }
+                    } finally {
+                        trailerRepository.close()
+                    }
+                }
+            }
+        }
+    }
+
+    val filteredCategories = remember(categoryLists, selectedGenre) {
+        categories.associateWith { category ->
+            val source = categoryLists[category].orEmpty()
+            if (selectedGenre == "All") source else source.filter { media ->
+                media.genres.any { it.equals(selectedGenre, true) }
+            }
+        }
+    }
+
+    val slides = featured.take(5)
     LazyColumn(
-        Modifier.fillMaxSize().background(Color.Black),
+        state = homeListState,
+        modifier = Modifier.fillMaxSize().then(if (isActive) Modifier.hazeSource(hazeState) else Modifier).background(
+            Brush.verticalGradient(listOf(Color(0xFF090D12), Color(0xFF08090D), Color.Black), endY = 1500f)
+        ),
         contentPadding = PaddingValues(top = 109.dp, bottom = 144.dp),
         verticalArrangement = Arrangement.spacedBy(22.dp)
     ) {
-        if (featured.isNotEmpty()) {
-            item {
-                val slides = featured.take(5)
+        if (slides.isNotEmpty()) {
+            item(key = "home_featured_carousel", contentType = "home-featured") {
                 val pagerState = rememberPagerState(pageCount = { slides.size })
-                LaunchedEffect(slides.size) {
-                    if (slides.size > 1) {
-                        while (true) {
-                            kotlinx.coroutines.delay(4500)
-                            pagerState.animateScrollToPage((pagerState.currentPage + 1) % slides.size)
-                        }
+                LaunchedEffect(slides.size, mangaMode, catalogueProvider, isActive) {
+                    if (!isActive || slides.size <= 1) return@LaunchedEffect
+                    while (isActive) {
+                        kotlinx.coroutines.delay(5200)
+                        if (isActive) pagerState.animateScrollToPage((pagerState.currentPage + 1) % slides.size)
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HorizontalPager(
-                        state = pagerState,
-                        contentPadding = PaddingValues(horizontal = 18.dp),
-                        pageSpacing = 12.dp,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { page ->
+                    HorizontalPager(state = pagerState, contentPadding = PaddingValues(horizontal = 14.dp), pageSpacing = 12.dp, modifier = Modifier.fillMaxWidth()) { page ->
                         val media = slides[page]
                         Card(
-                            Modifier.fillMaxWidth().height(252.dp).rykoGlass(18.dp, Color(0xD91B1B1F), 0.30f).clickable { onEntry(media.id) },
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xB31B1B1F))
+                            Modifier.fillMaxWidth().height(286.dp).rykoGlass(24.dp, Color(0xD91B2228), 0.38f)
+                                .clip(RoundedCornerShape(24.dp)).clickable { onEntry(media.id, catalogueProvider.label) },
+                            shape = RoundedCornerShape(24.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xB31B2228))
                         ) {
                             Box(Modifier.fillMaxSize()) {
-                                AsyncImage(
-                                    media.bannerImage ?: media.coverImage?.imageUrl,
-                                    media.title.display,
-                                    Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop
-                                )
-                                Column(
-                                    Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF508080C))))
-                                    .padding(horizontal = 15.dp, vertical = 12.dp)
-                                ) {
-                                    Text("RYKO SPOTLIGHT", color = Violet, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
-                                    Text(media.title.display, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(listOfNotNull(media.format, media.seasonYear?.toString(), media.averageScore?.let { "★ $it%" }).joinToString("  ·  "), color = Color(0xFFE0E0E0), fontSize = 10.sp)
-                                    Text(media.description?.replace(Regex("<[^>]*>"), "")?.replace("&mdash;", "—").orEmpty(), color = Color(0xFFE2E2E2), fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 14.sp, modifier = Modifier.padding(top = 5.dp))
-                                    Text("VIEW DETAILS  ›", color = Color(0xFFBDF56A), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 7.dp))
+                                AsyncImage(media.bannerImage ?: media.coverImage?.imageUrl, media.title.display, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x10060A0E), Color(0x2A060A0E), Color(0xF5080B10)))))
+                                Row(Modifier.align(Alignment.TopStart).padding(13.dp).clip(RoundedCornerShape(30.dp)).background(Color(0xD9142025))
+                                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(30.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFC5F36A)))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("RYKO SPOTLIGHT", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+                                }
+                                Text("${(page + 1).toString().padStart(2, '0')} / ${slides.size.toString().padStart(2, '0')}",
+                                    Modifier.align(Alignment.TopEnd).padding(14.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xB910151B)).padding(horizontal = 9.dp, vertical = 6.dp),
+                                    color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 17.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(listOfNotNull(media.format?.replace("_", " "), media.seasonYear?.toString(), media.averageScore?.let { "★ ${"%.1f".format(it / 10.0)}" }).joinToString("  ·  "),
+                                        color = Color(0xFFC5F36A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text(media.title.display, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 27.sp)
+                                    Text(media.description?.replace(Regex("<[^>]*>"), "")?.replace("&mdash;", "—").orEmpty().ifBlank { "A standout story selected for your next watch or read." },
+                                        color = Color(0xFFE0E7EA), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp)
+                                    Text("EXPLORE TITLE  →", color = Color(0xFF8DE7D7), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
                                 }
                             }
                         }
                     }
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                         repeat(slides.size) { index ->
-                            Box(
-                                Modifier.padding(horizontal = 3.dp)
-                                    .size(if (pagerState.currentPage == index) 16.dp else 6.dp, 6.dp)
-                                    .clip(RoundedCornerShape(50))
-                                    .background(if (pagerState.currentPage == index) Violet else Color(0xFF55555A))
-                            )
+                            Box(Modifier.padding(horizontal = 3.dp).size(if (pagerState.currentPage == index) 20.dp else 6.dp, 6.dp)
+                                .clip(RoundedCornerShape(50)).background(if (pagerState.currentPage == index) Color(0xFFC5F36A) else Color(0xFF48545D)))
                         }
                     }
                 }
             }
         } else if (loading) {
-            item { FeaturedSkeleton() }
+            item(key = "home_featured_skeleton", contentType = "home-featured-skeleton") { FeaturedSkeleton() }
         }
 
-        item {
+        item(key = "home_genre_filter", contentType = "home-genre-filter") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                HomeSectionTitle("Trending now", "RIGHT NOW")
-                if (trending.isEmpty() && loading) HomeLoading()
-                else LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(trending, key = { it.id }) { media -> NativeMediaCard(media) { onEntry(media.id) } }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Filter by genre", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text("Apply a genre across every category", color = Color(0xFF9DAAB5), fontSize = 10.sp)
+                    }
+                    if (selectedGenre != "All") TextButton(onClick = { selectedGenre = "All"; shownCounts = shownCounts.mapValues { 6 } }) { Text("Clear", color = Color(0xFF8DE7D7), fontSize = 11.sp) }
+                }
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    items(genres, key = { it }, contentType = { "genre-chip" }) { genre ->
+                        FilterChip(selected = selectedGenre == genre, onClick = { selectedGenre = genre; shownCounts = shownCounts.mapValues { 6 } },
+                            label = { Text(genre, fontSize = 10.sp) },
+                            colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Color(0xFF8DE7D7), selectedLabelColor = Color(0xFF0C1516),
+                                containerColor = Color(0xFF172027), labelColor = Color(0xFFD9E2E6)))
+                    }
                 }
             }
         }
 
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                HomeSectionTitle("Popular picks", "DISCOVER")
-                if (recommendations.isEmpty() && loading) HomeLoading()
-                else LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(recommendations, key = { it.id }) { media -> NativeMediaCard(media) { onEntry(media.id) } }
-                }
-            }
-        }
-
-        if (mangaMode) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HomeSectionTitle("Recently updated manga", "LATEST CHAPTER ACTIVITY")
-                    if (updatedManga.isEmpty() && loading) HomeLoading()
-                    else LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(updatedManga, key = { it.id }) { media ->
-                            Row(
-                                Modifier.width(260.dp).rykoGlass(16.dp).clip(RoundedCornerShape(16.dp))
-                                    .clickable { onEntry(media.id) }.padding(9.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                AsyncImage(media.coverImage?.imageUrl, media.title.display, Modifier.size(58.dp, 78.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
-                                Column(Modifier.padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(media.title.display, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    Text("Latest catalogue update", color = Muted, fontSize = 10.sp)
-                                    Text(media.chapters?.let { "$it chapters listed" } ?: "Chapter details unavailable", color = Violet, fontSize = 10.sp)
+        categories.forEach { category ->
+            val genreItems = filteredCategories[category].orEmpty()
+            val shown = genreItems.take(shownCounts[category] ?: 6)
+            item(key = "section_${category}_header", contentType = "home-section-header") {
+                Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    HomeSectionTitle(category, "${genreItems.size} TITLES")
+                    if (category == "New Releases") {
+                        val featuredRelease = shown.firstOrNull()
+                        if (featuredRelease != null) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                                HomePortraitCard(featuredRelease, Modifier.weight(1.08f)) { onEntry(featuredRelease.id, catalogueProvider.label) }
+                                Column(Modifier.weight(0.92f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    val next = categoryLists["Weekly Releases"].orEmpty().firstOrNull()
+                                    HomeInfoTile("COUNTDOWN", next?.title?.display ?: "Weekly schedule", "Check upcoming episodes", Icons.Default.Tune, Modifier.weight(1f))
+                                    HomeInfoTile("DISCOVER", "Explore catalogue", "Find your next series", Icons.Default.Explore, Modifier.weight(1f), onDiscover)
                                 }
                             }
                         }
                     }
                 }
             }
-        } else {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HomeSectionTitle("Latest episodes", "RECENT AIRINGS")
-                    if (episodes.isEmpty() && loading) HomeLoading()
-                    else LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(episodes, key = { "${it.media.id}-${it.episode}" }) { airing ->
-                            Row(
-                                Modifier.width(260.dp).clip(RoundedCornerShape(14.dp)).background(Surface)
-                                    .clickable { onEntry(airing.media.id) }.padding(9.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                AsyncImage(airing.media.coverImage?.imageUrl, airing.media.title.display, Modifier.size(58.dp, 78.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
-                                Column(Modifier.padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(airing.media.title.display, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    Text("Episode ${airing.episode}", color = Violet, fontSize = 11.sp)
-                                    Text("Recently aired", color = Muted, fontSize = 10.sp)
+            val gridItems = if (category == "New Releases" && shown.isNotEmpty()) shown.drop(1) else shown
+            // A single horizontal rail keeps each category compact and avoids
+            // composing two tall nested lists for every Home section.
+            if (gridItems.isNotEmpty()) {
+                item(key = "section_${category}_horizontal_rail", contentType = "home-category-rail") {
+                    val railState = rememberLazyListState()
+                    LaunchedEffect(railState, gridItems.size, genreItems.size, shownCounts[category]) {
+                        if (shown.size < genreItems.size) {
+                            snapshotFlow {
+                                val layout = railState.layoutInfo
+                                val sentinel = layout.visibleItemsInfo.firstOrNull { it.index == gridItems.size }
+                                val userScrolled = railState.firstVisibleItemIndex > 0 ||
+                                    railState.firstVisibleItemScrollOffset > 0
+                                userScrolled && sentinel != null &&
+                                    sentinel.offset + sentinel.size <= layout.viewportEndOffset
+                            }.collect { reachedEnd ->
+                                if (reachedEnd) {
+                                    val current = shownCounts[category] ?: 6
+                                    if (current < genreItems.size) {
+                                        shownCounts = shownCounts + (category to (current + 6).coerceAtMost(genreItems.size))
+                                    }
                                 }
+                            }
+                        }
+                    }
+                    LazyRow(
+                        state = railState,
+                        modifier = Modifier.fillMaxWidth().height(232.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        items(gridItems, key = { media -> "${category}_rail_${media.id}" }, contentType = { "home-media-card" }) { media ->
+                            HomePortraitCard(media, Modifier.width(142.dp)) {
+                                onEntry(media.id, catalogueProvider.label)
+                            }
+                        }
+                        if (shown.size < genreItems.size) {
+                            item(key = "section_${category}_horizontal_load_more", contentType = "home-load-more") {
+                                Box(Modifier.width(72.dp).height(220.dp))
+                            }
+                        }
+                    }
+                }
+            }
+            if (genreItems.isEmpty()) {
+                if (loading) {
+                    item(key = "section_${category}_skeletons", contentType = "home-skeleton-row") {
+                        HomeSkeletonRows()
+                    }
+                } else {
+                    item(key = "section_${category}_empty", contentType = "home-empty-state") {
+                        Text("No titles are available in this category for the selected genre.",
+                            color = Color(0xFF9DAAB5), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 18.dp).fillMaxWidth()
+                                .background(Color(0xFF172027), RoundedCornerShape(16.dp)).padding(16.dp))
+                    }
+                }
+            }
+        }
+
+        if (!mangaMode && videos.isNotEmpty()) {
+            item(key = "home_trailers", contentType = "home-trailer-section") {
+                Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    HomeSectionTitle("Watch trailers", "OFFICIAL YOUTUBE VIDEOS")
+                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        items(videos, key = { it.id }, contentType = { "home-trailer" }) { media ->
+                            Column(Modifier.width(292.dp).clip(RoundedCornerShape(17.dp)).rykoGlass(17.dp, Color(0xFF182027), 0.3f)
+                                .clickable {
+                                    val trailerId = media.trailer?.id ?: return@clickable
+                                    val intent = Intent(context, TubePlayerActivity::class.java).apply {
+                                        putExtra(TubePlayerActivity.EXTRA_VIDEO_ID, trailerId)
+                                        putExtra(TubePlayerActivity.EXTRA_TITLE, media.title.display + " — Official Trailer")
+                                        putExtra(TubePlayerActivity.EXTRA_CREATOR, "Official trailer")
+                                        putExtra(TubePlayerActivity.EXTRA_THUMB, media.trailer?.thumbnail ?: media.coverImage?.imageUrl.orEmpty())
+                                    }
+                                    context.startActivity(intent)
+                                }.padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp))) {
+                                    AsyncImage(media.trailer?.thumbnail ?: media.bannerImage ?: media.coverImage?.imageUrl, media.title.display, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.12f)))
+                                    Icon(Icons.Default.PlayCircle, contentDescription = "Play trailer", tint = Color.White, modifier = Modifier.align(Alignment.Center).size(48.dp))
+                                }
+                                Text(media.title.display, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text("Official YouTube trailer", color = Color(0xFF8DE7D7), fontSize = 10.sp)
                             }
                         }
                     }
                 }
             }
         }
+        error?.let { message -> item(key = "home_error", contentType = "home-error") { Text(message, color = Color(0xFFFF9C9C), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 18.dp)) } }
+    }
+}
 
-        if (!mangaMode) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HomeSectionTitle("Popular trailers", "WATCH")
-                    if (videos.isEmpty() && loading) HomeLoading()
-                    else LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(videos, key = { it.id }) { media ->
-                            Column(Modifier.width(190.dp).height(164.dp).clickable {
-                                val trailerId = media.trailer?.id ?: return@clickable
-                                val intent = Intent(context, TubePlayerActivity::class.java).apply {
-                                    putExtra(TubePlayerActivity.EXTRA_VIDEO_ID, trailerId)
-                                    putExtra(TubePlayerActivity.EXTRA_TITLE, media.title.display + " — Official Trailer")
-                                    putExtra(TubePlayerActivity.EXTRA_CREATOR, "Official trailer")
-                                    putExtra(TubePlayerActivity.EXTRA_THUMB, media.trailer?.thumbnail ?: media.coverImage?.imageUrl.orEmpty())
-                                }
-                                context.startActivity(intent)
-                            }) {
-                                Box {
-                                    AsyncImage(media.trailer?.thumbnail ?: media.coverImage?.imageUrl, media.title.display, Modifier.fillMaxWidth().height(108.dp).clip(RoundedCornerShape(12.dp)))
-                                    Icon(Icons.Default.PlayCircle, contentDescription = "Play trailer", tint = Color.White, modifier = Modifier.align(Alignment.Center).size(38.dp))
-                                }
-                                Text(media.title.display, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp).height(34.dp))
-                                Text("Official trailer", color = Muted, fontSize = 10.sp, maxLines = 1)
-                            }
-                        }
+@Composable
+private fun HomePortraitCard(media: AniListMedia, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val imageUrl = media.coverImage?.imageUrl ?: media.bannerImage
+    var imageFailed by remember(media.id, imageUrl) { mutableStateOf(imageUrl.isNullOrBlank()) }
+    val cardShape = RoundedCornerShape(16.dp)
+    Column(
+        modifier.clip(cardShape)
+            .background(Color(0xFF101820))
+            .border(1.dp, Color.White.copy(alpha = 0.07f), cardShape)
+            .clickable(onClick = onClick)
+            .padding(7.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(3f / 4f)
+                .clip(RoundedCornerShape(11.dp))
+                .background(Color(0xFF24313A)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (!imageUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = imageUrl,
+                    contentDescription = media.title.display,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                    onState = { state ->
+                        if (state is AsyncImagePainter.State.Error) imageFailed = true
+                    }
+                )
+            }
+            if (imageFailed) {
+                Text("NO COVER", color = Color(0xFF9DAAB5), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+            Box(
+                Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC05080B))))
+                    .padding(horizontal = 7.dp, vertical = 7.dp)
+            ) {
+                Text(
+                    media.format?.replace("_", " ") ?: "TITLE",
+                    color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+            }
+            media.averageScore?.let { score ->
+                Text(
+                    "★ ${"%.1f".format(score / 10.0)}",
+                    Modifier.align(Alignment.TopEnd).padding(6.dp)
+                        .clip(RoundedCornerShape(7.dp)).background(Color(0xD910151B))
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    color = Color(0xFFFFD36B), fontSize = 9.sp, fontWeight = FontWeight.Bold
+                )
+            }
+        }
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 1.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                media.title.display,
+                color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                maxLines = 1, minLines = 1, overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                media.seasonYear?.toString() ?: "Year unknown",
+                color = Color(0xFF9DAAB5), fontSize = 10.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeSkeletonRows() {
+    // Static placeholders belong to the vertical Home feed, not nested horizontal
+    // LazyRows. They render immediately and never wait for catalogue/network state.
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        repeat(2) { row ->
+            Row(
+                Modifier.fillMaxWidth().height(214.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                repeat(3) { column ->
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFF101820)).padding(7.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Box(
+                            Modifier.fillMaxWidth().aspectRatio(3f / 4f)
+                                .clip(RoundedCornerShape(11.dp)).background(Color(0xFF24313A))
+                        )
+                        Box(Modifier.fillMaxWidth(if ((row + column) % 2 == 0) 0.86f else 0.72f)
+                            .height(11.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF293640)))
+                        Box(Modifier.fillMaxWidth(0.38f).height(8.dp)
+                            .clip(RoundedCornerShape(5.dp)).background(Color(0xFF202C35)))
                     }
                 }
             }
         }
+    }
+}
 
-        error?.let { message -> item { Text(message, color = Color(0xFFFF9C9C), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 18.dp)) } }
-        if (loading && featured.isEmpty() && trending.isEmpty()) item { HomeLoading() }
+@Composable
+private fun HomeInfoTile(
+    eyebrow: String,
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
+) {
+    Column(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).rykoGlass(16.dp, Color(0xFF182027), 0.38f)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalAlignment = Alignment.Start
+    ) {
+        Icon(icon, contentDescription = null, tint = Color(0xFF8DE7D7), modifier = Modifier.size(19.dp))
+        Text(eyebrow, color = Color(0xFF8DE7D7), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+        Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(subtitle, color = Color(0xFF9DAAB5), fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 private fun HomeSectionTitle(title: String, eyebrow: String) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
-        Text(eyebrow, color = Violet, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-        Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(eyebrow, color = Color(0xFF8DE7D7), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+        Text(title, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.35).sp)
     }
 }
 
@@ -583,13 +950,13 @@ private fun saveSearchHistory(context: Context, key: String, value: String) {
 }
 
 @Composable
-private fun BrowsePage(mangaMode: Boolean, onEntry: (Int) -> Unit) {
+private fun BrowsePage(mangaMode: Boolean, catalogueProvider: CatalogueProvider, isActive: Boolean = true, onEntry: (Int, String) -> Unit) {
     val context = LocalContext.current
     val historyKey = if (mangaMode) "browse_manga" else "browse_anime"
     var search by remember(mangaMode) { mutableStateOf("") }
-    var catalogue by remember(mangaMode) { mutableStateOf<List<AniListMedia>>(emptyList()) }
-    var loading by remember(mangaMode) { mutableStateOf(true) }
-    var error by remember(mangaMode) { mutableStateOf<String?>(null) }
+    var catalogue by remember(mangaMode, catalogueProvider) { mutableStateOf<List<AniListMedia>>(emptyList()) }
+    var loading by remember(mangaMode, catalogueProvider) { mutableStateOf(true) }
+    var error by remember(mangaMode, catalogueProvider) { mutableStateOf<String?>(null) }
     var filtersExpanded by remember { mutableStateOf(false) }
     var format by remember(mangaMode) { mutableStateOf("All") }
     var status by remember(mangaMode) { mutableStateOf("All") }
@@ -597,39 +964,46 @@ private fun BrowsePage(mangaMode: Boolean, onEntry: (Int) -> Unit) {
     var sort by remember(mangaMode) { mutableStateOf("Popular") }
     val history = remember(mangaMode) { readSearchHistory(context, historyKey) }
     val genres = listOf("All", "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural")
-    LaunchedEffect(mangaMode) {
+    LaunchedEffect(mangaMode, search, catalogueProvider) {
+        catalogue = emptyList()
         loading = true
-        val repository = AniListRepository()
+        error = null
+        val term = search.trim()
+        if (term.length >= 2) kotlinx.coroutines.delay(400)
+        val repository = CatalogueProviderRepository(catalogueProvider)
         try {
-            val trending = repository.trendingMedia(mangaMode)
-            val popular = repository.popularRecommendations(mangaMode)
-            catalogue = (trending + popular).distinctBy { it.id }.take(50)
-        } catch (t: Throwable) { error = t.message ?: "Catalogue could not be loaded." }
-        finally { repository.close(); loading = false }
+            catalogue = if (term.length >= 2) {
+                repository.searchMedia(term, mangaMode).also {
+                    saveSearchHistory(context, historyKey, term)
+                }
+            } else {
+                val trending = repository.trendingMedia(mangaMode)
+                val popular = repository.popularRecommendations(mangaMode)
+                (trending + popular).distinctBy { it.id }.take(50)
+            }
+        } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t
+            error = t.message ?: if (term.length >= 2) "Search failed." else "Catalogue could not be loaded."
+        } finally {
+            repository.close()
+            loading = false
+        }
     }
-    LaunchedEffect(mangaMode, search) {
-        if (search.trim().length < 2) return@LaunchedEffect
-        kotlinx.coroutines.delay(400)
-        loading = true; error = null
-        val repository = AniListRepository()
-        try {
-            catalogue = repository.searchMedia(search, mangaMode).also { saveSearchHistory(context, historyKey, search) }
-        } catch (t: Throwable) { error = t.message ?: "Search failed." }
-        finally { repository.close(); loading = false }
+    val visible = remember(catalogue, format, status, genre, sort) {
+        catalogue.filter { media ->
+            (format == "All" || media.format.equals(format, true)) &&
+            (status == "All" || media.status.equals(status, true)) &&
+            (genre == "All" || media.genres.any { it.equals(genre, true) })
+        }.let { list -> when (sort) {
+            "Score" -> list.sortedByDescending { it.averageScore ?: 0 }
+            "Newest" -> list.sortedByDescending { it.seasonYear ?: 0 }
+            "Title" -> list.sortedBy { it.title.display.lowercase() }
+            else -> list.sortedByDescending { it.averageScore ?: 0 }
+        } }
     }
-    val visible = catalogue.filter { media ->
-        (format == "All" || media.format.equals(format, true)) &&
-        (status == "All" || media.status.equals(status, true)) &&
-        (genre == "All" || media.genres.any { it.equals(genre, true) })
-    }.let { list -> when (sort) {
-        "Score" -> list.sortedByDescending { it.averageScore ?: 0 }
-        "Newest" -> list.sortedByDescending { it.seasonYear ?: 0 }
-        "Title" -> list.sortedBy { it.title.display.lowercase() }
-        else -> list.sortedByDescending { it.averageScore ?: 0 }
-    } }
     Box(Modifier.fillMaxSize()) {
             LazyColumn(
-                Modifier.fillMaxSize().hazeSource(LocalRykoHazeState.current ?: error("Browse HazeState is missing")).background(Color.Black)
+                Modifier.fillMaxSize().then(LocalRykoHazeState.current?.takeIf { isActive }?.let { Modifier.hazeSource(it) } ?: Modifier).background(Color.Black)
                     .padding(horizontal = 16.dp),
                 // Reserve space for the overlay search surface; list content scrolls beneath it.
                 contentPadding = PaddingValues(top = 84.dp, bottom = 144.dp)
@@ -643,7 +1017,7 @@ private fun BrowsePage(mangaMode: Boolean, onEntry: (Int) -> Unit) {
         item {
             Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("${visible.size} AniList titles loaded", color = Muted, fontSize = 12.sp)
+                    Text("${visible.size} ${catalogueProvider.label} titles loaded", color = Muted, fontSize = 12.sp)
                     if (loading) Text("Updating catalogue…", color = Violet, fontSize = 10.sp)
                 }
                 androidx.compose.material3.OutlinedButton(onClick = { filtersExpanded = !filtersExpanded }) {
@@ -670,7 +1044,7 @@ private fun BrowsePage(mangaMode: Boolean, onEntry: (Int) -> Unit) {
             item(key = "catalogue-row-$rowIndex") {
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { media ->
-                        Column(Modifier.weight(1f).clickable { onEntry(media.id) }) {
+                        Column(Modifier.weight(1f).clickable { onEntry(media.id, catalogueProvider.label) }) {
                             Box(Modifier.fillMaxWidth().height(190.dp).rykoGlass(16.dp).clip(RoundedCornerShape(16.dp))) {
                                 AsyncImage(media.coverImage?.imageUrl, media.title.display, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                 Text(media.format?.replace("_", " ") ?: "TITLE", Modifier.align(Alignment.TopStart).padding(7.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xE6101012)).padding(horizontal = 8.dp, vertical = 5.dp), color = Color(0xFFE0E0E0), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -722,8 +1096,8 @@ private fun BrowsePage(mangaMode: Boolean, onEntry: (Int) -> Unit) {
         }
 }
 @Composable
-private fun EntryDetails(id: Int, mangaMode: Boolean, onSignIn: () -> Unit = {}) {
-    NativeEntryPage(id, mangaMode, onSignIn)
+private fun EntryDetails(id: Int, mangaMode: Boolean, provider: String, onSignIn: () -> Unit = {}) {
+    NativeEntryPage(id, mangaMode, provider, onSignIn)
 }
 
 @Composable

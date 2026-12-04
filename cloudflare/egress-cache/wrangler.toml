@@ -1,0 +1,7 @@
+name = "rykocollection-egress-cache"
+main = "worker.js"
+compatibility_date = "2026-12-03"
+workers_dev = true
+
+[vars]
+SUPABASE_URL = "https://moicrqcddmftjgwjqkvz.supabase.co"

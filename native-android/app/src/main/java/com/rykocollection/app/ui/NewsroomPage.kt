@@ -5,7 +5,12 @@ import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -135,10 +140,48 @@ fun NativeNewsroomPage() {
             item {
                 OutlinedTextField(value=search,onValueChange={search=it},modifier=Modifier.fillMaxWidth().rykoGlass(16.dp, Color(0xD91B1B1F), 0.22f),singleLine=true,placeholder={Text("Search news, releases, events…",color=NewsMuted)},leadingIcon={Icon(Icons.Default.Search,null,tint=NewsAccent)},colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedBorderColor=NewsAccent,unfocusedBorderColor=Color(0xFF29292F),cursorColor=NewsAccent),shape=RoundedCornerShape(15.dp))
             }
-            item { Row(Modifier.fillMaxWidth().rykoGlass(14.dp, Color(0xB31B1B1F), 0.18f).padding(7.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){categories.forEach{c->FilterChip(selected=category==c,onClick={category=c},label={Text(c,fontSize=10.sp)})}} }
+            item { Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).rykoGlass(14.dp, Color(0xB31B1B1F), 0.18f).padding(7.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){categories.forEach{c->FilterChip(selected=category==c,onClick={category=c},label={Text(c,fontSize=10.sp)})}} }
+            if (search.isBlank() && filtered.isNotEmpty()) {
+                item {
+                    val featuredStories = filtered.take(6)
+                    val carouselState = rememberLazyListState()
+                    LaunchedEffect(featuredStories) {
+                        if (featuredStories.size > 1) {
+                            while (true) {
+                                delay(5000)
+                                val next = (carouselState.firstVisibleItemIndex + 1) % featuredStories.size
+                                carouselState.animateScrollToItem(next)
+                            }
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("SPOTLIGHT", color = NewsAccent, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+                                Text("Stories worth your attention", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Text("${(carouselState.firstVisibleItemIndex + 1).coerceAtMost(featuredStories.size)} / ${featuredStories.size}", color = NewsMuted, fontSize = 10.sp)
+                        }
+                        LazyRow(state = carouselState, horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 18.dp)) {
+                            items(featuredStories, key = { it.link }) { story ->
+                                FeaturedNewsCard(story, Modifier.width(318.dp)) {
+                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(story.link))) }
+                                }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            repeat(featuredStories.size) { index ->
+                                Box(Modifier.width(if (index == carouselState.firstVisibleItemIndex) 22.dp else 6.dp).height(5.dp).clip(RoundedCornerShape(50)).background(if (index == carouselState.firstVisibleItemIndex) NewsAccent else Color(0xFF484650)))
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Text("Swipe to explore", color = NewsMuted, fontSize = 9.sp)
+                        }
+                    }
+                }
+            }
             item {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)){Text("Latest updates",color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Bold);Text(if(loading)"Collecting headlines…" else filtered.size.toString()+" stories",color=NewsMuted,fontSize=11.sp)}
+                    Column(Modifier.weight(1f)){Text(if (category == "All") "Latest updates" else "$category updates",color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Bold);Text(if(loading)"Collecting headlines…" else filtered.size.toString()+" stories",color=NewsMuted,fontSize=11.sp)}
                     Text(if(refreshing)"Refreshing…" else "Refresh",color=NewsAccent,modifier=Modifier.clickable{kotlinx.coroutines.MainScope().launch{refresh(true)}}.padding(8.dp),fontSize=12.sp)
                 }
             }
@@ -157,13 +200,39 @@ fun NativeNewsroomPage() {
                     Text("Try another category or refresh.",color=NewsMuted,fontSize=12.sp)
                     Text("Try again",color=NewsAccent,modifier=Modifier.clickable{kotlinx.coroutines.MainScope().launch{refresh(true)}}.padding(10.dp))
                 }
-            } else items(filtered,key={it.link}) { story ->
+            } else items(if (category == "All" && search.isBlank() && filtered.isNotEmpty()) filtered.drop(6.coerceAtMost(filtered.size)) else filtered,key={it.link}) { story ->
                 NewsCard(story){runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(story.link)))}}
             }
             item{Text("Stories open at their original publishers. Images come from RSS media or article metadata.",color=NewsMuted,fontSize=10.sp)}
         }
     }
 }
+
+@Composable
+private fun FeaturedNewsCard(story: NewsStory, modifier: Modifier = Modifier.fillMaxWidth(), onOpen: () -> Unit) {
+    Card(
+        modifier.rykoGlass(20.dp).clickable(onClick = onOpen),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+    ) {
+        Box(Modifier.fillMaxWidth().height(230.dp).background(Color(0xFF202027))) {
+            if (story.image != null) {
+                AsyncImage(story.image, story.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Newspaper, null, tint = NewsMuted, modifier = Modifier.size(42.dp))
+                }
+            }
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0000000)))))
+            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(story.source.ifBlank { "Ryko News" }.uppercase(), color = NewsAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text(story.title, color = Color.White, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.ExtraBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(formatNewsDate(story.time) + "  ·  Read story  ↗", color = Color(0xFFE1DFE8), fontSize = 10.sp)
+            }
+        }
+    }
+}
+
 @Composable
 private fun NewsCard(story:NewsStory,onOpen:()->Unit) {
     Card(Modifier.fillMaxWidth().rykoGlass(18.dp).clickable(onClick=onOpen),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color.Transparent)){
