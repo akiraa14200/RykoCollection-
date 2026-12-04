@@ -1,6 +1,5 @@
 package com.rykocollection.app.data
 
-import com.rykocollection.app.ui.AniListRequestGate
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
