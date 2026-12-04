@@ -555,6 +555,16 @@ private fun NativeHome(
         }
     }
 
+    // Observe Room-backed Library changes so Home reflects progress edits immediately.
+    val libraryRevision = LibraryStore.revision.intValue
+    val continueEntries = remember(libraryRevision, mangaMode) {
+        val type = if (mangaMode) "Manga" else "Anime"
+        val activeStatus = if (mangaMode) "Reading" else "Watching"
+        LibraryStore.entries(context, type)
+            .filter { it.provider.equals("AniList", true) && it.status.equals(activeStatus, true) && it.progress > 0 }
+            .sortedByDescending { it.lastReadAt ?: it.updatedAt }
+            .take(10)
+    }
     val topTen = remember(categoryLists, selectedGenre) {
         categoryLists["Top Rated"].orEmpty().asSequence()
             .filter { (it.averageScore ?: 0) > 0 }
@@ -651,6 +661,19 @@ private fun NativeHome(
                     HomeQuickAction("Random", Icons.Default.Explore) {
                         val pool = categoryLists.values.flatten().distinctBy { it.id }
                         pool.randomOrNull()?.let { onEntry(it.id, catalogueProvider.label) }
+                    }
+                }
+            }
+        }
+
+        if (continueEntries.isNotEmpty()) {
+            item(key = "home_continue_header", contentType = "home-section-header") {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    HomeSectionTitle(if (mangaMode) "Continue Reading" else "Continue Watching", "YOUR ANILIST PROGRESS")
+                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(continueEntries, key = { "home-continue-${it.type}-${it.providerId}" }, contentType = { "home-continue-card" }) { entry ->
+                            HomeContinueCard(entry) { onEntry(entry.providerId.toIntOrNull() ?: entry.id, entry.provider) }
+                        }
                     }
                 }
             }
@@ -828,6 +851,29 @@ private fun HomeQuickAction(label: String, icon: androidx.compose.ui.graphics.ve
             Icon(icon, contentDescription = null, tint = Color(0xFF8DE7D7), modifier = Modifier.size(20.dp))
             Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
+    }
+}
+
+@Composable
+private fun HomeContinueCard(entry: LibraryEntry, onClick: () -> Unit) {
+    val fraction = if (entry.total > 0) (entry.progress.toFloat() / entry.total).coerceIn(0f, 1f) else 0f
+    Column(Modifier.width(116.dp).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box {
+            AsyncImage(model = entry.cover.takeIf { it.isNotBlank() }, contentDescription = entry.title,
+                modifier = Modifier.fillMaxWidth().height(148.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF202832)),
+                contentScale = ContentScale.Crop)
+            Text(if (entry.total > 0) "${entry.progress}/${entry.total}" else "${entry.progress}",
+                Modifier.align(Alignment.BottomEnd).padding(6.dp).clip(RoundedCornerShape(6.dp))
+                    .background(Color(0xD9000000)).padding(horizontal = 6.dp, vertical = 3.dp),
+                color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        }
+        Text(entry.title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+            maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)).background(Color(0xFF343E46))) {
+            Box(Modifier.fillMaxWidth(fraction).height(3.dp).clip(RoundedCornerShape(50)).background(Color(0xFF8DE7D7)))
+        }
+        Text(if (entry.type == "Manga") "Chapter ${entry.progress}" else "Episode ${entry.progress}",
+            color = Color(0xFF9DAAB5), fontSize = 9.sp)
     }
 }
 
