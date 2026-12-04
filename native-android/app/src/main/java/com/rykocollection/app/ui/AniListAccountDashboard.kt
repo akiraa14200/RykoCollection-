@@ -178,12 +178,16 @@ private suspend fun fetchAccountDashboard(token: String): AccountViewer = withCo
         }
     }
 
-    suspend fun request(query: String): AccountGraphEnvelope =
-        client.post("https://graphql.anilist.co") {
+    suspend fun request(query: String): AccountGraphEnvelope {
+        AniListRequestGate.awaitTurn()
+        val httpResponse = client.post("https://graphql.anilist.co") {
             contentType(ContentType.Application.Json)
             header("Authorization", "Bearer $token")
             setBody(AccountGraphRequest(query))
-        }.body()
+        }
+        AniListRequestGate.check(httpResponse)
+        return httpResponse.body()
+    }
 
     val profileQuery = """
         query {
