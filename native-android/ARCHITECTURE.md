@@ -48,3 +48,9 @@ com.rykocollection.app/
 3. Split data providers by domain.
 4. Split the navigation root from feature screen implementations.
 5. Add baseline-profile and macrobenchmark coverage before tuning performance based on assumptions.
+## Change workflow
+
+- Work on an isolated feature branch and keep the last known-good branch untouched until validation passes.
+- Before merging: assemble the debug APK, run unit tests, inspect dependency and APK-size changes, and review the changed-file list.
+- A performance claim must be backed by a repeatable Macrobenchmark or Android Studio profiler capture; do not infer speed gains from code appearance alone.
+- Keep generated profiles and benchmark-only dependencies out of the production runtime classpath.
