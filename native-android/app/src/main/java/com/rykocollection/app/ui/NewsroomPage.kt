@@ -59,7 +59,7 @@ private fun httpText(url:String):String {
     return try { val code=c.responseCode; val body=(if(code in 200..299)c.inputStream else c.errorStream)?.bufferedReader()?.use{it.readText()}.orEmpty(); check(code in 200..299){"News service HTTP "+code}; body } finally { c.disconnect() }
 }
 private suspend fun fetchStories():Pair<List<NewsStory>,List<String>> = withContext(Dispatchers.IO) {
-    val payload = AppDataCache.getOrFetch(AppDataCache.key("newsroom-feed", "latest"), 5 * 60 * 1000L) { httpText(NEWS_API+"/api/news-feed") }
+    val payload = AppDataCache.getOrFetch(AppDataCache.key("newsroom-feed", "latest"), 5 * 60 * 1000L, 7L * 24 * 60 * 60 * 1000) { httpText(NEWS_API+"/api/news-feed") }
     val root=Json.parseToJsonElement(payload).jsonObject
     val now=System.currentTimeMillis()
     val list=root["items"]?.jsonArray.orEmpty().mapNotNull { e -> runCatching {
