@@ -147,8 +147,9 @@ class AniListSyncRepository(private val context: Context) {
                 val viewer = fetchViewer(client, token)
                 val options = viewer.mediaListOptions
                 val listOptions = if (local.type == "Anime") options?.animeList else options?.mangaList
-                val saved = saveEntry(client, token, local, options?.scoreFormat ?: local.scoreFormat, listOptions)
-                if (!markSyncedIfUnchanged(local.type, local, saved)) {
+                val scoreFormat = options?.scoreFormat ?: local.scoreFormat
+                val refreshed = saveEntryAndRefresh(client, token, viewer.id, local, scoreFormat, listOptions)
+                if (!markSyncedIfUnchanged(local.type, local, refreshed, scoreFormat)) {
                     throw IllegalStateException("The local entry changed while resolving. The conflict has been kept.")
                 }
             } finally { client.close() }
