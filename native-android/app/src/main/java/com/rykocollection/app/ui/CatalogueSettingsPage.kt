@@ -3,6 +3,7 @@ package com.rykocollection.app.ui
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings as AndroidSettings
+import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,10 +20,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +49,8 @@ import com.rykocollection.app.BuildConfig
 import com.rykocollection.app.data.AppDataCache
 import com.rykocollection.app.data.CatalogueProvider
 import com.rykocollection.app.data.CatalogueProviderStore
+import com.rykocollection.app.data.NotificationCenterStore
+import com.rykocollection.app.data.AiringReminderScheduler
 import kotlinx.coroutines.launch
 
 private val SettingsAccent = Color(0xFFA99BFF)
@@ -58,6 +66,10 @@ fun CatalogueSettingsPage(
     var selected by remember { mutableStateOf(CatalogueProviderStore.get(context)) }
     var clearingCatalogue by remember { mutableStateOf(false) }
     var clearingImages by remember { mutableStateOf(false) }
+    var airingEnabled by remember { mutableStateOf(NotificationCenterStore.airingEnabled(context)) }
+    var leadMinutes by remember { mutableStateOf(NotificationCenterStore.leadMinutes(context)) }
+    var notificationHistoryCount by remember { mutableStateOf(NotificationCenterStore.all(context).size) }
+    var showClearHistoryDialog by remember { mutableStateOf(false) }
 
     fun openSystemSettings(intent: Intent, failureMessage: String) {
         runCatching {
@@ -66,6 +78,25 @@ fun CatalogueSettingsPage(
         }.onFailure {
             Toast.makeText(context, failureMessage, Toast.LENGTH_SHORT).show()
         }
+    }
+
+    if (showClearHistoryDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearHistoryDialog = false },
+            title = { Text("Clear notification history?") },
+            text = { Text("This removes saved notification records from the in-app history. It does not delete your library or change scheduled reminders.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    NotificationCenterStore.clear(context)
+                    notificationHistoryCount = 0
+                    showClearHistoryDialog = false
+                    Toast.makeText(context, "Notification history cleared", Toast.LENGTH_SHORT).show()
+                }) { Text("Clear history") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearHistoryDialog = false }) { Text("Cancel") }
+            }
+        )
     }
 
     Column(
@@ -149,7 +180,67 @@ fun CatalogueSettingsPage(
             }
         }
 
+        SettingsGroup(title = "NOTIFICATIONS & REMINDERS") {
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Anime airing reminders", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (airingEnabled) "Reminders are enabled for followed anime." else "Reminders are paused. Existing scheduled reminders are cancelled.",
+                        color = SettingsMuted, fontSize = 10.sp, lineHeight = 14.sp
+                    )
+                }
+                Switch(
+                    checked = airingEnabled,
+                    onCheckedChange = { enabled ->
+                        airingEnabled = enabled
+                        NotificationCenterStore.setAiringEnabled(context, enabled)
+                        if (!enabled) AiringReminderScheduler.cancelAll(context)
+                        Toast.makeText(context, if (enabled) "Airing reminders enabled" else "Airing reminders paused", Toast.LENGTH_SHORT).show()
+                    }
+                )
+            }
+            Text("REMIND ME BEFORE AIRING", color = SettingsAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                listOf(5, 15, 30, 60).forEach { minutes ->
+                    FilterChip(
+                        selected = leadMinutes == minutes,
+                        onClick = {
+                            leadMinutes = minutes
+                            NotificationCenterStore.setLeadMinutes(context, minutes)
+                        },
+                        label = { Text("${minutes}m", fontSize = 11.sp) },
+                        enabled = airingEnabled
+                    )
+                }
+            }
+            SettingsAction(
+                icon = Icons.Outlined.DeleteSweep,
+                title = "Clear notification history",
+                subtitle = "$notificationHistoryCount saved notification records. This does not change scheduled reminders."
+            ) {
+                showClearHistoryDialog = true
+            }
+        }
+
         SettingsGroup(title = "ANDROID CONTROLS") {
+            SettingsAction(
+                icon = Icons.Outlined.Language,
+                title = "App language",
+                subtitle = "Open Android's per-app language settings when supported."
+            ) {
+                if (Build.VERSION.SDK_INT >= 33) {
+                    openSystemSettings(
+                        Intent("android.settings.APP_LOCALE_SETTINGS").setData(Uri.parse("package:${context.packageName}")),
+                        "Per-app language settings are unavailable"
+                    )
+                } else {
+                    Toast.makeText(context, "Per-app language settings require Android 13 or newer", Toast.LENGTH_SHORT).show()
+                }
+            }
             SettingsAction(
                 icon = Icons.Outlined.Notifications,
                 title = "Notification settings",
