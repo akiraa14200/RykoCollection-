@@ -102,6 +102,21 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import android.content.Intent
 import android.content.Context
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import com.rykocollection.app.data.AniListAiring
+import com.rykocollection.app.data.AiringFollowStore
+import com.rykocollection.app.data.AiringReminderScheduler
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import android.net.Uri
 import coil.compose.AsyncImage
 import coil.compose.AsyncImagePainter
@@ -448,7 +463,42 @@ private fun NativeHome(
     var refreshKey by remember(mangaMode, catalogueProvider) { mutableStateOf(0) }
     val context = LocalContext.current
     val categories = listOf("Trending", "Weekly Releases", "New Releases", "Popular", "Upcoming")
+    var airingSchedule by remember(mangaMode, catalogueProvider) { mutableStateOf<List<AniListAiring>>(emptyList()) }
+    var airingLoading by remember(mangaMode, catalogueProvider) { mutableStateOf(false) }
+    var airingError by remember(mangaMode, catalogueProvider) { mutableStateOf<String?>(null) }
+    var airingLoadedAt by remember(mangaMode, catalogueProvider) { mutableStateOf(0L) }
+    var followedMediaIds by remember(context) { mutableStateOf(AiringFollowStore.followedIds(context)) }
+    var reminderKeys by remember(context) { mutableStateOf(AiringReminderScheduler.scheduledKeys(context)) }
     val genres = listOf("All", "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Mystery", "Psychological", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural")
+
+    LaunchedEffect(isActive, mangaMode, catalogueProvider, airingLoadedAt) {
+        if (!isActive || mangaMode || catalogueProvider != CatalogueProvider.ANILIST) return@LaunchedEffect
+        if (airingLoadedAt > 0L && System.currentTimeMillis() - airingLoadedAt < 5 * 60 * 1000L) return@LaunchedEffect
+        airingLoading = true
+        airingError = null
+        val zone = ZoneId.systemDefault()
+        val from = LocalDate.now(zone).atStartOfDay(zone).toEpochSecond()
+        val until = LocalDate.now(zone).plusDays(7).atStartOfDay(zone).toEpochSecond()
+        val repository = AniListRepository()
+        try {
+            val fetched = buildList {
+                for (page in 1..5) {
+                    val batch = repository.airingSchedule(from, until, page)
+                    addAll(batch)
+                    if (batch.size < 50) break
+                }
+            }
+            airingSchedule = fetched.distinctBy { "${it.media.id}:${it.episode}:${it.airingAt}" }
+                .sortedBy { it.airingAt }
+            airingLoadedAt = System.currentTimeMillis()
+        } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t
+            airingError = t.message ?: "The airing schedule couldn't be loaded."
+        } finally {
+            repository.close()
+            airingLoading = false
+        }
+    }
 
     val homeCacheKey = "${catalogueProvider.name}_${if (mangaMode) "manga" else "anime"}"
     LaunchedEffect(mangaMode, catalogueProvider, refreshKey) {
@@ -721,7 +771,33 @@ private fun NativeHome(
             }
         }
 
-        categories.forEach { category ->
+        item(key = "home_weekly_airing_schedule", contentType = "home-airing-schedule") {
+            AiringScheduleSection(
+                schedule = airingSchedule,
+                loading = airingLoading,
+                error = airingError,
+                mangaMode = mangaMode,
+                provider = catalogueProvider,
+                followedIds = followedMediaIds,
+                reminderKeys = reminderKeys,
+                onRefresh = {
+                    airingLoadedAt = 0L
+                    airingError = null
+                },
+                onFollow = { mediaId ->
+                    AiringFollowStore.toggleFollow(context, mediaId)
+                    followedMediaIds = AiringFollowStore.followedIds(context)
+                },
+                onReminder = { airing, enable ->
+                    if (enable) AiringReminderScheduler.schedule(context, airing)
+                    else AiringReminderScheduler.cancel(context, airing)
+                    reminderKeys = AiringReminderScheduler.scheduledKeys(context)
+                },
+                onEntry = { id -> onEntry(id, "AniList") }
+            )
+        }
+
+        categories.filterNot { it == "Weekly Releases" }.forEach { category ->
             val genreItems = filteredCategories[category].orEmpty()
             val shown = genreItems.take(shownCounts[category] ?: 6)
             item(key = "section_${category}_header", contentType = "home-section-header") {
@@ -833,6 +909,310 @@ private fun NativeHome(
             }
         }
         error?.let { message -> item(key = "home_error", contentType = "home-error") { Text(message, color = Color(0xFFFF9C9C), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 18.dp)) } }
+    }
+}
+
+@Composable
+private fun AiringScheduleSection(
+    schedule: List<AniListAiring>,
+    loading: Boolean,
+    error: String?,
+    mangaMode: Boolean,
+    provider: CatalogueProvider,
+    followedIds: Set<Int>,
+    reminderKeys: Set<String>,
+    onRefresh: () -> Unit,
+    onFollow: (Int) -> Unit,
+    onReminder: (AniListAiring, Boolean) -> Unit,
+    onEntry: (Int) -> Unit
+) {
+    val context = LocalContext.current
+    val zone = remember { ZoneId.systemDefault() }
+    var today by remember { mutableStateOf(LocalDate.now(zone)) }
+    var selectedDate by remember(today) { mutableStateOf(today) }
+    var filter by remember { mutableStateOf("All") }
+    var now by remember { mutableStateOf(System.currentTimeMillis() / 1000L) }
+    var pendingReminder by remember { mutableStateOf<AniListAiring?>(null) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val pending = pendingReminder
+        if (granted && pending != null) onReminder(pending, true)
+        pendingReminder = null
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(60_000L)
+            now = System.currentTimeMillis() / 1000L
+            val currentDate = LocalDate.now(zone)
+            if (currentDate != today) {
+                today = currentDate
+                selectedDate = currentDate
+            }
+        }
+    }
+
+    val days = (0..6).map { today.plusDays(it.toLong()) }
+    val dayEpisodes = remember(schedule, selectedDate, zone) {
+        schedule.filter { Instant.ofEpochSecond(it.airingAt).atZone(zone).toLocalDate() == selectedDate }
+            .sortedBy { it.airingAt }
+    }
+    val visibleEpisodes = remember(dayEpisodes, filter, followedIds, now) {
+        when (filter) {
+            "Following" -> dayEpisodes.filter { it.media.id in followedIds }
+            "Airing soon" -> dayEpisodes.filter { it.airingAt >= now && it.airingAt <= now + 24 * 60 * 60 }
+            else -> dayEpisodes
+        }
+    }
+    val nextAiring = dayEpisodes.firstOrNull { it.airingAt > now }
+    val dateFormatter = remember { DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()) }
+
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Weekly Releases", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("7-DAY ANIME AIRING SCHEDULE", color = Color(0xFF9DAAB5), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            }
+            if (selectedDate != today) {
+                TextButton(onClick = { selectedDate = today }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 4.dp)) {
+                    Text("Today", color = Color(0xFF8DE7D7), fontSize = 11.sp)
+                }
+            }
+            IconButton(onClick = onRefresh, enabled = !loading) {
+                Icon(Icons.Default.Refresh, contentDescription = "Refresh airing schedule", tint = Color(0xFF8DE7D7))
+            }
+        }
+
+        if (mangaMode || provider != CatalogueProvider.ANILIST) {
+            Text(
+                if (mangaMode) "AniList doesn't provide reliable chapter airing times. Manga updates remain available in the manga catalogue."
+                else "Live episode schedules currently use AniList. Switch the catalogue provider to AniList to view this calendar.",
+                color = Color(0xFF9DAAB5), fontSize = 11.sp,
+                modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp)).background(Color(0xFF121A20)).padding(14.dp)
+            )
+            return@Column
+        }
+
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            days.forEach { date ->
+                val selected = date == selectedDate
+                val count = schedule.count { Instant.ofEpochSecond(it.airingAt).atZone(zone).toLocalDate() == date }
+                Column(
+                    Modifier.width(47.dp).clip(RoundedCornerShape(13.dp))
+                        .background(if (selected) Color(0xFF8DE7D7) else Color(0xFF172027))
+                        .clickable { selectedDate = date }
+                        .padding(vertical = 9.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        if (date == today) "TODAY" else date.dayOfWeek.name.take(3),
+                        color = if (selected) Color(0xFF0B1518) else Color(0xFF9DAAB5),
+                        fontSize = 8.sp, fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        date.dayOfMonth.toString(),
+                        color = if (selected) Color(0xFF0B1518) else Color.White,
+                        fontSize = 17.sp, fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        count.toString(),
+                        color = if (selected) Color(0xFF0B1518) else Color(0xFF8DE7D7),
+                        fontSize = 9.sp, fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    when (selectedDate) {
+                        today -> "Today's Episodes"
+                        today.plusDays(1) -> "Tomorrow's Episodes"
+                        else -> selectedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMM", Locale.getDefault()))
+                    },
+                    color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold
+                )
+                Text("${dayEpisodes.size} scheduled ${if (dayEpisodes.size == 1) "episode" else "episodes"}",
+                    color = Color(0xFF9DAAB5), fontSize = 10.sp)
+            }
+            if (nextAiring != null) {
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("NEXT EPISODE", color = Color(0xFF8DE7D7), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    Text(countdownLabel(nextAiring.airingAt - now), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            listOf("All", "Following", "Airing soon").forEach { option ->
+                FilterChip(
+                    selected = filter == option,
+                    onClick = { filter = option },
+                    label = { Text(option, fontSize = 10.sp) },
+                    colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Color(0xFF8DE7D7),
+                        selectedLabelColor = Color(0xFF0B1518),
+                        containerColor = Color(0xFF172027),
+                        labelColor = Color(0xFFD9E2E6)
+                    )
+                )
+            }
+        }
+
+        if (loading && schedule.isEmpty()) {
+            Row(Modifier.fillMaxWidth().padding(22.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color(0xFF8DE7D7), strokeWidth = 2.dp)
+                Spacer(Modifier.width(10.dp))
+                Text("Loading this week's airing schedule…", color = Color(0xFF9DAAB5), fontSize = 11.sp)
+            }
+        } else if (error != null && schedule.isEmpty()) {
+            Text(error, color = Color(0xFFFFA1A1), fontSize = 11.sp,
+                modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp)).background(Color(0xFF211719)).padding(13.dp))
+        } else if (visibleEpisodes.isEmpty()) {
+            val message = when {
+                filter == "Following" -> "Follow anime to see their episodes here."
+                filter == "Airing soon" -> "No episodes are scheduled in the next 24 hours for this day."
+                else -> "No episodes are scheduled for this day."
+            }
+            Text(message, color = Color(0xFF9DAAB5), fontSize = 11.sp,
+                modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp)).background(Color(0xFF121A20)).padding(16.dp))
+        } else {
+            androidx.compose.animation.AnimatedContent(
+                targetState = selectedDate to filter,
+                label = "airingDayContent"
+            ) { _ ->
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val grouped = visibleEpisodes.groupBy { airing ->
+                        val hour = Instant.ofEpochSecond(airing.airingAt).atZone(zone).hour
+                        when {
+                            hour < 12 -> "Morning"
+                            hour < 17 -> "Afternoon"
+                            hour < 21 -> "Evening"
+                            else -> "Night"
+                        }
+                    }
+                    listOf("Morning", "Afternoon", "Evening", "Night").forEach { period ->
+                        val itemsForPeriod = grouped[period].orEmpty()
+                        if (itemsForPeriod.isNotEmpty()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Text(period.uppercase(), color = Color(0xFF8DE7D7), fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
+                                    modifier = Modifier.padding(horizontal = 17.dp))
+                                itemsForPeriod.forEach { airing ->
+                                    val key = AiringReminderScheduler.key(airing)
+                                    HomeAiringCard(
+                                        airing = airing,
+                                        now = now,
+                                        timeFormatter = dateFormatter,
+                                        followed = airing.media.id in followedIds,
+                                        reminderSet = key in reminderKeys,
+                                        onOpen = { onEntry(airing.media.id) },
+                                        onFollow = { onFollow(airing.media.id) },
+                                        onReminder = {
+                                            val enable = key !in reminderKeys
+                                            if (enable && Build.VERSION.SDK_INT >= 33 &&
+                                                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                                            ) {
+                                                pendingReminder = airing
+                                                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                            } else {
+                                                onReminder(airing, enable)
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun countdownLabel(seconds: Long): String {
+    if (seconds <= 0L) return "Aired"
+    val days = seconds / 86_400
+    val hours = (seconds % 86_400) / 3_600
+    val minutes = (seconds % 3_600) / 60
+    return when {
+        days > 0 -> "${days}d ${hours}h"
+        hours > 0 -> "${hours}h ${minutes}m"
+        else -> "${minutes}m"
+    }
+}
+
+@Composable
+private fun HomeAiringCard(
+    airing: AniListAiring,
+    now: Long,
+    timeFormatter: DateTimeFormatter,
+    followed: Boolean,
+    reminderSet: Boolean,
+    onOpen: () -> Unit,
+    onFollow: () -> Unit,
+    onReminder: () -> Unit
+) {
+    val localTime = Instant.ofEpochSecond(airing.airingAt).atZone(ZoneId.systemDefault()).format(timeFormatter)
+    val timeUntil = airing.airingAt - now
+    val status = when {
+        timeUntil <= 0 -> "AIRED"
+        timeUntil <= 15 * 60 -> "STARTING SOON"
+        else -> "IN ${countdownLabel(timeUntil)}"
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(15.dp))
+            .background(Color(0xFF121A20)).clickable(onClick = onOpen).padding(9.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AsyncImage(
+            model = airing.media.coverImage?.imageUrl,
+            contentDescription = airing.media.title.display,
+            modifier = Modifier.size(width = 55.dp, height = 72.dp).clip(RoundedCornerShape(9.dp))
+                .background(Color(0xFF202832)),
+            contentScale = ContentScale.Crop
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(airing.media.title.display, color = Color.White, fontSize = 11.sp,
+                fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("EPISODE ${airing.episode}", color = Color(0xFF8DE7D7), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text(localTime, color = Color(0xFFB9C4CB), fontSize = 10.sp)
+            Text(status, color = if (timeUntil <= 0) Color(0xFF9DAAB5) else Color(0xFFC5F36A),
+                fontSize = 8.sp, fontWeight = FontWeight.Bold)
+        }
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            TextButton(onClick = onFollow, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) {
+                Text(if (followed) "Following" else "Follow",
+                    color = if (followed) Color(0xFF8DE7D7) else Color(0xFFB9C4CB), fontSize = 9.sp)
+            }
+            TextButton(
+                onClick = onReminder,
+                enabled = timeUntil > 0,
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+            ) {
+                Text(if (reminderSet) "Reminder on" else "Remind",
+                    color = if (reminderSet) Color(0xFFC5F36A) else Color(0xFFB9C4CB), fontSize = 9.sp)
+            }
+        }
     }
 }
 
