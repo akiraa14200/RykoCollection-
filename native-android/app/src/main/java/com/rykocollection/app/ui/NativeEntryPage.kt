@@ -47,6 +47,10 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
     var selected by remember{ mutableStateOf<AniListCharacterEdge?>(null) }
     var isSaved by remember(id, mangaMode, providerName) { mutableStateOf(providerName.equals("AniList", true) && LibraryStore.contains(context, if (mangaMode) "Manga" else "Anime", id, "AniList")) }
     var showLibraryStatus by remember(id, mangaMode, providerName) { mutableStateOf(false) }
+    var savingToAniList by remember(id, mangaMode, providerName) { mutableStateOf(false) }
+    var aniListSaveFeedback by remember(id, mangaMode, providerName) { mutableStateOf<String?>(null) }
+    var aniListSaveFailure by remember(id, mangaMode, providerName) { mutableStateOf<String?>(null) }
+    var pendingAniListSave by remember(id, mangaMode, providerName) { mutableStateOf<LibraryEntry?>(null) }
     var showAniListConnectPrompt by remember(id, mangaMode, providerName) { mutableStateOf(false) }
     var showAniListOnlyPrompt by remember(id, mangaMode, providerName) { mutableStateOf(false) }
     var showOpinionDialog by remember(id) { mutableStateOf(false) }
@@ -56,6 +60,32 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
     var opinionMessage by remember { mutableStateOf<String?>(null) }
     var savingOpinion by remember { mutableStateOf(false) }
     var hasOpinion by remember(id, mangaMode) { mutableStateOf(false) }
+
+    fun submitAniListSave(entry: LibraryEntry) {
+        if (savingToAniList) return
+        pendingAniListSave = entry
+        savingToAniList = true
+        aniListSaveFeedback = "Verifying your AniList account…"
+        aniListSaveFailure = null
+        scope.launch {
+            try {
+                val confirmation = AniListSyncRepository(context).saveEntryToAniList(entry)
+                LibraryStore.save(context, confirmation.entry)
+                LibraryStore.awaitPendingWrites()
+                isSaved = true
+                val account = confirmation.accountName.takeIf { it.isNotBlank() }
+                aniListSaveFeedback = if (account != null) "Confirmed by AniList · @${account}" else "Confirmed by AniList · Entry #${confirmation.anilistEntryId}"
+                aniListSaveFailure = null
+            } catch (failure: Throwable) {
+                if (failure is kotlinx.coroutines.CancellationException) throw failure
+                aniListSaveFeedback = null
+                aniListSaveFailure = failure.message?.takeIf { it.isNotBlank() }
+                    ?: "AniList could not confirm this save. Check your connection and retry."
+            } finally {
+                savingToAniList = false
+            }
+        }
+    }
 
     LaunchedEffect(id, mangaMode, providerName) {
         val key = "opinion:${providerName.lowercase()}:${if (mangaMode) "manga" else "anime"}:$id"
@@ -366,18 +396,12 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                     lastSyncedAt = current?.lastSyncedAt ?: 0L,
                     updatedAt = System.currentTimeMillis()
                 )
-                LibraryStore.save(context, savedEntry)
-                AniListSyncScheduler.syncSoon(context)
-                isSaved = true
-                showLibraryStatus = false
+                submitAniListSave(savedEntry)
                 }
             },
             selectedScore = current?.score,
             onScoreSave = if (current != null) ({ score ->
-                val updated = current.copy(score = score)
-                LibraryStore.update(context, updated)
-                AniListSyncScheduler.syncSoon(context)
-                showLibraryStatus = false
+                submitAniListSave(current.copy(score = score, updatedAt = System.currentTimeMillis()))
             }) else null,
             onRemove = if (current != null) ({
                 LibraryStore.remove(context, type, item.id, "AniList")
@@ -385,7 +409,11 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                 isSaved = false
                 showLibraryStatus = false
             }) else null,
-            onDismiss = { showLibraryStatus = false }
+            saving = savingToAniList,
+            statusMessage = aniListSaveFeedback,
+            errorMessage = aniListSaveFailure,
+            onRetry = { pendingAniListSave?.let { submitAniListSave(it) } },
+            onDismiss = { if (!savingToAniList) showLibraryStatus = false }
         )
     }
 }
