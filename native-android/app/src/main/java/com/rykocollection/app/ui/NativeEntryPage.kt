@@ -69,7 +69,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
         aniListSaveFailure = null
         scope.launch {
             try {
-                val confirmation = AniListSyncRepository(context).saveEntryToAniList(entry)
+                val confirmation = AniListSyncRepository(context).saveEntryToAniList(entry) { stage -> aniListSaveFeedback = stage }
                 LibraryStore.save(context, confirmation.entry)
                 LibraryStore.awaitPendingWrites()
                 isSaved = true
