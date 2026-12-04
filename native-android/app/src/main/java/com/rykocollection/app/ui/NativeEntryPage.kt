@@ -45,7 +45,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
     var hasMore by remember(id, mangaMode, providerName){ mutableStateOf(false) }
     var loadingMore by remember{ mutableStateOf(false) }
     var selected by remember{ mutableStateOf<AniListCharacterEdge?>(null) }
-    var isSaved by remember(id, mangaMode, providerName) { mutableStateOf(providerName.equals("AniList", true) && LibraryStore.contains(context, if (mangaMode) "Manga" else "Anime", id, "AniList")) }
+    var isSaved by remember(id, mangaMode, providerName) { mutableStateOf(providerName.equals("AniList", true) && LibraryStore.entries(context, if (mangaMode) "Manga" else "Anime").any { it.provider.equals("AniList", true) && it.providerId == id.toString() && it.anilistEntryId != null && it.remoteUpdatedAt > 0L }) }
     var showLibraryStatus by remember(id, mangaMode, providerName) { mutableStateOf(false) }
     var savingToAniList by remember(id, mangaMode, providerName) { mutableStateOf(false) }
     var aniListSaveFeedback by remember(id, mangaMode, providerName) { mutableStateOf<String?>(null) }
