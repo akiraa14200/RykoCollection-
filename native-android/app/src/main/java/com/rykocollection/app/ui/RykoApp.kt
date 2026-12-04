@@ -227,9 +227,9 @@ fun RykoApp() {
                 }
             }
             if (visitedTabs.contains(MainTab.LIBRARY)) {
-                Box(Modifier.fillMaxSize().then(if (libraryActive) Modifier.hazeSource(hazeState) else Modifier).rykoPageTransition(libraryActive).zIndex(if (libraryActive) 1f else -1f).then(if (libraryActive) Modifier else Modifier.offset(x = 10000.dp))) {
+                Box(Modifier.fillMaxSize().rykoPageTransition(libraryActive).zIndex(if (libraryActive) 1f else -1f).then(if (libraryActive) Modifier else Modifier.offset(x = 10000.dp))) {
                     CompositionLocalProvider(LocalRykoHazeState provides if (libraryActive) hazeState else null) {
-                    Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(84.dp)); NativeLibraryPage(refreshToken = libraryRefreshToken, isActive = libraryActive, onOpenEntry = { entry -> selectedEntry = entry.id; selectedEntryProvider = entry.provider; mangaMode = entry.type == "Manga" }) }
+                    Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(84.dp)); NativeLibraryPage(refreshToken = libraryRefreshToken, isActive = libraryActive, hazeState = if (libraryActive) hazeState else null, onOpenEntry = { entry -> selectedEntry = entry.id; selectedEntryProvider = entry.provider; mangaMode = entry.type == "Manga" }) }
                     }
                 }
             }
