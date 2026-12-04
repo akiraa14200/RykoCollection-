@@ -195,7 +195,7 @@ fun AniListAccountSection(isActive: Boolean = true) {
                         error = null
                                     }) { Text("Disconnect", color = Color(0xFFFFA6AE), fontSize = 11.sp) }
                 }
-                Text("Your AniList profile is connected. Personal list import and write-back are not enabled.", color = AniMuted, fontSize = 10.sp, lineHeight = 15.sp)
+                Text("Your AniList account is connected. List changes are sent to AniList and confirmed before they appear as saved.", color = AniMuted, fontSize = 10.sp, lineHeight = 15.sp)
             }
             else -> {
                 Text("Connect your AniList account to link your profile with RykoCollection. No separate Ryko login is required.", color = AniMuted, fontSize = 11.sp, lineHeight = 16.sp)
@@ -208,7 +208,7 @@ fun AniListAccountSection(isActive: Boolean = true) {
                     }
                 } else {
                     Button(onClick = {
-                        val url = "https://anilist.co/api/v2/oauth/authorize?client_id=${Uri.encode(BuildConfig.ANILIST_CLIENT_ID)}&response_type=token"
+                        val url = "https://anilist.co/api/v2/oauth/authorize?client_id=${Uri.encode(BuildConfig.ANILIST_CLIENT_ID)}&redirect_uri=${Uri.encode(ANI_CALLBACK)}&response_type=token"
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                     }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AniAccent, contentColor = Color(0xFF17151F))) {
                         Text("Connect AniList", fontWeight = FontWeight.Bold)
