@@ -388,7 +388,7 @@ class AniListSyncRepository(private val context: Context) {
             put("mediaId", mediaId)
         }
         return request(client, token, query, variables).data?.MediaList
-            ?: throw IllegalStateException("AniList did not return the saved entry for media ${'$'}mediaId.")
+            ?: throw IllegalStateException("AniList did not return the saved entry for media $mediaId.")
     }
     private suspend fun deleteEntry(client: HttpClient, token: String, entryId: Int) {
         val mutation = """
