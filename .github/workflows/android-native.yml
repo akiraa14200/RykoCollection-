@@ -4,7 +4,7 @@ run-name: RykoCollection native APK (${{ github.ref_name }})
 on:
   workflow_dispatch:
   push:
-    branches: [kotlin-native, egress-optimization, egress-cache-phase2, anilist-client-upgrade, performance-foundation]
+    branches: [kotlin-native, egress-optimization, egress-cache-phase2, anilist-client-upgrade, performance-foundation, home-loading-rebuild]
     paths:
       - 'native-android/**'
       - '.github/workflows/android-native.yml'
