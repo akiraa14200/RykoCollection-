@@ -37,7 +37,7 @@ object NotificationCenterStore {
             RykoNotificationRecord(
                 id = "${mediaId}_${episode}_$now",
                 title = "$title · Episode $episode",
-                message = "Your followed anime episode is airing now.",
+                message = "Your anime episode is airing now.",
                 mediaId = mediaId,
                 episode = episode,
                 createdAt = now,
