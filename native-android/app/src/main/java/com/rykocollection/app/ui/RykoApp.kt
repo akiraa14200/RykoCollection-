@@ -1302,7 +1302,7 @@ private fun HomeAiringCard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Default.CalendarMonth,
+                        imageVector = androidx.compose.material.icons.Icons.Default.Event,
                         contentDescription = null,
                         tint = when {
                             timeUntil <= 0 -> Color(0xFF8995A1)
