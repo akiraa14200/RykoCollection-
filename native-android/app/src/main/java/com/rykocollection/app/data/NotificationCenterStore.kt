@@ -126,6 +126,8 @@ class AiringNotificationActionReceiver : BroadcastReceiver() {
         val title = intent.getStringExtra("title") ?: "Your anime"
         when (intent.action) {
             ACTION_SNOOZE -> {
+                androidx.core.app.NotificationManagerCompat.from(context)
+                    .cancel((mediaId * 31 + episode).hashCode())
                 val input = Data.Builder()
                     .putString("title", title)
                     .putInt("episode", episode)
