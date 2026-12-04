@@ -87,7 +87,7 @@ fun NotificationCenterPage(onOpenAnime: (Int) -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("Episode reminders", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Text("Get an alert before followed anime airs", color = Color(0xFF9999A5), fontSize = 11.sp)
+                        Text("Get an alert before an episode airs", color = Color(0xFF9999A5), fontSize = 11.sp)
                     }
                     Switch(
                         checked = airingEnabled,
