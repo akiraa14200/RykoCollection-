@@ -125,11 +125,14 @@ private suspend fun loadAniListViewer(token: String): AniAccountViewer = withCon
         }
     }
     try {
-        val response: AniAccountEnvelope = client.post("https://graphql.anilist.co") {
+        AniListRequestGate.awaitTurn()
+        val httpResponse = client.post("https://graphql.anilist.co") {
             contentType(ContentType.Application.Json)
             header("Authorization", "Bearer $token")
             setBody(AniAccountRequest("query { Viewer { id name siteUrl avatar { large medium } } }"))
-        }.body()
+        }
+        AniListRequestGate.check(httpResponse)
+        val response: AniAccountEnvelope = httpResponse.body()
         response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
         response.data?.Viewer ?: throw IllegalStateException("AniList did not return a user profile.")
     } finally {
