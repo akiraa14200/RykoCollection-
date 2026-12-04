@@ -182,124 +182,135 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
     }
     val genres = remember(allEntries) { listOf("All genres") + allEntries.flatMap { it.genres }.distinct().sorted() }
 
-    Column(Modifier.fillMaxSize().background(LibraryBg)) {
-        Column(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("YOUR SPACE", color = LibraryAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
-                    Text("My Library", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Your anime and manga, all in one place.", color = LibraryMuted, fontSize = 12.sp)
-                }
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("${allEntries.size}", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("TITLES", color = LibraryMuted, fontSize = 9.sp, letterSpacing = 1.sp)
-                }
-            }
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF191A22))
-                    .padding(horizontal = 12.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().background(LibraryBg),
+        contentPadding = PaddingValues(bottom = 120.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp)
+    ) {
+        item(key = "library-header") {
+            Column(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(Icons.Default.Search, null, tint = LibraryMuted, modifier = Modifier.size(19.dp))
-                androidx.compose.foundation.text.BasicTextField(
-                    value = search, onValueChange = { search = it },
-                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 13.dp),
-                    singleLine = true,
-                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 13.sp),
-                    decorationBox = { inner ->
-                        if (search.isBlank()) Text("Search your collection…", color = LibraryMuted, fontSize = 13.sp)
-                        inner()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("YOUR SPACE", color = LibraryAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                        Text("My Library", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Your anime and manga, all in one place.", color = LibraryMuted, fontSize = 12.sp)
                     }
-                )
-                if (search.isNotBlank()) IconButton(onClick = { search = "" }) {
-                    Icon(Icons.Default.Close, "Clear search", tint = LibraryMuted)
-                }
-                IconButton(onClick = { showFilters = true }) {
-                    Icon(Icons.Default.Tune, "Filter library", tint = if (favouritesOnly || selectedGenre != "All genres" || minimumScore > 0f) LibraryAccent else LibraryMuted)
-                }
-            }
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF171820)).padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                types.forEachIndexed { index, label ->
-                    Box(
-                        Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
-                            .background(if (selectedType == index) Color(0xFF34313F) else Color.Transparent)
-                            .clickable {
-                                selectedType = index
-                                selectedStatus = "All"
-                                sortMode = if (LibraryStore.hasCustomOrder(context, label)) "Custom order" else "Recently updated"
-                            }.padding(vertical = 9.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(label, color = if (selectedType == index) Color.White else LibraryMuted,
-                            fontSize = 12.sp, fontWeight = if (selectedType == index) FontWeight.Bold else FontWeight.Medium)
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("${allEntries.size}", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("TITLES", color = LibraryMuted, fontSize = 9.sp, letterSpacing = 1.sp)
                     }
                 }
-            }
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                statusOptions.forEach { status ->
-                    FilterChip(
-                        selected = selectedStatus == status,
-                        onClick = { selectedStatus = status },
-                        label = { Text("$status  ${if (status == "All") allEntries.size else counts[status] ?: 0}", fontSize = 11.sp) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Color(0xFF34313F),
-                            selectedLabelColor = Color.White,
-                            containerColor = Color(0xFF171820),
-                            labelColor = LibraryMuted
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF191A22)).padding(horizontal = 12.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Search, null, tint = LibraryMuted, modifier = Modifier.size(19.dp))
+                    androidx.compose.foundation.text.BasicTextField(
+                        value = search, onValueChange = { search = it },
+                        modifier = Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 13.dp),
+                        singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 13.sp),
+                        decorationBox = { inner ->
+                            if (search.isBlank()) Text("Search your collection…", color = LibraryMuted, fontSize = 13.sp)
+                            inner()
+                        }
+                    )
+                    if (search.isNotBlank()) IconButton(onClick = { search = "" }) {
+                        Icon(Icons.Default.Close, "Clear search", tint = LibraryMuted)
+                    }
+                    IconButton(onClick = { showFilters = true }) {
+                        Icon(Icons.Default.Tune, "Filter library", tint = if (favouritesOnly || selectedGenre != "All genres" || minimumScore > 0f) LibraryAccent else LibraryMuted)
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF171820)).padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    types.forEachIndexed { index, label ->
+                        Box(
+                            Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
+                                .background(if (selectedType == index) Color(0xFF34313F) else Color.Transparent)
+                                .clickable {
+                                    selectedType = index
+                                    selectedStatus = "All"
+                                    sortMode = if (LibraryStore.hasCustomOrder(context, label)) "Custom order" else "Recently updated"
+                                }.padding(vertical = 9.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(label, color = if (selectedType == index) Color.White else LibraryMuted,
+                                fontSize = 12.sp, fontWeight = if (selectedType == index) FontWeight.Bold else FontWeight.Medium)
+                        }
+                    }
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    statusOptions.forEach { status ->
+                        FilterChip(
+                            selected = selectedStatus == status,
+                            onClick = { selectedStatus = status },
+                            label = { Text("$status  ${if (status == "All") allEntries.size else counts[status] ?: 0}", fontSize = 11.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Color(0xFF34313F), selectedLabelColor = Color.White,
+                                containerColor = Color(0xFF171820), labelColor = LibraryMuted
+                            )
                         )
+                    }
+                    FilterChip(
+                        selected = favouritesOnly,
+                        onClick = { favouritesOnly = !favouritesOnly },
+                        label = { Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Favorite, null, modifier = Modifier.size(12.dp))
+                            Spacer(Modifier.width(4.dp)); Text("Favourites", fontSize = 11.sp)
+                        } },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF34313F), selectedLabelColor = Color.White)
                     )
                 }
-                FilterChip(
-                    selected = favouritesOnly,
-                    onClick = { favouritesOnly = !favouritesOnly },
-                    label = { Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Favorite, null, modifier = Modifier.size(12.dp)); Spacer(Modifier.width(4.dp)); Text("Favourites", fontSize = 11.sp) } },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF34313F), selectedLabelColor = Color.White)
-                )
             }
         }
 
         if (aniListImportNotice != null || pendingOutboxCount > 0 || AniListAuthStore.token(context).isNullOrBlank()) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp)) {
-                aniListImportNotice?.let { notice ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(notice, color = if (notice.contains("failed", true)) Color(0xFFFFA6AE) else LibraryMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
-                        undoProgressEntry?.let { previous ->
-                            TextButton(onClick = { persistEntry(previous); undoProgressEntry = null; aniListImportNotice = "Progress change undone" },
-                                contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)) {
-                                Text("Undo", color = LibraryAccent, fontSize = 10.sp)
+            item(key = "library-sync-notice") {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp)) {
+                    aniListImportNotice?.let { notice ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(notice, color = if (notice.contains("failed", true)) Color(0xFFFFA6AE) else LibraryMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                            undoProgressEntry?.let { previous ->
+                                TextButton(onClick = { persistEntry(previous); undoProgressEntry = null; aniListImportNotice = "Progress change undone" },
+                                    contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)) {
+                                    Text("Undo", color = LibraryAccent, fontSize = 10.sp)
+                                }
                             }
                         }
                     }
-                }
-                if (pendingOutboxCount > 0 || AniListAuthStore.token(context).isNullOrBlank()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            if (AniListAuthStore.token(context).isNullOrBlank()) "Offline · $pendingOutboxCount changes waiting"
-                            else "$pendingOutboxCount changes waiting for AniList",
-                            color = if (pendingOutboxCount > 0) Color(0xFFFFC36B) else LibraryMuted,
-                            fontSize = 10.sp, modifier = Modifier.weight(1f)
-                        )
-                        if (!AniListAuthStore.token(context).isNullOrBlank() && pendingOutboxCount > 0) {
-                            TextButton(onClick = { AniListSyncScheduler.syncSoon(context) }) { Text("Sync now", color = LibraryAccent, fontSize = 10.sp) }
+                    if (pendingOutboxCount > 0 || AniListAuthStore.token(context).isNullOrBlank()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                if (AniListAuthStore.token(context).isNullOrBlank()) "Offline · $pendingOutboxCount changes waiting"
+                                else "$pendingOutboxCount changes waiting for AniList",
+                                color = if (pendingOutboxCount > 0) Color(0xFFFFC36B) else LibraryMuted,
+                                fontSize = 10.sp, modifier = Modifier.weight(1f)
+                            )
+                            if (!AniListAuthStore.token(context).isNullOrBlank() && pendingOutboxCount > 0) {
+                                TextButton(onClick = { AniListSyncScheduler.syncSoon(context) }) { Text("Sync now", color = LibraryAccent, fontSize = 10.sp) }
+                            }
                         }
                     }
                 }
             }
         }
 
-        when (mediaType) {
-            "Videos" -> NativeLibraryVideos(
-                refreshToken = refreshToken, isActive = isActive, searchQuery = search,
-                formatFilter = selectedStatus, modifier = Modifier.weight(1f)
-            )
-            else -> {
-                if (continueEntries.isNotEmpty() && search.isBlank() && selectedStatus == "All" && !favouritesOnly) {
+        if (mediaType == "Videos") {
+            item(key = "library-videos") {
+                NativeLibraryVideos(
+                    refreshToken = refreshToken, isActive = isActive, searchQuery = search,
+                    formatFilter = selectedStatus, modifier = Modifier.fillMaxWidth().heightIn(min = 520.dp)
+                )
+            }
+        } else {
+            if (continueEntries.isNotEmpty() && search.isBlank() && selectedStatus == "All" && !favouritesOnly) {
+                item(key = "library-continue") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -309,17 +320,16 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
                             }
                             Text("${continueEntries.size} ACTIVE", color = LibraryAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         }
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
+                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             items(continueEntries, key = { "continue-${it.type}-${it.providerId}" }) { entry ->
                                 LibraryContinuePoster(entry, onOpen = { onOpenEntry(entry) }, onProgress = { applyProgress(entry, 1) })
                             }
                         }
                     }
                 }
+            }
 
+            item(key = "library-toolbar") {
                 Row(
                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 7.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -344,10 +354,12 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
                         }
                     }
                 }
+            }
 
-                if (filtered.isEmpty()) {
+            if (filtered.isEmpty()) {
+                item(key = "library-empty") {
                     Column(
-                        Modifier.fillMaxWidth().weight(1f).padding(horizontal = 30.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 30.dp, vertical = 60.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -358,57 +370,54 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
                         Text(if (search.isBlank()) "Your collection starts here" else "No matching titles",
                             color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Text(if (search.isBlank()) "Save an anime or manga from its detail page to see it here."
-                            else "Try another search or adjust your filters.",
-                            color = LibraryMuted, fontSize = 12.sp)
+                            else "Try another search or adjust your filters.", color = LibraryMuted, fontSize = 12.sp)
                     }
-                } else if (viewMode == "Grid") {
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(3),
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 112.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(13.dp)
-                    ) {
-                        gridItems(filtered, key = { "grid-${it.type}-${it.providerId}" }) { entry ->
-                            LibraryGridCard(entry, onOpen = { onOpenEntry(entry) }, onProgress = { applyProgress(entry, 1) })
-                        }
-                    }
-                } else {
-                    LazyColumn(
-                        Modifier.weight(1f).fillMaxWidth(),
-                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 112.dp),
-                        verticalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        items(filtered, key = { "row-${it.type}-${it.provider}-${it.providerId}" }) { entry ->
-                            LibraryEntryRow(
-                                entry = entry,
-                                onStatus = { persistEntry(entry.copy(status = it)) },
-                                onOpen = { onOpenEntry(entry) },
-                                onRemove = {
-                                    if (entry.provider.equals("AniList", true)) {
-                                        LibraryStore.remove(context, entry.type, entry.id, "AniList")
-                                        if (!AniListAuthStore.token(context).isNullOrBlank()) {
-                                            AniListSyncScheduler.syncSoon(context); aniListImportNotice = "Removal queued · syncing with AniList…"
-                                        } else aniListImportNotice = "Removal saved on this device · it will sync after reconnecting."
-                                        refreshKey++
-                                    }
-                                },
-                                onProgress = { applyProgress(entry, it) },
-                                onScore = { persistEntry(entry.copy(score = it)) },
-                                reorderMode = reorderMode,
-                                onMove = { direction ->
-                                    val current = LibraryStore.entries(context, mediaType).toMutableList()
-                                    val index = current.indexOfFirst { it.provider == entry.provider && it.providerId == entry.providerId }
-                                    val target = index + direction
-                                    if (index >= 0 && target in current.indices) {
-                                        val moved = current.removeAt(index); current.add(target, moved)
-                                        LibraryStore.saveOrder(context, mediaType, current.map { "${it.provider}:${it.providerId}" })
-                                        sortMode = "Custom order"; refreshKey++
-                                    }
+                }
+            } else if (viewMode == "Grid") {
+                filtered.chunked(3).forEachIndexed { rowIndex, row ->
+                    item(key = "library-grid-row-$rowIndex") {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            row.forEach { entry ->
+                                Box(Modifier.weight(1f)) {
+                                    LibraryGridCard(entry, onOpen = { onOpenEntry(entry) }, onProgress = { applyProgress(entry, 1) })
                                 }
-                            )
+                            }
+                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
+                }
+            } else {
+                items(filtered, key = { "row-${it.type}-${it.provider}-${it.providerId}" }) { entry ->
+                    LibraryEntryRow(
+                        entry = entry,
+                        onStatus = { persistEntry(entry.copy(status = it)) },
+                        onOpen = { onOpenEntry(entry) },
+                        onRemove = {
+                            if (entry.provider.equals("AniList", true)) {
+                                LibraryStore.remove(context, entry.type, entry.id, "AniList")
+                                if (!AniListAuthStore.token(context).isNullOrBlank()) {
+                                    AniListSyncScheduler.syncSoon(context); aniListImportNotice = "Removal queued · syncing with AniList…"
+                                } else aniListImportNotice = "Removal saved on this device · it will sync after reconnecting."
+                                refreshKey++
+                            }
+                        },
+                        onProgress = { applyProgress(entry, it) },
+                        onScore = { persistEntry(entry.copy(score = it)) },
+                        reorderMode = reorderMode,
+                        onMove = { direction ->
+                            val current = LibraryStore.entries(context, mediaType).toMutableList()
+                            val index = current.indexOfFirst { it.provider == entry.provider && it.providerId == entry.providerId }
+                            val target = index + direction
+                            if (index >= 0 && target in current.indices) {
+                                val moved = current.removeAt(index); current.add(target, moved)
+                                LibraryStore.saveOrder(context, mediaType, current.map { "${it.provider}:${it.providerId}" })
+                                sortMode = "Custom order"; refreshKey++
+                            }
+                        }
+                    )
                 }
             }
         }
