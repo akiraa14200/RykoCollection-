@@ -65,6 +65,9 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         AniListAuthStore.consumeCallback(this, intent)
+        if (!AniListAuthStore.token(this).isNullOrBlank()) {
+            com.rykocollection.app.ui.AniListSyncScheduler.syncSoon(applicationContext)
+        }
         if (com.rykocollection.app.BuildConfig.SUPABASE_PUBLISHABLE_KEY.isNotBlank()) {
             runCatching { SupabaseProvider.client.handleDeeplinks(intent) }
         }
