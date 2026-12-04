@@ -42,6 +42,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
     val scope = rememberCoroutineScope()
     val storeRevision = LibraryStore.revision.intValue
     var aniListImportNotice by remember { mutableStateOf<String?>(null) }
+    var undoProgressEntry by remember { mutableStateOf<LibraryEntry?>(null) }
 
     // Also import when the user opens Library, so list hydration does not depend
     // on visiting the account dashboard after OAuth returns.
@@ -92,6 +93,22 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
         }
         refreshKey++
     }
+
+    fun applyProgress(entry: LibraryEntry, delta: Int) {
+        val updated = LibraryProgressCalculator.apply(
+            entry = entry,
+            requestedProgress = entry.progress + delta,
+            nowMillis = System.currentTimeMillis()
+        )
+        if (updated == entry) return
+        if (updated.status == "Completed" && entry.status != "Completed") {
+            undoProgressEntry = entry
+            aniListImportNotice = "Marked completed · progress saved"
+        } else {
+            undoProgressEntry = null
+        }
+        persistEntry(updated)
+    }
     val types = listOf("Anime", "Manga", "Videos")
     val mediaType = types[selectedType]
     val statusOptions = when (mediaType) {
@@ -137,12 +154,27 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
 
     Column(Modifier.fillMaxSize().background(LibraryBg)) {
         aniListImportNotice?.let { notice ->
-            Text(
-                notice,
-                color = if (notice.contains("failed", true)) Color(0xFFFFA6AE) else LibraryMuted,
-                fontSize = 10.sp,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 5.dp)
-            )
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    notice,
+                    color = if (notice.contains("failed", true)) Color(0xFFFFA6AE) else LibraryMuted,
+                    fontSize = 10.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                undoProgressEntry?.let { previous ->
+                    TextButton(
+                        onClick = {
+                            persistEntry(previous)
+                            undoProgressEntry = null
+                            aniListImportNotice = "Progress change undone"
+                        },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                    ) { Text("Undo", color = LibraryAccent, fontSize = 11.sp) }
+                }
+            }
         }
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 4.dp),
@@ -230,10 +262,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
                     LibraryContinueCard(
                         entry = continueEntry,
                         onOpen = { onOpenEntry(continueEntry) },
-                        onProgress = { delta ->
-                            val maximum = continueEntry.total.takeIf { it > 0 } ?: Int.MAX_VALUE
-                            persistEntry(continueEntry.copy(progress = (continueEntry.progress + delta).coerceIn(0, maximum)))
-                        }
+                        onProgress = { delta -> applyProgress(continueEntry, delta) }
                     )
                 }
                 Row(
@@ -307,10 +336,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
                                         refreshKey++
                                     }
                                 },
-                                onProgress = { delta ->
-                                    val maximum = entry.total.takeIf { it > 0 } ?: Int.MAX_VALUE
-                                    persistEntry(entry.copy(progress = (entry.progress + delta).coerceIn(0, maximum)))
-                                },
+                                onProgress = { delta -> applyProgress(entry, delta) },
                                 onScore = { score -> persistEntry(entry.copy(score = score)) },
                                 reorderMode = reorderMode && search.isBlank() && selectedStatus == "All",
                                 onMove = { direction ->
