@@ -164,17 +164,13 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                     val latest = LibraryStore.entries(context, libraryType).firstOrNull {
                         it.provider.equals("AniList", true) && it.providerId == item.id.toString()
                     } ?: currentLibraryEntry
-                    if (!savingToAniList) {
-                        val updated = LibraryProgressCalculator.apply(
-                            entry = latest,
-                            requestedProgress = latest.progress + delta,
-                            nowMillis = System.currentTimeMillis()
-                        )
-                        if (updated != latest) {
-                            LibraryStore.update(context, updated)
-                            if (!AniListAuthStore.token(context).isNullOrBlank()) {
-                                AniListSyncScheduler.syncSoon(context)
-                            }
+                    val nextProgress = (latest.progress + delta).coerceAtLeast(0)
+                        .let { if (latest.total > 0) it.coerceAtMost(latest.total) else it }
+                    if (nextProgress != latest.progress && !savingToAniList) {
+                        val updated = latest.copy(progress = nextProgress, updatedAt = System.currentTimeMillis())
+                        LibraryStore.update(context, updated)
+                        if (!AniListAuthStore.token(context).isNullOrBlank()) {
+                            AniListSyncScheduler.syncSoon(context)
                         }
                     }
                 }
