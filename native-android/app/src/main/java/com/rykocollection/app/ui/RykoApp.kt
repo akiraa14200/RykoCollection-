@@ -473,7 +473,12 @@ private fun NativeHome(
 
     LaunchedEffect(isActive, mangaMode, catalogueProvider, airingLoadedAt) {
         if (!isActive || mangaMode || catalogueProvider != CatalogueProvider.ANILIST) return@LaunchedEffect
-        if (airingLoadedAt > 0L && System.currentTimeMillis() - airingLoadedAt < 5 * 60 * 1000L) return@LaunchedEffect
+        if (airingLoadedAt > 0L) {
+            val refreshIn = (5 * 60 * 1000L - (System.currentTimeMillis() - airingLoadedAt)).coerceAtLeast(0L)
+            if (refreshIn > 0L) kotlinx.coroutines.delay(refreshIn)
+            airingLoadedAt = 0L
+            return@LaunchedEffect
+        }
         airingLoading = true
         airingError = null
         val zone = ZoneId.systemDefault()
