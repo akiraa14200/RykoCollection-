@@ -49,12 +49,15 @@ object AniListSyncScheduler {
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
         val request = OneTimeWorkRequestBuilder<AniListSyncWorker>()
+            // Progress taps are optimistic in Room; wait briefly so rapid edits
+            // collapse into one sync of the latest entry state.
+            .setInitialDelay(5, TimeUnit.SECONDS)
             .setConstraints(constraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
         WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
             UNIQUE_IMMEDIATE_WORK,
-            ExistingWorkPolicy.APPEND_OR_REPLACE,
+            ExistingWorkPolicy.REPLACE,
             request
         )
     }
