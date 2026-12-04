@@ -22,6 +22,10 @@ fun LibraryStatusDialog(
     statuses: List<String>,
     selectedStatus: String?,
     onSelect: (String) -> Unit,
+    saving: Boolean = false,
+    statusMessage: String? = null,
+    errorMessage: String? = null,
+    onRetry: (() -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
     selectedScore: Double? = null,
     onScoreSave: ((Double?) -> Unit)? = null,
@@ -44,23 +48,48 @@ fun LibraryStatusDialog(
                     if (active) Icon(Icons.Default.CheckCircle, null, tint = Color(0xFFA99BFF), modifier = Modifier.size(18.dp))
                 }
             }
+            if (saving) {
+                Row(Modifier.fillMaxWidth().rykoGlass(13.dp, Color(0x332F6E9B), 0.35f).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color(0xFFA99BFF))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("SAVING TO ANILIST", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(statusMessage ?: "Waiting for AniList to confirm…", color = Color(0xFFAAA8B5), fontSize = 10.sp)
+                    }
+                }
+            } else if (errorMessage != null) {
+                Column(Modifier.fillMaxWidth().rykoGlass(13.dp, Color(0x44A33A45), 0.38f).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("ANILIST SAVE FAILED", color = Color(0xFFFFA6AE), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(errorMessage, color = Color(0xFFE5D9DC), fontSize = 11.sp, lineHeight = 16.sp)
+                    if (onRetry != null) TextButton(onClick = onRetry, modifier = Modifier.align(Alignment.End)) {
+                        Text("Retry save", color = Color(0xFFA99BFF), fontWeight = FontWeight.Bold)
+                    }
+                }
+            } else if (statusMessage != null) {
+                Row(Modifier.fillMaxWidth().rykoGlass(13.dp, Color(0x333B8D68), 0.35f).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF75D6A2), modifier = Modifier.size(18.dp))
+                    Text(statusMessage, color = Color(0xFFB8F0D0), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
             if (onScoreSave != null) {
                 Divider(color = Color(0x334A4656))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("YOUR ANILIST SCORE", color = Color(0xFFAAA8B5), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Text(if (score <= 0f) "Not rated" else "${score.toInt()}/100", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
-                Slider(value = score, onValueChange = { score = it }, valueRange = 0f..100f, steps = 99)
-                TextButton(onClick = { onScoreSave(score.takeIf { it > 0f }?.toDouble()) }, modifier = Modifier.fillMaxWidth()) {
+                Slider(value = score, onValueChange = { score = it }, valueRange = 0f..100f, steps = 99, enabled = !saving)
+                TextButton(onClick = { onScoreSave(score.takeIf { it > 0f }?.toDouble()) }, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
                     Text("Save rating", color = Color(0xFFA99BFF), fontWeight = FontWeight.Bold)
                 }
             }
-            if (onRemove != null) TextButton(onClick = onRemove, modifier = Modifier.fillMaxWidth()) {
+            if (onRemove != null) TextButton(onClick = onRemove, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.BookmarkRemove, null, tint = Color(0xFFFF9292), modifier = Modifier.size(17.dp))
                 Spacer(Modifier.width(7.dp))
                 Text("Remove from Library", color = Color(0xFFFF9292), fontSize = 12.sp)
             }
-            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Cancel", color = Color(0xFFAAA8B5)) }
+            TextButton(onClick = onDismiss, enabled = !saving, modifier = Modifier.align(Alignment.End)) { Text("Cancel", color = Color(0xFFAAA8B5)) }
         }
     }
 }
