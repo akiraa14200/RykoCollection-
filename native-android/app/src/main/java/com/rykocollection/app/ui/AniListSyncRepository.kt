@@ -336,7 +336,11 @@ class AniListSyncRepository(private val context: Context) {
                         )) {
                             AniListSyncDecision.NO_CHANGE -> Unit
                             AniListSyncDecision.IMPORT_REMOTE -> {
-                                LibraryStore.save(context, remoteEntry.toLibraryEntry(localType, scoreFormat, localEntry.savedAt))
+                                LibraryStore.save(context, remoteEntry.toLibraryEntry(localType, scoreFormat, localEntry.savedAt).copy(dirty = false))
+                                LibraryStore.awaitPendingWrites()
+                                LibraryDatabase.get(context).syncOutboxDao().completeForEntry(
+                                    "$localType:anilist:${remoteEntry.mediaId}"
+                                )
                                 imported++
                             }
                             AniListSyncDecision.UPLOAD_LOCAL -> {
@@ -398,7 +402,7 @@ class AniListSyncRepository(private val context: Context) {
             ?: throw IllegalStateException("AniList account could not be verified.")
     }
 
-    private fun markSyncedIfUnchanged(
+    private suspend fun markSyncedIfUnchanged(
         localType: String,
         snapshot: LibraryEntry,
         refreshed: AniSyncEntry,
@@ -411,8 +415,14 @@ class AniListSyncRepository(private val context: Context) {
         LibraryStore.save(
             context,
             refreshed.toLibraryEntry(localType, scoreFormat, snapshot.savedAt).copy(
-                localRevision = current.localRevision
+                localRevision = current.localRevision,
+                dirty = false,
+                deletedLocally = false
             )
+        )
+        LibraryStore.awaitPendingWrites()
+        LibraryDatabase.get(context).syncOutboxDao().completeForEntry(
+            "$localType:anilist:${snapshot.providerId}"
         )
         return true
     }
