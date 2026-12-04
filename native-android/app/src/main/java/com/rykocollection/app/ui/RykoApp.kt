@@ -237,7 +237,11 @@ fun RykoApp() {
                     entryId != null -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
                         Column(Modifier.fillMaxSize()) {
                             Spacer(Modifier.height(109.dp))
-                            EntryDetails(entryId, mangaMode, selectedEntryProvider) { selectedEntry = null; tab = MainTab.ACCOUNT }
+                            EntryDetails(entryId, mangaMode, selectedEntryProvider) {
+                                selectedEntry = null
+                                tab = MainTab.ACCOUNT
+                                if (!visitedTabs.contains(MainTab.ACCOUNT)) visitedTabs.add(MainTab.ACCOUNT)
+                            }
                         }
                     }
                     page == ExtraPage.TRENDING -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
