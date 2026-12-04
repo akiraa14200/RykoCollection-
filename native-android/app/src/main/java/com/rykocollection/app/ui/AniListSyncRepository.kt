@@ -371,8 +371,25 @@ class AniListSyncRepository(private val context: Context) {
         mediaId: Int
     ): AniSyncEntry {
         val query = """
-            query(${'
-
+            query(${'$'}userId: Int!, ${'$'}mediaId: Int!) {
+              MediaList(userId: ${'$'}userId, mediaId: ${'$'}mediaId) {
+                id mediaId status score advancedScores progress progressVolumes repeat private
+                hiddenFromStatusLists priority notes customLists updatedAt
+                startedAt { year month day } completedAt { year month day }
+                media {
+                  id type title { english romaji native }
+                  coverImage { large extraLarge } format episodes chapters genres
+                }
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject {
+            put("userId", userId)
+            put("mediaId", mediaId)
+        }
+        return request(client, token, query, variables).data?.MediaList
+            ?: throw IllegalStateException("AniList did not return the saved entry for media ${'$'}mediaId.")
+    }
     private suspend fun deleteEntry(client: HttpClient, token: String, entryId: Int) {
         val mutation = """
             mutation(${'$'}id: Int!) {
