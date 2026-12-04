@@ -35,6 +35,12 @@ object AppDataCache {
         }.getOrNull()
     }
 
+    /** Clears only public API responses; user library and sync data are untouched. */
+    suspend fun clearAll() {
+        memory.clear()
+        dao?.clearAll()
+    }
+
     fun key(namespace: String, vararg parts: String): String {
         val raw = (listOf(namespace) + parts).joinToString("|")
         val digest = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
