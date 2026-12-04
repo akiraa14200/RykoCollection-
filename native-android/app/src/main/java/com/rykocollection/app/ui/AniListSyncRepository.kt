@@ -50,6 +50,12 @@ private const val ANI_GRAPHQL = "https://graphql.anilist.co"
 )
 @Serializable private data class AniSyncSavedEntry(val id: Int = 0, val updatedAt: Long = 0)
 @Serializable private data class AniSyncDeleted(val deleted: Boolean = false)
+data class AniListSaveConfirmation(
+    val entry: LibraryEntry,
+    val accountName: String,
+    val anilistEntryId: Int,
+    val updatedAt: Long
+)
 data class AniListSyncResult(
     val imported: Int,
     val uploaded: Int,
@@ -58,6 +64,7 @@ data class AniListSyncResult(
 )
 @Serializable private data class AniSyncViewer(
     val id: Int,
+    val name: String? = null,
     val mediaListOptions: AniSyncListOptions? = null
 )
 @Serializable private data class AniSyncListOptions(
@@ -349,6 +356,7 @@ class AniListSyncRepository(private val context: Context) {
             query {
               Viewer {
                 id
+                name
                 mediaListOptions {
                   scoreFormat
                   animeList { advancedScoring customLists }
