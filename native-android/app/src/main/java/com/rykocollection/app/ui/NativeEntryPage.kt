@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,6 +32,7 @@ private val EBg=Color(0xFF080808)
 private val ESurface=Color(0xB31B1B1F)
 private val EAccent=Color(0xFFA99BFF)
 private val EMuted=Color(0xFFAAA8B5)
+private val EntryFont = FontFamily.SansSerif
 
 @Composable
 fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onSignIn:()->Unit = {}) {
@@ -119,6 +121,12 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
         }
         return
     }
+    val libraryType = if (mangaMode) "Manga" else "Anime"
+    val libraryRevision = LibraryStore.revision.intValue
+    val currentLibraryEntry = LibraryStore.entries(context, libraryType).firstOrNull {
+        it.provider.equals("AniList", true) && it.providerId == item.id.toString()
+    }
+
     Column(Modifier.fillMaxSize().background(Color.Black)) {
         EntryHero(item, mangaMode, providerName, saved = isSaved, hasOpinion = hasOpinion, onReadWatch = {
             val choices = officialPlatformLinks(item, mangaMode)
@@ -145,6 +153,26 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                 putExtra(Intent.EXTRA_TEXT, (when (providerName) { "Jikan" -> "https://myanimelist.net/"; "Kitsu" -> "https://kitsu.io/"; else -> "https://anilist.co/" }) + (if (mangaMode) "manga" else "anime") + "/${item.id}")
             }
             context.startActivity(Intent.createChooser(share,"Share entry"))
+        }
+        if (isSaved && currentLibraryEntry != null) {
+            EntryProgressCounter(
+                progress = currentLibraryEntry.progress,
+                total = currentLibraryEntry.total,
+                manga = mangaMode,
+                saving = savingToAniList,
+                onChange = { delta ->
+                    val latest = LibraryStore.entries(context, libraryType).firstOrNull {
+                        it.provider.equals("AniList", true) && it.providerId == item.id.toString()
+                    } ?: currentLibraryEntry
+                    val nextProgress = (latest.progress + delta).coerceAtLeast(0)
+                        .let { if (latest.total > 0) it.coerceAtMost(latest.total) else it }
+                    if (nextProgress != latest.progress && !savingToAniList) {
+                        val updated = latest.copy(progress = nextProgress, updatedAt = System.currentTimeMillis())
+                        LibraryStore.update(context, updated)
+                        submitAniListSave(updated)
+                    }
+                }
+            )
         }
         TabRow(selectedTabIndex=tab,modifier=Modifier.padding(horizontal=10.dp).rykoGlass(18.dp, Color(0xD91B1B1F), 0.34f),containerColor=Color.Transparent,contentColor=EAccent) {
             listOf("Overview","Characters","Details",if(mangaMode) "Chapters" else "Episodes").forEachIndexed { i,label ->
@@ -419,6 +447,48 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
 }
 
 @Composable
+private fun EntryProgressCounter(
+    progress: Int,
+    total: Int,
+    manga: Boolean,
+    saving: Boolean,
+    onChange: (Int) -> Unit
+) {
+    val fraction = if (total > 0) (progress.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            if (manga) "CHAPTERS" else "EPISODES",
+            color = EMuted,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp,
+            modifier = Modifier.weight(1f)
+        )
+        IconButton(onClick = { onChange(-1) }, enabled = !saving && progress > 0, modifier = Modifier.size(30.dp)) {
+            Icon(Icons.Default.Remove, contentDescription = "Decrease progress", tint = if (!saving && progress > 0) EAccent else EMuted, modifier = Modifier.size(17.dp))
+        }
+        Text(
+            if (total > 0) "$progress / $total" else "$progress / —",
+            color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = EntryFont, maxLines = 1
+        )
+        IconButton(onClick = { onChange(1) }, enabled = !saving && (total <= 0 || progress < total), modifier = Modifier.size(30.dp)) {
+            Icon(Icons.Default.Add, contentDescription = "Increase progress", tint = if (!saving && (total <= 0 || progress < total)) EAccent else EMuted, modifier = Modifier.size(17.dp))
+        }
+        if (saving) CircularProgressIndicator(Modifier.size(13.dp), color = EAccent, strokeWidth = 1.5.dp)
+    }
+    if (total > 0) {
+        Box(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 8.dp)
+            .height(2.dp).clip(RoundedCornerShape(50)).background(Color(0xFF33313B))) {
+            Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(EAccent))
+        }
+    }
+}
+
+@Composable
 private fun EntryHero(m:AniListDetail,manga:Boolean,providerName:String,saved:Boolean,hasOpinion:Boolean,onReadWatch:()->Unit,onSave:()->Unit,onOpinion:()->Unit,onShare:()->Unit) {
     Box(Modifier.fillMaxWidth().height(276.dp).background(ESurface)){
         AsyncImage(m.bannerImage ?: m.coverImage?.imageUrl,m.title.display,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
@@ -428,10 +498,10 @@ private fun EntryHero(m:AniListDetail,manga:Boolean,providerName:String,saved:Bo
             AsyncImage(m.coverImage?.imageUrl,m.title.display,Modifier.width(105.dp).height(148.dp).clip(RoundedCornerShape(12.dp)),contentScale=ContentScale.Crop)
             Column(Modifier.weight(1f).padding(start=12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
                 Text("${m.format ?: if(manga) "MANGA" else "ANIME"} · ${m.seasonYear ?: m.startDate?.year ?: "YEAR N/A"}",color=EAccent,fontSize=9.sp,fontWeight=FontWeight.Bold)
-                Text(m.title.display,color=Color.White,fontSize=19.sp,fontWeight=FontWeight.ExtraBold,maxLines=3,overflow=TextOverflow.Ellipsis,lineHeight=22.sp)
-                m.title.native?.takeIf{it.isNotBlank() && it!=m.title.display}?.let{Text(it,color=Color.LightGray,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)}
-                Text(listOfNotNull(m.averageScore?.let{"★ ${it/10.0}/10"},m.status?.replace('_',' '),m.popularity?.let{"Popularity $it"}).joinToString(" · "),color=Color.White,fontSize=9.sp,maxLines=2)
-                Text(m.genres.take(3).joinToString(" • "),color=Color(0xFFD6D6D6),fontSize=9.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                Text(m.title.display,color=Color.White,fontSize=25.sp,fontWeight=FontWeight.ExtraBold,fontFamily=EntryFont,maxLines=3,overflow=TextOverflow.Ellipsis,lineHeight=29.sp)
+                m.title.native?.takeIf{it.isNotBlank() && it!=m.title.display}?.let{Text(it,color=EMuted,fontSize=12.sp,fontFamily=EntryFont,maxLines=1,overflow=TextOverflow.Ellipsis)}
+                Text(listOfNotNull(m.averageScore?.let{"★ ${it/10.0}/10"},m.status?.replace('_',' '),m.popularity?.let{"Popularity $it"}).joinToString(" · "),color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Medium,maxLines=2)
+                Text(m.genres.take(3).joinToString(" • "),color=EMuted,fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                 Row(verticalAlignment=Alignment.CenterVertically){
                     IconButton(onClick=onSave,modifier=Modifier.size(34.dp)){Icon(if(saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, if(saved) "In Library" else "Add to Library",tint=if(saved) EAccent else Color.White)}
                     if (providerName == "AniList") { IconButton(onClick=onOpinion,modifier=Modifier.size(34.dp)){Icon(if(hasOpinion) Icons.Default.Favorite else Icons.Default.FavoriteBorder,if(hasOpinion) "Opinion saved" else "Share your opinion",tint=if(hasOpinion) Color(0xFFFF405D) else Color(0xFFFF7C9C))} }
@@ -461,11 +531,11 @@ private fun ColumnScope.EntryOverview(m:AniListDetail,manga:Boolean,providerName
     val context=LocalContext.current
     LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(start=16.dp, top=16.dp, end=16.dp, bottom=144.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
         item {
-            Text("STORY",color=EAccent,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.4.sp)
-            Text(clean(m.description).ifBlank{"No synopsis has been provided by $providerName."},color=Color(0xFFE0E0E0),fontSize=13.sp,lineHeight=20.sp,modifier=Modifier.fillMaxWidth().rykoGlass(16.dp, Color(0xD91B1B1F), 0.20f).padding(14.dp).padding(top=7.dp))
+            Text("STORY",color=EAccent,fontSize=12.sp,fontWeight=FontWeight.Bold,letterSpacing=1.5.sp)
+            Text(clean(m.description).ifBlank{"No synopsis has been provided by $providerName."},color=Color(0xFFE0E0E0),fontSize=15.5.sp,lineHeight=23.sp,fontFamily=EntryFont,modifier=Modifier.fillMaxWidth().rykoGlass(16.dp, Color(0xD91B1B1F), 0.20f).padding(14.dp).padding(top=7.dp))
         }
         item {
-            Text("OFFICIAL TRAILER",color=EAccent,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.4.sp)
+            Text("OFFICIAL TRAILER",color=EAccent,fontSize=12.sp,fontWeight=FontWeight.Bold,letterSpacing=1.5.sp)
             val t=m.trailer
             if(!t?.id.isNullOrBlank() && t?.site.equals("youtube",true)){
                 Box(Modifier.fillMaxWidth().padding(top=8.dp).height(194.dp).rykoGlass(16.dp, Color(0xD91B1B1F), 0.24f).clickable{
