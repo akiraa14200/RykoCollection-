@@ -5,6 +5,8 @@
         android:hardwareAccelerated="true"
         android:allowBackup="false"
         android:label="RykoCollection"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="false">
         <activity
