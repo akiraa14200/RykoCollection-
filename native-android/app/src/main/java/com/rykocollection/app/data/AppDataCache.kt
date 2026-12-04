@@ -17,6 +17,7 @@ object AppDataCache {
 
     private const val MAX_MEMORY_ENTRIES = 180
     private const val MAX_DISK_ENTRIES = 420
+    private const val MAX_DISK_BYTES = 24L * 1024 * 1024
     private const val MAX_STALE_AGE_MS = 30L * 24 * 60 * 60 * 1000
 
     private val memory = ConcurrentHashMap<String, Entry>()
@@ -34,12 +35,13 @@ object AppDataCache {
     fun key(namespace: String, vararg parts: String): String {
         val raw = (listOf(namespace) + parts).joinToString("|")
         val digest = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
-        return namespace + ":" + digest.joinToString("") { "%02x".format(it) }
+        return namespace + ":" + digest.joinToString("") { "%02x".format(it.toInt() and 0xff) }
     }
 
     suspend fun getOrFetch(
         key: String,
         ttlMillis: Long,
+        maxStaleAgeMillis: Long = MAX_STALE_AGE_MS,
         fetch: suspend () -> String
     ): String {
         val initial = read(key)
@@ -57,8 +59,8 @@ object AppDataCache {
                     freshPayload
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (error: Throwable) {
-                    if (cached != null && System.currentTimeMillis() - cached.savedAt <= MAX_STALE_AGE_MS) {
+                } catch (error: Exception) {
+                    if (cached != null && System.currentTimeMillis() - cached.savedAt <= maxStaleAgeMillis) {
                         cached.payload
                     } else {
                         throw error
@@ -98,6 +100,12 @@ object AppDataCache {
             val count = cacheDao.count()
             if (count > MAX_DISK_ENTRIES) {
                 cacheDao.deleteOldest(count - MAX_DISK_ENTRIES + 20)
+            }
+            var totalBytes = cacheDao.totalBytes()
+            while (totalBytes > MAX_DISK_BYTES && cacheDao.count() > 10) {
+                val currentCount = cacheDao.count()
+                cacheDao.deleteOldest((currentCount / 8).coerceAtLeast(1))
+                totalBytes = cacheDao.totalBytes()
             }
         }
     }
