@@ -216,7 +216,9 @@ class AniListSyncRepository(private val context: Context) {
         dao.complete(conflict.id)
         return true
     }
-    suspend fun importMyList(): Int = operationMutex.withLock { importMyListLocked() }
+    // Keep the legacy caller name, but route all pulls through the same
+    // bidirectional merge engine so a refresh can never overwrite dirty fields.
+    suspend fun importMyList(): Int = operationMutex.withLock { syncMyListLocked().imported }
 
     private suspend fun importMyListLocked(): Int {
         val token = AniListAuthStore.token(context)
