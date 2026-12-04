@@ -43,6 +43,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
     val storeRevision = LibraryStore.revision.intValue
     var aniListImportNotice by remember { mutableStateOf<String?>(null) }
     var undoProgressEntry by remember { mutableStateOf<LibraryEntry?>(null) }
+    var pendingOutboxCount by remember { mutableIntStateOf(0) }
 
     // Also import when the user opens Library, so list hydration does not depend
     // on visiting the account dashboard after OAuth returns.
@@ -77,6 +78,12 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var reorderMode by remember { mutableStateOf(false) }
     var refreshKey by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(refreshKey, storeRevision) {
+        pendingOutboxCount = runCatching { LibraryStore.pendingOutboxCount(context) }
+            .getOrDefault(pendingOutboxCount)
+    }
+
     fun persistEntry(entry: LibraryEntry) {
         if (!entry.provider.equals("AniList", ignoreCase = true)) {
             aniListImportNotice = "Only AniList catalogue entries can be queued for AniList sync."
@@ -173,6 +180,27 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
                         },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                     ) { Text("Undo", color = LibraryAccent, fontSize = 11.sp) }
+                }
+            }
+        }
+        if (pendingOutboxCount > 0 || AniListAuthStore.token(context).isNullOrBlank()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    if (AniListAuthStore.token(context).isNullOrBlank())
+                        "Offline · $pendingOutboxCount changes waiting"
+                    else "$pendingOutboxCount changes waiting for AniList",
+                    color = if (pendingOutboxCount > 0) Color(0xFFFFC36B) else LibraryMuted,
+                    fontSize = 10.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                if (!AniListAuthStore.token(context).isNullOrBlank() && pendingOutboxCount > 0) {
+                    TextButton(
+                        onClick = { AniListSyncScheduler.syncSoon(context) },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                    ) { Text("Sync now", color = LibraryAccent, fontSize = 10.sp) }
                 }
             }
         }
