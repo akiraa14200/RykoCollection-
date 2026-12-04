@@ -741,8 +741,7 @@ private fun EntryEpisodeChapterSection(media: AniListDetail, mangaMode: Boolean)
                 }
             }
         }
-        items(rows.size) { index ->
-            val row = rows[index]
+        items(rows, key = { row -> "chapter-${row.number}-${row.language}-${row.date}-${row.title}" }, contentType = { "chapter-row" }) { row ->
             Row(
                 Modifier.fillMaxWidth().rykoGlass(12.dp).padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically
