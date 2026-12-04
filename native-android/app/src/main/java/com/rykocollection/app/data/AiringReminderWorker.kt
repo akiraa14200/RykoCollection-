@@ -88,6 +88,13 @@ object AiringReminderScheduler {
         prefs.edit().putStringSet(REMINDERS, emptySet()).apply()
     }
 
+    fun markCompleted(context: Context, mediaId: Int, episode: Int) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val keys = prefs.getStringSet(REMINDERS, emptySet()).orEmpty().toMutableSet()
+        keys.remove(reminderKey(mediaId, episode))
+        prefs.edit().putStringSet(REMINDERS, keys).apply()
+    }
+
     fun key(airing: AniListAiring) = reminderKey(airing.media.id, airing.episode)
 
     internal fun channelId() = CHANNEL_ID
@@ -165,8 +172,10 @@ class AiringReminderWorker(
             NotificationCenterStore.addAiring(applicationContext, title, episode, mediaId)
             NotificationManagerCompat.from(applicationContext)
                 .notify((mediaId * 31 + episode).hashCode(), notification)
+            AiringReminderScheduler.markCompleted(applicationContext, mediaId, episode)
             Result.success()
         } catch (_: SecurityException) {
+            AiringReminderScheduler.markCompleted(applicationContext, mediaId, episode)
             Result.success()
         }
     }
