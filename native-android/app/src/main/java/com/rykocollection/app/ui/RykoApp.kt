@@ -483,18 +483,16 @@ private fun NativeHome(
     var videos by remember(mangaMode, catalogueProvider) { mutableStateOf<List<AniListMedia>>(emptyList()) }
     var loading by remember(mangaMode, catalogueProvider) { mutableStateOf(true) }
     var error by remember(mangaMode, catalogueProvider) { mutableStateOf<String?>(null) }
-    var selectedGenre by remember(mangaMode) { mutableStateOf("All") }
     var shownCounts by remember(mangaMode, catalogueProvider) { mutableStateOf(emptyMap<String, Int>()) }
     var refreshKey by remember(mangaMode, catalogueProvider) { mutableStateOf(0) }
     val context = LocalContext.current
-    val categories = listOf("Trending", "Weekly Releases", "New Releases", "Popular", "Upcoming")
+    val categories = listOf("Trending", "Popular", "Weekly Releases", "New Releases", "Upcoming")
     var airingSchedule by remember(mangaMode, catalogueProvider) { mutableStateOf<List<AniListAiring>>(emptyList()) }
     var airingLoading by remember(mangaMode, catalogueProvider) { mutableStateOf(false) }
     var airingError by remember(mangaMode, catalogueProvider) { mutableStateOf<String?>(null) }
     var airingLoadedAt by remember(mangaMode, catalogueProvider) { mutableStateOf(0L) }
     var followedMediaIds by remember(context) { mutableStateOf(AiringFollowStore.followedIds(context)) }
     var reminderKeys by remember(context) { mutableStateOf(AiringReminderScheduler.scheduledKeys(context)) }
-    val genres = listOf("All", "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Mystery", "Psychological", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural")
 
     LaunchedEffect(isActive, mangaMode, catalogueProvider, airingLoadedAt) {
         if (!isActive || mangaMode || catalogueProvider != CatalogueProvider.ANILIST) return@LaunchedEffect
@@ -626,15 +624,6 @@ private fun NativeHome(
         }
     }
 
-    val filteredCategories = remember(categoryLists, selectedGenre) {
-        categories.associateWith { category ->
-            val source = categoryLists[category].orEmpty()
-            if (selectedGenre == "All") source else source.filter { media ->
-                media.genres.any { it.equals(selectedGenre, true) }
-            }
-        }
-    }
-
     // Observe Room-backed Library changes so Home reflects progress edits immediately.
     val libraryRevision = LibraryStore.revision.intValue
     val continueEntries = remember(libraryRevision, mangaMode) {
@@ -645,10 +634,9 @@ private fun NativeHome(
             .sortedByDescending { it.lastReadAt ?: it.updatedAt }
             .take(10)
     }
-    val topTen = remember(categoryLists, selectedGenre) {
+    val topTen = remember(categoryLists) {
         categoryLists["Top Rated"].orEmpty().asSequence()
             .filter { (it.averageScore ?: 0) > 0 }
-            .filter { selectedGenre == "All" || it.genres.any { genre -> genre.equals(selectedGenre, true) } }
             .take(10).toList()
     }
     val slides = featured.take(5)
@@ -759,48 +747,6 @@ private fun NativeHome(
             }
         }
 
-        item(key = "home_top_ten", contentType = "home-top-ten") {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                HomeSectionTitle("Top 10", "ANILIST COMMUNITY SCORES")
-                if (topTen.isEmpty()) {
-                    Text(
-                        if (loading) "Loading AniList rankings…" else "Rankings are unavailable right now.",
-                        color = Color(0xFF9DAAB5), fontSize = 12.sp,
-                        modifier = Modifier.padding(horizontal = 18.dp)
-                    )
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        topTen.forEachIndexed { index, media ->
-                            HomeRankingRow(index + 1, media) {
-                                onEntry(media.id, "AniList")
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        item(key = "home_genre_filter", contentType = "home-genre-filter") {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Filter by genre", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        Text("Apply a genre across every category", color = Color(0xFF9DAAB5), fontSize = 10.sp)
-                    }
-                    if (selectedGenre != "All") TextButton(onClick = { selectedGenre = "All"; shownCounts = shownCounts.mapValues { 6 } }) { Text("Clear", color = Color(0xFFA99BFF), fontSize = 11.sp) }
-                }
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    items(genres, key = { it }, contentType = { "genre-chip" }) { genre ->
-                        FilterChip(selected = selectedGenre == genre, onClick = { selectedGenre = genre; shownCounts = shownCounts.mapValues { 6 } },
-                            label = { Text(genre, fontSize = 10.sp) },
-                            colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Color(0xFFA99BFF), selectedLabelColor = Color(0xFF0C1516),
-                                containerColor = Color(0xFF172027), labelColor = Color(0xFFD9E2E6)))
-                    }
-                }
-            }
-        }
-
         item(key = "home_weekly_airing_schedule", contentType = "home-airing-schedule") {
             AiringScheduleSection(
                 schedule = airingSchedule,
@@ -828,7 +774,7 @@ private fun NativeHome(
         }
 
         categories.filterNot { it == "Weekly Releases" }.forEach { category ->
-            val genreItems = filteredCategories[category].orEmpty()
+            val genreItems = categoryLists[category].orEmpty()
             val shown = genreItems.take(shownCounts[category] ?: 6)
             item(key = "section_${category}_header", contentType = "home-section-header") {
                 Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
@@ -900,9 +846,30 @@ private fun NativeHome(
                     }
                 } else {
                     item(key = "section_${category}_empty", contentType = "home-empty-state") {
-                        Text("No titles are available in this category for the selected genre.",
+                        Text("No titles are available in this category.",
                             color = Color(0xFF9DAAB5), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 18.dp).fillMaxWidth()
                                 .background(Color(0xFF172027), RoundedCornerShape(16.dp)).padding(16.dp))
+                    }
+                }
+            }
+        }
+
+        item(key = "home_top_ten", contentType = "home-top-ten") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                HomeSectionTitle("Top 10", "ANILIST COMMUNITY SCORES")
+                if (topTen.isEmpty()) {
+                    Text(
+                        if (loading) "Loading AniList rankings…" else "Rankings are unavailable right now.",
+                        color = Color(0xFF9DAAB5), fontSize = 12.sp,
+                        modifier = Modifier.padding(horizontal = 18.dp)
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        topTen.forEachIndexed { index, media ->
+                            HomeRankingRow(index + 1, media) {
+                                onEntry(media.id, "AniList")
+                            }
+                        }
                     }
                 }
             }
