@@ -92,7 +92,12 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, onOpenEnt
         else -> listOf("All", "Videos", "Shorts")
     }
     val allEntries = remember(refreshKey, selectedType, refreshToken, storeRevision) {
-        if (mediaType == "Videos") emptyList() else LibraryStore.entries(context, mediaType).filter { it.provider.equals("AniList", ignoreCase = true) }
+        if (mediaType == "Videos" || AniListAuthStore.token(context).isNullOrBlank()) {
+            emptyList()
+        } else {
+            // Room is a cache for the connected AniList account, not a separate local list.
+            LibraryStore.entries(context, mediaType).filter { it.provider.equals("AniList", ignoreCase = true) }
+        }
     }
     val counts = remember(allEntries) { allEntries.groupingBy(LibraryEntry::status).eachCount() }
     val hasCustomOrder = mediaType != "Videos" && LibraryStore.hasCustomOrder(context, mediaType)
