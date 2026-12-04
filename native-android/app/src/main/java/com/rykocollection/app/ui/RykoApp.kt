@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Search
@@ -159,11 +160,11 @@ private object HomeMemoryCache {
         snapshots[key] = HomeSnapshot(categories, featured, System.currentTimeMillis())
     }
 }
-private enum class ExtraPage(val label: String) { TRENDING("Ryko Top Trending"), NEWS("Newsroom"), SETTINGS("Settings") }
+private enum class ExtraPage(val label: String) { TRENDING("Ryko Top Trending"), NEWS("Newsroom"), SETTINGS("Settings"), NOTIFICATIONS("Notifications") }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RykoApp() {
+fun RykoApp(initialMediaId: Int? = null, onNotificationHandled: () -> Unit = {}) {
     val context = LocalContext.current
     val visitedTabs = remember { androidx.compose.runtime.mutableStateListOf(MainTab.HOME) }
     var tab by remember { mutableStateOf(MainTab.HOME) }
@@ -175,6 +176,15 @@ fun RykoApp() {
     var selectedEntryProvider by remember { mutableStateOf("AniList") }
     var showExitDialog by remember { mutableStateOf(false) }
     var libraryRefreshToken by remember { mutableStateOf(0) }
+
+    LaunchedEffect(initialMediaId) {
+        if (initialMediaId != null && initialMediaId > 0) {
+            selectedEntry = initialMediaId
+            extraPage = null
+            selectedEntryProvider = "AniList"
+            onNotificationHandled()
+        }
+    }
 
     val homeActive = tab == MainTab.HOME && selectedEntry == null && extraPage == null
     val browseActive = tab == MainTab.BROWSE && selectedEntry == null && extraPage == null
@@ -271,6 +281,16 @@ fun RykoApp() {
                     page == ExtraPage.SETTINGS -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
                         Column(Modifier.fillMaxSize()) { Spacer(Modifier.height(109.dp)); CatalogueSettingsPage(onProviderChanged = { catalogueProvider = it }) }
                     }
+                    page == ExtraPage.NOTIFICATIONS -> Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
+                        Column(Modifier.fillMaxSize()) {
+                            Spacer(Modifier.height(109.dp))
+                            NotificationCenterPage(onOpenAnime = { id ->
+                                selectedEntryProvider = "AniList"
+                                selectedEntry = id
+                                extraPage = null
+                            })
+                        }
+                    }
                     else -> Unit
                 }
             }
@@ -295,11 +315,14 @@ fun RykoApp() {
                                 Text("Library", color = Color(0xFFF7F7FB), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             } else {
                                 Box(Modifier.size(29.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFFA99BFF)), contentAlignment = Alignment.Center) {
-                                    Text("R", color = Color(0xFF101010), fontWeight = FontWeight.Black)
+                                    Text("リ", color = Color(0xFF171426), fontWeight = FontWeight.Black, fontSize = 18.sp)
                                 }
                                 Spacer(Modifier.width(9.dp))
                                 Text("RYKOCOLLECTION", color = Color(0xFFF7F7FB), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.7.sp)
                             }
+                        }
+                        IconButton(onClick = { selectedEntry = null; extraPage = ExtraPage.NOTIFICATIONS }) {
+                            Icon(Icons.Default.Notifications, contentDescription = "Notifications", tint = Color.White)
                         }
                         if (tab != MainTab.LIBRARY) {
                             IconButton(onClick = { selectedEntry = null; tab = MainTab.BROWSE; extraPage = null }) {
@@ -312,6 +335,7 @@ fun RykoApp() {
                                 DropdownMenuItem(text = { Text(if (mangaMode) "Switch to Anime" else "Switch to Manga") }, onClick = { mangaMode = !mangaMode; menuOpen = false; selectedEntry = null })
                                 DropdownMenuItem(text = { Text("Ryko Top Trending") }, onClick = { extraPage = ExtraPage.TRENDING; selectedEntry = null; menuOpen = false })
                                 DropdownMenuItem(text = { Text("Newsroom") }, onClick = { extraPage = ExtraPage.NEWS; selectedEntry = null; menuOpen = false })
+                                DropdownMenuItem(text = { Text("Notifications") }, onClick = { extraPage = ExtraPage.NOTIFICATIONS; selectedEntry = null; menuOpen = false })
                                 DropdownMenuItem(text = { Text("Settings") }, onClick = { extraPage = ExtraPage.SETTINGS; selectedEntry = null; menuOpen = false })
                             }
                         }
