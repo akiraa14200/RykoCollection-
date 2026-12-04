@@ -11,22 +11,25 @@ internal data class LibraryMergeResult(
 internal object LibraryConflictResolver {
     fun merge(local: LibraryEntry, remote: LibraryEntry): LibraryMergeResult {
         val progress = maxOf(local.progress, remote.progress)
+        val localFields = local.dirtyFields
         val status = if (
             local.status in setOf("Plan to Read", "Plan to Watch") &&
             remote.status == "Completed"
-        ) remote.status else local.status
+        ) remote.status else if ("status" in localFields) local.status else remote.status
 
-        val scoreConflict = local.score != remote.score
-        val score = if (scoreConflict) local.score else remote.score ?: local.score
+        val scoreConflict = "score" in localFields && local.score != remote.score
+        val score = if ("score" in localFields) local.score else remote.score
         val localNotes = local.notes.orEmpty()
         val remoteNotes = remote.notes.orEmpty()
-        val notes = when {
-            localNotes.length > remoteNotes.length -> local.notes
-            remoteNotes.length > localNotes.length -> remote.notes
-            localNotes.isNotBlank() -> local.notes
-            else -> remote.notes
-        }
-        val notesMerged = localNotes != remoteNotes
+        val notesMerged = "notes" in localFields && localNotes != remoteNotes
+        val notes = if ("notes" in localFields) {
+            when {
+                localNotes.length > remoteNotes.length -> local.notes
+                remoteNotes.length > localNotes.length -> remote.notes
+                localNotes.isNotBlank() -> local.notes
+                else -> remote.notes
+            }
+        } else remote.notes
         val customLists = (local.customLists.keys + remote.customLists.keys).associateWith { key ->
             local.customLists[key] == true || remote.customLists[key] == true
         }.filterValues { it }
@@ -38,23 +41,38 @@ internal object LibraryConflictResolver {
             notes = notes,
             customLists = customLists,
             progressVolumes = maxOf(local.progressVolumes, remote.progressVolumes),
-            repeatCount = maxOf(local.repeatCount, remote.repeatCount),
+            repeatCount = if ("repeatCount" in localFields) maxOf(local.repeatCount, remote.repeatCount) else remote.repeatCount,
+            isPrivate = if ("isPrivate" in localFields) local.isPrivate else remote.isPrivate,
+            hiddenFromStatusLists = if ("hiddenFromStatusLists" in localFields) local.hiddenFromStatusLists else remote.hiddenFromStatusLists,
+            priority = if ("priority" in localFields) local.priority else remote.priority,
+            startedAtYear = local.startedAtYear ?: remote.startedAtYear,
+            startedAtMonth = local.startedAtMonth ?: remote.startedAtMonth,
+            startedAtDay = local.startedAtDay ?: remote.startedAtDay,
+            completedAtYear = if (status == "Completed") local.completedAtYear ?: remote.completedAtYear else remote.completedAtYear,
+            completedAtMonth = if (status == "Completed") local.completedAtMonth ?: remote.completedAtMonth else remote.completedAtMonth,
+            completedAtDay = if (status == "Completed") local.completedAtDay ?: remote.completedAtDay else remote.completedAtDay,
             remoteUpdatedAt = remote.remoteUpdatedAt,
             lastSyncedAt = remote.lastSyncedAt,
             lastReadAt = listOfNotNull(local.lastReadAt, remote.lastReadAt).maxOrNull()
         )
-        val shouldPush = merged.progress != remote.progress ||
-            merged.status != remote.status ||
-            merged.score != remote.score ||
-            merged.notes != remote.notes ||
-            merged.customLists != remote.customLists ||
-            merged.progressVolumes != remote.progressVolumes ||
-            merged.repeatCount != remote.repeatCount ||
-            merged.isPrivate != remote.isPrivate ||
-            merged.hiddenFromStatusLists != remote.hiddenFromStatusLists
+        val pushFields = buildSet {
+            if (merged.progress != remote.progress) add("progress")
+            if (merged.status != remote.status) add("status")
+            if (merged.score != remote.score) add("score")
+            if (merged.notes != remote.notes) add("notes")
+            if (merged.customLists != remote.customLists) add("customLists")
+            if (merged.progressVolumes != remote.progressVolumes) add("progressVolumes")
+            if (merged.repeatCount != remote.repeatCount) add("repeatCount")
+            if (merged.isPrivate != remote.isPrivate) add("isPrivate")
+            if (merged.hiddenFromStatusLists != remote.hiddenFromStatusLists) add("hiddenFromStatusLists")
+            if (merged.priority != remote.priority) add("priority")
+            if (merged.startedAtYear != remote.startedAtYear || merged.startedAtMonth != remote.startedAtMonth || merged.startedAtDay != remote.startedAtDay) add("startedAt")
+            if (merged.completedAtYear != remote.completedAtYear || merged.completedAtMonth != remote.completedAtMonth || merged.completedAtDay != remote.completedAtDay) add("completedAt")
+        }
+        val shouldPush = pushFields.isNotEmpty()
 
         return LibraryMergeResult(
-            entry = merged.copy(dirty = shouldPush),
+            entry = merged.copy(dirty = shouldPush, dirtyFields = pushFields),
             shouldPush = shouldPush,
             scoreConflict = scoreConflict,
             notesMerged = notesMerged
