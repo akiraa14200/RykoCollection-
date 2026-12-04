@@ -59,7 +59,8 @@ data class LibraryEntryEntity(
     @ColumnInfo(defaultValue = "0") val lastSyncedAt: Long = 0L,
     @ColumnInfo(defaultValue = "0") val dirty: Boolean = false,
     @ColumnInfo(defaultValue = "0") val deletedLocally: Boolean = false,
-    val lastReadAt: Long? = null
+    val lastReadAt: Long? = null,
+    @ColumnInfo(defaultValue = "'[]'") val dirtyFieldsJson: String = "[]"
 )
 
 @Dao
@@ -162,7 +163,7 @@ interface AniListSyncConflictDao {
 }
 @Database(
     entities = [LibraryEntryEntity::class, AniListDeletionEntity::class, AniListSyncConflictEntity::class, SyncOperationEntity::class],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class LibraryDatabase : RoomDatabase() {
@@ -218,6 +219,12 @@ abstract class LibraryDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE library_entries ADD COLUMN dirtyFieldsJson TEXT NOT NULL DEFAULT '[]'")
+            }
+        }
+
         @Volatile private var INSTANCE: LibraryDatabase? = null
 
         fun get(context: Context): LibraryDatabase =
@@ -226,7 +233,7 @@ abstract class LibraryDatabase : RoomDatabase() {
                     context.applicationContext,
                     LibraryDatabase::class.java,
                     "ryko_library.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { INSTANCE = it }
             }
     }
 }
