@@ -81,6 +81,7 @@ fun NotificationCenterPage(onOpenAnime: (Int) -> Unit) {
                         onCheckedChange = {
                             airingEnabled = it
                             NotificationCenterStore.setAiringEnabled(context, it)
+                            if (!it) AiringReminderScheduler.cancelAll(context)
                         }
                     )
                 }
