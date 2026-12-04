@@ -73,9 +73,14 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -87,6 +92,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
@@ -148,7 +156,7 @@ private data class HomeSnapshot(
 
 private object HomeMemoryCache {
     private val snapshots = mutableMapOf<String, HomeSnapshot>()
-    private const val MAX_AGE_MS = 10 * 60 * 1000L
+    private const val MAX_AGE_MS = 24 * 60 * 60 * 1000L
 
     @Synchronized
     fun get(key: String): HomeSnapshot? {
@@ -490,6 +498,7 @@ private fun NativeHome(
     var featured by remember(mangaMode, catalogueProvider) { mutableStateOf<List<AniListMedia>>(emptyList()) }
     var videos by remember(mangaMode, catalogueProvider) { mutableStateOf<List<AniListMedia>>(emptyList()) }
     var loading by remember(mangaMode, catalogueProvider) { mutableStateOf(true) }
+    var secondaryLoading by remember(mangaMode, catalogueProvider) { mutableStateOf(true) }
     var error by remember(mangaMode, catalogueProvider) { mutableStateOf<String?>(null) }
     var shownCounts by remember(mangaMode, catalogueProvider) { mutableStateOf(emptyMap<String, Int>()) }
     var refreshKey by remember(mangaMode, catalogueProvider) { mutableStateOf(0) }
@@ -540,33 +549,62 @@ private fun NativeHome(
     LaunchedEffect(mangaMode, catalogueProvider, refreshKey, refreshToken) {
         val cached = HomeMemoryCache.get(homeCacheKey)
         if (cached != null) {
+            // Stale-while-revalidate: keep the last page visible while refreshing.
             categoryLists = cached.categories
             featured = cached.featured
             shownCounts = categories.associateWith { 6 }
             loading = false
-            error = null
-            return@LaunchedEffect
+            secondaryLoading = false
+        } else {
+            categoryLists = emptyMap()
+            featured = emptyList()
+            loading = true
+            secondaryLoading = true
         }
-
-        loading = true
         error = null
-        // AniList Home is fetched in one aliased GraphQL request. Other providers
-        // need only two catalogue requests; the remaining sections are derived locally.
+
+        // First request is intentionally small: paint the visible rows and metadata first.
         val catalogue = if (catalogueProvider == CatalogueProvider.ANILIST) null
             else CatalogueProviderRepository(catalogueProvider)
         val extras = if (catalogueProvider == CatalogueProvider.ANILIST) AniListRepository() else null
         try {
-            val result = if (extras != null) {
-                val loaded = extras.homeDiscovery(mangaMode)
-                loaded to loaded["Trending"].orEmpty().take(5)
+            if (extras != null) {
+                val primary = extras.homeDiscoveryPrimary(mangaMode)
+                categoryLists = primary
+                featured = primary["Trending"].orEmpty().take(5)
+                shownCounts = categories.associateWith { 6 }
+                loading = false
+                if (cached == null) HomeMemoryCache.put(homeCacheKey, primary, featured)
+
+                // Secondary rows are fetched only after the first visible cards are ready.
+                try {
+                    val secondary = extras.homeDiscoverySecondary(mangaMode)
+                    categoryLists = categoryLists + secondary
+                    secondaryLoading = false
+                    HomeMemoryCache.put(homeCacheKey, categoryLists, featured)
+                } catch (secondaryError: Throwable) {
+                    if (secondaryError is kotlinx.coroutines.CancellationException) throw secondaryError
+                    secondaryLoading = false
+                    error = secondaryError.message ?: "Some Home sections could not be refreshed."
+                }
             } else {
-                val loaded = coroutineScope {
+                val primary = coroutineScope {
                     val trendingTask = async { catalogue!!.trendingMedia(mangaMode) }
                     val popularTask = async { catalogue!!.popularRecommendations(mangaMode) }
                     trendingTask.await() to popularTask.await()
                 }
-                val trending = loaded.first
-                val popular = loaded.second
+                val trending = primary.first
+                val popular = primary.second
+                val firstSections = mapOf(
+                    "Trending" to trending.distinctBy { it.id },
+                    "Popular" to popular.distinctBy { it.id }
+                )
+                categoryLists = firstSections
+                featured = trending.take(5)
+                shownCounts = categories.associateWith { 6 }
+                loading = false
+                if (cached == null) HomeMemoryCache.put(homeCacheKey, firstSections, featured)
+
                 val combined = (trending + popular).distinctBy { it.id }
                 val weekly = combined.filter {
                     it.status.equals("RELEASING", true) || it.status.equals("PUBLISHING", true)
@@ -575,33 +613,33 @@ private fun NativeHome(
                     it.status.equals("RELEASING", true) || it.status.equals("FINISHED", true)
                 }.sortedByDescending { it.seasonYear ?: 0 }
                 val topRated = AniListRepository().let { rankingRepository ->
-                    try { rankingRepository.topRated(mangaMode).take(10) } finally { rankingRepository.close() }
+                    try { rankingRepository.topRated(mangaMode).take(10) }
+                    finally { rankingRepository.close() }
                 }
                 val upcoming = combined.filter {
                     it.status.equals("NOT_YET_RELEASED", true) || it.status.equals("UPCOMING", true)
                 }
-                mapOf(
-                    "Trending" to trending.distinctBy { it.id },
+                categoryLists = firstSections + mapOf(
                     "Weekly Releases" to weekly.distinctBy { it.id },
                     "New Releases" to newReleases.distinctBy { it.id },
-                    "Popular" to popular.distinctBy { it.id },
-                    "Top Rated" to topRated.distinctBy { it.id }.take(10),
+                    "Top Rated" to topRated.distinctBy { it.id },
                     "Upcoming" to upcoming.distinctBy { it.id }
-                ) to trending.take(5)
+                )
+                secondaryLoading = false
+                HomeMemoryCache.put(homeCacheKey, categoryLists, featured)
             }
 
-            categoryLists = result.first
-            featured = result.second
-            HomeMemoryCache.put(homeCacheKey, result.first, result.second)
-            shownCounts = categories.associateWith { 6 }
-            if (categoryLists.values.all { it.isEmpty() }) error = "The catalogue returned no titles. Check your connection or catalogue provider."
+            if (categoryLists.values.all { it.isEmpty() }) {
+                error = "The catalogue returned no titles. Check your connection or catalogue provider."
+            }
         } catch (t: Throwable) {
             if (t is kotlinx.coroutines.CancellationException) throw t
             error = t.message ?: "Discovery catalogue could not be loaded."
+            secondaryLoading = false
         } finally {
+            loading = false
             catalogue?.close()
             extras?.close()
-            loading = false
         }
     }
 
@@ -649,6 +687,8 @@ private fun NativeHome(
     }
     val slides = featured.take(5)
     val homeScope = rememberCoroutineScope()
+    val initialHomeLoading = loading && categoryLists.isEmpty() && featured.isEmpty()
+    val homeShimmerProgress = rememberHomeShimmerProgress(initialHomeLoading || secondaryLoading)
     LazyColumn(
         state = homeListState,
         modifier = Modifier.fillMaxSize().then(if (isActive) Modifier.hazeSource(hazeState) else Modifier).background(
@@ -657,6 +697,11 @@ private fun NativeHome(
         contentPadding = PaddingValues(top = 109.dp, bottom = 144.dp),
         verticalArrangement = Arrangement.spacedBy(22.dp)
     ) {
+        if (initialHomeLoading) {
+            item(key = "home_initial_skeleton", contentType = "home-initial-skeleton") {
+                HomeInitialSkeleton(homeShimmerProgress)
+            }
+        } else {
         if (slides.isNotEmpty()) {
             item(key = "home_featured_carousel", contentType = "home-featured") {
                 val pagerState = rememberPagerState(pageCount = { slides.size })
@@ -708,8 +753,6 @@ private fun NativeHome(
                     }
                 }
             }
-        } else if (loading) {
-            item(key = "home_featured_skeleton", contentType = "home-featured-skeleton") { FeaturedSkeleton() }
         }
 
         item(key = "home_quick_actions", contentType = "home-quick-actions") {
@@ -824,7 +867,7 @@ private fun NativeHome(
             if (genreItems.isEmpty()) {
                 if (loading) {
                     item(key = "section_${category}_skeletons", contentType = "home-skeleton-row") {
-                        HomeSkeletonRows()
+                        HomeSkeletonRows(homeShimmerProgress)
                     }
                 } else {
                     item(key = "section_${category}_empty", contentType = "home-empty-state") {
@@ -867,7 +910,7 @@ private fun NativeHome(
                 HomeSectionTitle("Top 10", "ANILIST COMMUNITY SCORES")
                 if (topTen.isEmpty()) {
                     Text(
-                        if (loading) "Loading AniList rankings…" else "Rankings are unavailable right now.",
+                        if (secondaryLoading) "Loading AniList rankings…" else "Rankings are unavailable right now.",
                         color = Color(0xFF9DAAB5), fontSize = 12.sp,
                         modifier = Modifier.padding(horizontal = 18.dp)
                     )
@@ -994,6 +1037,8 @@ private fun NativeHome(
                 }
             }
         }
+        }
+
         error?.let { message -> item(key = "home_error", contentType = "home-error") { Text(message, color = Color(0xFFFF9C9C), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 18.dp)) } }
     }
 }
@@ -1453,6 +1498,7 @@ private fun HomeRankingRow(rank: Int, media: AniListMedia, onClick: () -> Unit) 
 private fun HomePortraitCard(media: AniListMedia, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val imageUrl = media.coverImage?.imageUrl ?: media.bannerImage
     var imageFailed by remember(media.id, imageUrl) { mutableStateOf(imageUrl.isNullOrBlank()) }
+    var imageLoading by remember(media.id, imageUrl) { mutableStateOf(!imageUrl.isNullOrBlank()) }
     val cardShape = RoundedCornerShape(16.dp)
     Column(
         modifier.clip(cardShape)
@@ -1475,8 +1521,16 @@ private fun HomePortraitCard(media: AniListMedia, modifier: Modifier = Modifier,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                     onState = { state ->
-                        if (state is AsyncImagePainter.State.Error) imageFailed = true
+                        imageLoading = state is AsyncImagePainter.State.Loading
+                        imageFailed = state is AsyncImagePainter.State.Error
                     }
+                )
+            }
+            if (imageLoading && !imageFailed) {
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.linearGradient(listOf(Color(0xFF1B2832), Color(0xFF263844), Color(0xFF1B2832)))
+                    )
                 )
             }
             if (imageFailed) {
@@ -1524,38 +1578,143 @@ private fun HomePortraitCard(media: AniListMedia, modifier: Modifier = Modifier,
 }
 
 @Composable
-private fun HomeSkeletonRows() {
-    // Static placeholders belong to the vertical Home feed, not nested horizontal
-    // LazyRows. They render immediately and never wait for catalogue/network state.
+private fun rememberHomeShimmerProgress(enabled: Boolean): State<Float> {
+    val transition = rememberInfiniteTransition(label = "home-skeleton-shimmer")
+    return transition.animateFloat(
+        initialValue = 0f,
+        targetValue = if (enabled) 1f else 0f,
+        animationSpec = if (enabled) {
+            infiniteRepeatable(
+                animation = tween(durationMillis = 1350, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            )
+        } else {
+            tween(durationMillis = 0)
+        },
+        label = "home-skeleton-progress"
+    )
+}
+
+@Composable
+private fun HomeSkeletonBlock(
+    modifier: Modifier,
+    progress: State<Float>,
+    radius: androidx.compose.ui.unit.Dp = 10.dp
+) {
+    Box(
+        modifier.drawBehind {
+            val phase = progress.value
+            val startX = (phase * 2.2f - 0.9f) * size.width
+            val shimmer = Brush.linearGradient(
+                colors = listOf(
+                    Color(0xFF17232C),
+                    Color(0xFF344550),
+                    Color(0xFF17232C)
+                ),
+                start = Offset(startX, 0f),
+                end = Offset(startX + size.width * 0.72f, size.height)
+            )
+            drawRoundRect(
+                brush = shimmer,
+                size = size,
+                cornerRadius = CornerRadius(radius.toPx(), radius.toPx())
+            )
+        }
+    )
+}
+
+@Composable
+private fun HomeInitialSkeleton(progress: State<Float>) {
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(22.dp)
     ) {
-        repeat(2) { row ->
-            Row(
-                Modifier.fillMaxWidth().height(214.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                repeat(3) { column ->
-                    Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFF101820)).padding(7.dp),
-                        verticalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        Box(
-                            Modifier.fillMaxWidth().aspectRatio(3f / 4f)
-                                .clip(RoundedCornerShape(11.dp)).background(Color(0xFF24313A))
-                        )
-                        Box(Modifier.fillMaxWidth(if ((row + column) % 2 == 0) 0.86f else 0.72f)
-                            .height(11.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF293640)))
-                        Box(Modifier.fillMaxWidth(0.38f).height(8.dp)
-                            .clip(RoundedCornerShape(5.dp)).background(Color(0xFF202C35)))
-                    }
+        // Featured hero placeholder.
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(Modifier.fillMaxWidth().height(286.dp).clip(RoundedCornerShape(24.dp))) {
+                HomeSkeletonBlock(Modifier.fillMaxSize(), progress, 24.dp)
+                Column(
+                    Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    HomeSkeletonBlock(Modifier.width(92.dp).height(10.dp), progress, 5.dp)
+                    HomeSkeletonBlock(Modifier.fillMaxWidth(0.72f).height(20.dp), progress, 6.dp)
+                    HomeSkeletonBlock(Modifier.fillMaxWidth(0.48f).height(11.dp), progress, 5.dp)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                repeat(5) { index ->
+                    HomeSkeletonBlock(
+                        Modifier.padding(horizontal = 3.dp).size(if (index == 0) 20.dp else 6.dp, 6.dp),
+                        progress,
+                        8.dp
+                    )
+                }
+            }
+        }
+
+        // Quick-action placeholders.
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            repeat(4) {
+                HomeSkeletonBlock(Modifier.weight(1f).height(72.dp), progress, 16.dp)
+            }
+        }
+
+        listOf("Trending", "Popular", "Weekly Releases", "New Releases", "Upcoming").forEach { section ->
+            Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    HomeSkeletonBlock(Modifier.width(104.dp).height(8.dp), progress, 4.dp)
+                    HomeSkeletonBlock(Modifier.width(142.dp).height(20.dp), progress, 6.dp)
+                }
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    repeat(3) { HomeSkeletonCard(progress) }
                 }
             }
         }
     }
 }
+
+@Composable
+private fun HomeSkeletonCard(progress: State<Float>) {
+    Column(
+        Modifier.width(142.dp).height(244.dp).clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF101820)).padding(7.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        HomeSkeletonBlock(
+            Modifier.fillMaxWidth().aspectRatio(3f / 4f),
+            progress,
+            11.dp
+        )
+        HomeSkeletonBlock(Modifier.fillMaxWidth(0.88f).height(11.dp), progress, 5.dp)
+        HomeSkeletonBlock(Modifier.fillMaxWidth(0.58f).height(8.dp), progress, 5.dp)
+    }
+}
+
+@Composable
+private fun HomeSkeletonRows(progress: State<Float>) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        repeat(3) { HomeSkeletonCard(progress) }
+    }
+}
+
 
 @Composable
 private fun HomeInfoTile(
