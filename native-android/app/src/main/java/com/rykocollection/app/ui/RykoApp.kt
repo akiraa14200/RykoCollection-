@@ -699,12 +699,12 @@ private fun NativeHome(
                 }
                 item(key = "quick_schedule", contentType = "home-quick-action") {
                     HomeQuickAction("Schedule", Icons.Default.Tune) {
-                        homeScope.launch { homeListState.animateScrollToItem(if (slides.isNotEmpty()) 6 else 5) }
+                        homeScope.launch { homeListState.animateScrollToItem(4 + (if (slides.isNotEmpty() || loading) 1 else 0) + (if (continueEntries.isNotEmpty()) 1 else 0)) }
                     }
                 }
                 item(key = "quick_top_ten", contentType = "home-quick-action") {
                     HomeQuickAction("Top 10", Icons.Default.EmojiEvents) {
-                        homeScope.launch { homeListState.animateScrollToItem(if (slides.isNotEmpty()) 2 else 1) }
+                        homeScope.launch { homeListState.animateScrollToItem(2 + (if (slides.isNotEmpty() || loading) 1 else 0) + (if (continueEntries.isNotEmpty()) 1 else 0)) }
                     }
                 }
                 item(key = "quick_random", contentType = "home-quick-action") {
