@@ -1,5 +1,7 @@
 package com.rykocollection.app.ui
 
+import com.rykocollection.app.data.AniListRequestGate
+
 import android.content.Context
 import com.rykocollection.app.data.LibraryDatabase
 import com.rykocollection.app.data.AniListSyncConflictEntity
