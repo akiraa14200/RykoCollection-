@@ -1,0 +1,116 @@
+package com.rykocollection.app.data
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import java.util.concurrent.TimeUnit
+
+object AiringFollowStore {
+    private const val PREFS = "ryko_airing_preferences"
+    private const val FOLLOWED = "followed_media"
+
+    fun followedIds(context: Context): Set<Int> =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getStringSet(FOLLOWED, emptySet()).orEmpty()
+            .mapNotNull { it.toIntOrNull() }.toSet()
+
+    fun toggleFollow(context: Context, mediaId: Int): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val ids = prefs.getStringSet(FOLLOWED, emptySet()).orEmpty().toMutableSet()
+        val key = mediaId.toString()
+        val nowFollowing = if (ids.contains(key)) { ids.remove(key); false } else { ids.add(key); true }
+        prefs.edit().putStringSet(FOLLOWED, ids).apply()
+        return nowFollowing
+    }
+}
+
+object AiringReminderScheduler {
+    private const val PREFS = "ryko_airing_preferences"
+    private const val REMINDERS = "scheduled_reminders"
+    private const val CHANNEL_ID = "weekly_airing_reminders"
+
+    private fun uniqueName(mediaId: Int, episode: Int) = "airing-reminder-$mediaId-$episode"
+    private fun reminderKey(mediaId: Int, episode: Int) = "$mediaId:$episode"
+
+    fun scheduledKeys(context: Context): Set<String> =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getStringSet(REMINDERS, emptySet()).orEmpty().toSet()
+
+    fun schedule(context: Context, airing: AniListAiring) {
+        val now = System.currentTimeMillis() / 1000L
+        val delaySeconds = (airing.airingAt - 15L * 60L - now).coerceAtLeast(0L)
+        val request = OneTimeWorkRequestBuilder<AiringReminderWorker>()
+            .setInitialDelay(delaySeconds, TimeUnit.SECONDS)
+            .setInputData(workDataOf(
+                "title" to airing.media.title.display,
+                "episode" to airing.episode,
+                "media_id" to airing.media.id
+            )).build()
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            uniqueName(airing.media.id, airing.episode),
+            ExistingWorkPolicy.REPLACE,
+            request
+        )
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val keys = prefs.getStringSet(REMINDERS, emptySet()).orEmpty().toMutableSet()
+        keys.add(reminderKey(airing.media.id, airing.episode))
+        prefs.edit().putStringSet(REMINDERS, keys).apply()
+    }
+
+    fun cancel(context: Context, airing: AniListAiring) {
+        WorkManager.getInstance(context).cancelUniqueWork(uniqueName(airing.media.id, airing.episode))
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val keys = prefs.getStringSet(REMINDERS, emptySet()).orEmpty().toMutableSet()
+        keys.remove(reminderKey(airing.media.id, airing.episode))
+        prefs.edit().putStringSet(REMINDERS, keys).apply()
+    }
+
+    fun key(airing: AniListAiring) = reminderKey(airing.media.id, airing.episode)
+
+    internal fun channelId() = CHANNEL_ID
+}
+
+class AiringReminderWorker(
+    appContext: Context,
+    params: WorkerParameters
+) : CoroutineWorker(appContext, params) {
+    override suspend fun doWork(): Result {
+        val title = inputData.getString("title") ?: return Result.failure()
+        val episode = inputData.getInt("episode", 0)
+        val mediaId = inputData.getInt("media_id", 0)
+        val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    AiringReminderScheduler.channelId(),
+                    "Anime airing reminders",
+                    NotificationManager.IMPORTANCE_DEFAULT
+                ).apply { description = "Reminders before followed anime episodes air" }
+            )
+        }
+        val notification = NotificationCompat.Builder(applicationContext, AiringReminderScheduler.channelId())
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("Episode airing soon")
+            .setContentText("$title · Episode $episode starts in about 15 minutes")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("$title · Episode $episode is scheduled to air soon."))
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .build()
+        return try {
+            NotificationManagerCompat.from(applicationContext)
+                .notify((mediaId * 31 + episode).hashCode(), notification)
+            Result.success()
+        } catch (_: SecurityException) {
+            Result.success()
+        }
+    }
+}
