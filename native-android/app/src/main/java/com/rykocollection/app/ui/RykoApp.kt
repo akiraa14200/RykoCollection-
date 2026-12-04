@@ -79,6 +79,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -116,6 +117,7 @@ import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
 
 private enum class MainTab(val label: String) { HOME("Home"), BROWSE("Browse"), VIDEO("Video"), LIBRARY("Library"), ACCOUNT("Account") }
@@ -190,7 +192,7 @@ fun RykoApp() {
             if (visitedTabs.contains(MainTab.HOME)) {
                 Box(Modifier.fillMaxSize().rykoPageTransition(homeActive).zIndex(if (homeActive) 1f else -1f).then(if (homeActive) Modifier else Modifier.offset(x = 10000.dp))) {
                     CompositionLocalProvider(LocalRykoHazeState provides null) {
-                        Box(Modifier.fillMaxSize()) { NativeHome(mangaMode, catalogueProvider, hazeState, isActive = homeActive, onEntry = { id, provider -> selectedEntry = id; selectedEntryProvider = provider }, onDiscover = { tab = MainTab.BROWSE; if (!visitedTabs.contains(MainTab.BROWSE)) visitedTabs.add(MainTab.BROWSE) }) }
+                        Box(Modifier.fillMaxSize()) { NativeHome(mangaMode, catalogueProvider, hazeState, isActive = homeActive, onEntry = { id, provider -> selectedEntry = id; selectedEntryProvider = provider }, onDiscover = { tab = MainTab.BROWSE; if (!visitedTabs.contains(MainTab.BROWSE)) visitedTabs.add(MainTab.BROWSE) }, onLibrary = { tab = MainTab.LIBRARY; if (!visitedTabs.contains(MainTab.LIBRARY)) visitedTabs.add(MainTab.LIBRARY); libraryRefreshToken++ }) }
                     }
                 }
             }
@@ -433,7 +435,8 @@ private fun NativeHome(
     hazeState: HazeState,
     isActive: Boolean = true,
     onEntry: (Int, String) -> Unit,
-    onDiscover: () -> Unit
+    onDiscover: () -> Unit,
+    onLibrary: () -> Unit
 ) {
     var categoryLists by remember(mangaMode, catalogueProvider) { mutableStateOf<Map<String, List<AniListMedia>>>(emptyMap()) }
     var featured by remember(mangaMode, catalogueProvider) { mutableStateOf<List<AniListMedia>>(emptyList()) }
@@ -444,7 +447,7 @@ private fun NativeHome(
     var shownCounts by remember(mangaMode, catalogueProvider) { mutableStateOf(emptyMap<String, Int>()) }
     var refreshKey by remember(mangaMode, catalogueProvider) { mutableStateOf(0) }
     val context = LocalContext.current
-    val categories = listOf("Trending", "Weekly Releases", "New Releases", "Popular", "Top Rated", "Upcoming")
+    val categories = listOf("Trending", "Weekly Releases", "New Releases", "Popular", "Upcoming")
     val genres = listOf("All", "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Mystery", "Psychological", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural")
 
     val homeCacheKey = "${catalogueProvider.name}_${if (mangaMode) "manga" else "anime"}"
@@ -485,8 +488,9 @@ private fun NativeHome(
                 val newReleases = combined.filter {
                     it.status.equals("RELEASING", true) || it.status.equals("FINISHED", true)
                 }.sortedByDescending { it.seasonYear ?: 0 }
-                val topRated = combined.filter { (it.averageScore ?: 0) >= 70 }
-                    .sortedByDescending { it.averageScore ?: 0 }
+                val topRated = AniListRepository().let { rankingRepository ->
+                    try { rankingRepository.topRated(mangaMode).take(10) } finally { rankingRepository.close() }
+                }
                 val upcoming = combined.filter {
                     it.status.equals("NOT_YET_RELEASED", true) || it.status.equals("UPCOMING", true)
                 }
@@ -495,7 +499,7 @@ private fun NativeHome(
                     "Weekly Releases" to weekly.distinctBy { it.id },
                     "New Releases" to newReleases.distinctBy { it.id },
                     "Popular" to popular.distinctBy { it.id },
-                    "Top Rated" to topRated.distinctBy { it.id },
+                    "Top Rated" to topRated.distinctBy { it.id }.take(10),
                     "Upcoming" to upcoming.distinctBy { it.id }
                 ) to trending.take(5)
             }
@@ -551,7 +555,14 @@ private fun NativeHome(
         }
     }
 
+    val topTen = remember(categoryLists, selectedGenre) {
+        categoryLists["Top Rated"].orEmpty().asSequence()
+            .filter { (it.averageScore ?: 0) > 0 }
+            .filter { selectedGenre == "All" || it.genres.any { genre -> genre.equals(selectedGenre, true) } }
+            .take(10).toList()
+    }
     val slides = featured.take(5)
+    val homeScope = rememberCoroutineScope()
     LazyColumn(
         state = homeListState,
         modifier = Modifier.fillMaxSize().then(if (isActive) Modifier.hazeSource(hazeState) else Modifier).background(
@@ -613,6 +624,57 @@ private fun NativeHome(
             }
         } else if (loading) {
             item(key = "home_featured_skeleton", contentType = "home-featured-skeleton") { FeaturedSkeleton() }
+        }
+
+        item(key = "home_quick_actions", contentType = "home-quick-actions") {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                item(key = "quick_continue", contentType = "home-quick-action") {
+                    HomeQuickAction("Continue", Icons.Default.PlayCircle) { onLibrary() }
+                }
+                item(key = "quick_my_list", contentType = "home-quick-action") {
+                    HomeQuickAction("My List", Icons.Default.BookmarkBorder) { onLibrary() }
+                }
+                item(key = "quick_schedule", contentType = "home-quick-action") {
+                    HomeQuickAction("Schedule", Icons.Default.Tune) {
+                        homeScope.launch { homeListState.animateScrollToItem(6) }
+                    }
+                }
+                item(key = "quick_top_ten", contentType = "home-quick-action") {
+                    HomeQuickAction("Top 10", Icons.Default.EmojiEvents) {
+                        homeScope.launch { homeListState.animateScrollToItem(2) }
+                    }
+                }
+                item(key = "quick_random", contentType = "home-quick-action") {
+                    HomeQuickAction("Random", Icons.Default.Explore) {
+                        val pool = categoryLists.values.flatten().distinctBy { it.id }
+                        pool.randomOrNull()?.let { onEntry(it.id, catalogueProvider.label) }
+                    }
+                }
+            }
+        }
+
+        item(key = "home_top_ten", contentType = "home-top-ten") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                HomeSectionTitle("Top 10", "ANILIST COMMUNITY SCORES")
+                if (topTen.isEmpty()) {
+                    Text(
+                        if (loading) "Loading AniList rankings…" else "Rankings are unavailable right now.",
+                        color = Color(0xFF9DAAB5), fontSize = 12.sp,
+                        modifier = Modifier.padding(horizontal = 18.dp)
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        topTen.forEachIndexed { index, media ->
+                            HomeRankingRow(index + 1, media) {
+                                onEntry(media.id, "AniList")
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         item(key = "home_genre_filter", contentType = "home-genre-filter") {
@@ -748,6 +810,47 @@ private fun NativeHome(
             }
         }
         error?.let { message -> item(key = "home_error", contentType = "home-error") { Text(message, color = Color(0xFFFF9C9C), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 18.dp)) } }
+    }
+}
+
+@Composable
+private fun HomeQuickAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.width(104.dp).height(72.dp).clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF172027))
+    ) {
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalAlignment = Alignment.Start
+        ) {
+            Icon(icon, contentDescription = null, tint = Color(0xFF8DE7D7), modifier = Modifier.size(20.dp))
+            Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun HomeRankingRow(rank: Int, media: AniListMedia, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFF121A20)).clickable(onClick = onClick).padding(9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(11.dp)
+    ) {
+        Text(rank.toString().padStart(2, '0'), color = Color(0xFFC5F36A), fontSize = 17.sp, fontWeight = FontWeight.Black)
+        AsyncImage(
+            model = media.coverImage?.imageUrl,
+            contentDescription = media.title.display,
+            modifier = Modifier.size(width = 43.dp, height = 58.dp).clip(RoundedCornerShape(8.dp)),
+            contentScale = ContentScale.Crop
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(media.title.display, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(listOfNotNull(media.format?.replace("_", " "), media.seasonYear?.toString()).joinToString(" · ").ifBlank { "Anime / Manga" }, color = Color(0xFF9DAAB5), fontSize = 10.sp, maxLines = 1)
+        }
+        Text("★ ${"%.1f".format((media.averageScore ?: 0) / 10.0)}", color = Color(0xFFFFD36B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }
 
