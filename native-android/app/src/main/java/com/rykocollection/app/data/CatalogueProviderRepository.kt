@@ -127,45 +127,60 @@ class CatalogueProviderRepository(private val provider: CatalogueProvider) {
         endpoint: String,
         params: Array<out Pair<String, String>> = emptyArray()
     ): JsonObject {
-        var lastError: Throwable? = null
-        repeat(4) { attempt ->
-            if (provider == CatalogueProvider.JIKAN) awaitJikanRequestSlot()
-            try {
-                val response = client.get(endpoint) {
-                    params.forEach { (key, value) -> parameter(key, value) }
-                    header(
-                        HttpHeaders.Accept,
-                        if (endpoint.contains("kitsu.io", true)) "application/vnd.api+json, application/json"
-                        else "application/json"
-                    )
-                    header(HttpHeaders.UserAgent, "RykoCollection-Android/1.0")
-                }
-                val raw = response.bodyAsText()
-                if (!response.status.isSuccess()) {
-                    val detail = raw.take(220).ifBlank { response.status.description }
-                    val failure = IllegalStateException("${provider.label} API HTTP ${response.status.value}: $detail")
-                    val retryable = response.status.value == 429 || response.status.value in 500..599
-                    if (retryable && attempt < 3) {
-                        val retryAfter = response.headers[HttpHeaders.RetryAfter]?.toLongOrNull()
-                        delay((retryAfter?.times(1000L) ?: (900L shl attempt)).coerceAtMost(8_000L))
-                        lastError = failure
-                        return@repeat
+        val ttl = when {
+            endpoint.contains("/full", true) || Regex("/(anime|manga)/\\d+$").containsMatchIn(endpoint) ->
+                12 * 60 * 60 * 1000L
+            endpoint.contains("/top/", true) || endpoint.contains("trending", true) ->
+                15 * 60 * 1000L
+            params.any { it.first.contains("q", true) || it.first.contains("text", true) } ->
+                10 * 60 * 1000L
+            else -> 10 * 60 * 1000L
+        }
+        val normalizedParams = params.sortedBy { it.first }.joinToString("&") { "${it.first}=${it.second}" }
+        val cacheKey = AppDataCache.key("catalogue-${provider.name}", endpoint, normalizedParams)
+        val raw = AppDataCache.getOrFetch(cacheKey, ttl) {
+            var lastError: Throwable? = null
+            repeat(4) { attempt ->
+                if (provider == CatalogueProvider.JIKAN) awaitJikanRequestSlot()
+                try {
+                    val response = client.get(endpoint) {
+                        params.forEach { (key, value) -> parameter(key, value) }
+                        header(
+                            HttpHeaders.Accept,
+                            if (endpoint.contains("kitsu.io", true)) "application/vnd.api+json, application/json"
+                            else "application/json"
+                        )
+                        header(HttpHeaders.UserAgent, "RykoCollection-Android/1.0")
                     }
-                    throw failure
-                }
-                return parser.parseToJsonElement(raw).jsonObject
-            } catch (t: Throwable) {
-                if (t is kotlinx.coroutines.CancellationException) throw t
-                lastError = t
-                val retryable = t !is IllegalStateException || t.message?.contains("HTTP 4") != true
-                if (retryable && attempt < 3) {
-                    delay(700L * (attempt + 1))
-                } else {
-                    throw t
+                    val body = response.bodyAsText()
+                    if (!response.status.isSuccess()) {
+                        val detail = body.take(220).ifBlank { response.status.description }
+                        val failure = IllegalStateException("${provider.label} API HTTP ${response.status.value}: $detail")
+                        val retryable = response.status.value == 429 || response.status.value in 500..599
+                        if (retryable && attempt < 3) {
+                            val retryAfter = response.headers[HttpHeaders.RetryAfter]?.toLongOrNull()
+                            delay((retryAfter?.times(1000L) ?: (900L shl attempt)).coerceAtMost(8_000L))
+                            lastError = failure
+                        } else {
+                            throw failure
+                        }
+                    } else {
+                        return@getOrFetch body
+                    }
+                } catch (t: Throwable) {
+                    if (t is kotlinx.coroutines.CancellationException) throw t
+                    lastError = t
+                    val retryable = t !is IllegalStateException || t.message?.contains("HTTP 4") != true
+                    if (retryable && attempt < 3) {
+                        delay(700L * (attempt + 1))
+                    } else {
+                        throw t
+                    }
                 }
             }
+            throw lastError ?: IllegalStateException("${provider.label} request failed.")
         }
-        throw lastError ?: IllegalStateException("${provider.label} request failed.")
+        return parser.parseToJsonElement(raw).jsonObject
     }
 
     private suspend fun awaitJikanRequestSlot() {
