@@ -34,17 +34,17 @@ import kotlin.math.PI
 import kotlin.math.atan2
 
 private val GenrePalette = mapOf(
-    "action" to Color(0xFFFF986E),
-    "adventure" to Color(0xFF65C8B8),
-    "comedy" to Color(0xFFF0C66C),
-    "drama" to Color(0xFFB6A1FF),
-    "fantasy" to Color(0xFF9B8BFF),
-    "horror" to Color(0xFFE87591),
-    "mystery" to Color(0xFF69AEE8),
-    "romance" to Color(0xFFEA91BD),
-    "sci-fi" to Color(0xFF63D3E2),
-    "slice of life" to Color(0xFF9BCB83),
-    "sports" to Color(0xFFD5A36D)
+    "action" to Color(0xFFFF5C35),
+    "adventure" to Color(0xFF00D6B2),
+    "comedy" to Color(0xFFFFC400),
+    "drama" to Color(0xFFB18CFF),
+    "fantasy" to Color(0xFF795CFF),
+    "horror" to Color(0xFFFF477E),
+    "mystery" to Color(0xFF3D9BFF),
+    "romance" to Color(0xFFFF70B8),
+    "sci-fi" to Color(0xFF00CFE8),
+    "slice of life" to Color(0xFF8ED64F),
+    "sports" to Color(0xFFFF963D)
 )
 
 private fun genreColor(name: String): Color =
