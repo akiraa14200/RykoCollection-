@@ -1,5 +1,7 @@
 package com.rykocollection.app.ui
 
+import com.rykocollection.app.ui.theme.RykoBrand
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -329,7 +331,7 @@ fun RykoApp(initialMediaId: Int? = null, onNotificationHandled: () -> Unit = {})
                             if (tab == MainTab.LIBRARY && selectedEntry == null && extraPage == null) {
                                 Text("Library", color = Color(0xFFF7F7FB), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             } else {
-                                Box(Modifier.size(29.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFFA99BFF)), contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(29.dp).clip(RoundedCornerShape(9.dp)).background(RykoBrand.Primary), contentAlignment = Alignment.Center) {
                                     Text("リ", color = Color(0xFF171426), fontWeight = FontWeight.Black, fontSize = 18.sp)
                                 }
                                 Spacer(Modifier.width(9.dp))
@@ -740,7 +742,7 @@ private fun NativeHome(
                                     Text(media.title.display, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 27.sp)
                                     Text(media.description?.replace(Regex("<[^>]*>"), "")?.replace("&mdash;", "—").orEmpty().ifBlank { "A standout story selected for your next watch or read." },
                                         color = Color(0xFFE0E7EA), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp)
-                                    Text("EXPLORE TITLE  →", color = Color(0xFFA99BFF), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+                                    Text("EXPLORE TITLE  →", color = RykoBrand.Primary, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
                                 }
                             }
                         }
@@ -1030,7 +1032,7 @@ private fun NativeHome(
                                     Icon(Icons.Default.PlayCircle, contentDescription = "Play trailer", tint = Color.White, modifier = Modifier.align(Alignment.Center).size(48.dp))
                                 }
                                 Text(media.title.display, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text("Official YouTube trailer", color = Color(0xFFA99BFF), fontSize = 10.sp)
+                                Text("Official YouTube trailer", color = RykoBrand.Primary, fontSize = 10.sp)
                             }
                         }
                     }
@@ -1112,11 +1114,11 @@ private fun AiringScheduleSection(
             }
             if (selectedDate != today) {
                 TextButton(onClick = { selectedDate = today }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 4.dp)) {
-                    Text("Today", color = Color(0xFFA99BFF), fontSize = 11.sp)
+                    Text("Today", color = RykoBrand.Primary, fontSize = 11.sp)
                 }
             }
             IconButton(onClick = onRefresh, enabled = !loading) {
-                Icon(Icons.Default.Refresh, contentDescription = "Refresh airing schedule", tint = Color(0xFFA99BFF))
+                Icon(Icons.Default.Refresh, contentDescription = "Refresh airing schedule", tint = RykoBrand.Primary)
             }
         }
 
@@ -1140,7 +1142,7 @@ private fun AiringScheduleSection(
                 val count = schedule.count { Instant.ofEpochSecond(it.airingAt).atZone(zone).toLocalDate() == date }
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(13.dp))
-                        .background(if (selected) Color(0xFFA99BFF) else Color(0xFF172027))
+                        .background(if (selected) RykoBrand.Primary else Color(0xFF172027))
                         .clickable { selectedDate = date }
                         .padding(vertical = 9.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -1158,7 +1160,7 @@ private fun AiringScheduleSection(
                     )
                     Text(
                         count.toString(),
-                        color = if (selected) Color(0xFF0B1518) else Color(0xFFA99BFF),
+                        color = if (selected) Color(0xFF0B1518) else RykoBrand.Primary,
                         fontSize = 9.sp, fontWeight = FontWeight.Bold
                     )
                 }
@@ -1183,7 +1185,7 @@ private fun AiringScheduleSection(
             }
             if (nextAiring != null) {
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("NEXT EPISODE", color = Color(0xFFA99BFF), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    Text("NEXT EPISODE", color = RykoBrand.Primary, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                     Text(countdownLabel(nextAiring.airingAt - now), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
@@ -1199,7 +1201,7 @@ private fun AiringScheduleSection(
                     onClick = { filter = option },
                     label = { Text(option, fontSize = 10.sp) },
                     colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Color(0xFFA99BFF),
+                        selectedContainerColor = RykoBrand.Primary,
                         selectedLabelColor = Color(0xFF0B1518),
                         containerColor = Color(0xFF172027),
                         labelColor = Color(0xFFD9E2E6)
@@ -1210,7 +1212,7 @@ private fun AiringScheduleSection(
 
         if (loading && schedule.isEmpty()) {
             Row(Modifier.fillMaxWidth().padding(22.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color(0xFFA99BFF), strokeWidth = 2.dp)
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = RykoBrand.Primary, strokeWidth = 2.dp)
                 Spacer(Modifier.width(10.dp))
                 Text("Loading this week's airing schedule…", color = Color(0xFF9DAAB5), fontSize = 11.sp)
             }
@@ -1250,7 +1252,7 @@ private fun AiringScheduleSection(
                                         .padding(vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(period.uppercase(), color = Color(0xFFA99BFF), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                    Text(period.uppercase(), color = RykoBrand.Primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                                     Spacer(Modifier.width(7.dp))
                                     Text("${itemsForPeriod.size} episodes", color = Color(0xFF9DAAB5), fontSize = 10.sp)
                                     Spacer(Modifier.weight(1f))
@@ -1275,7 +1277,7 @@ private fun AiringScheduleSection(
                                     if (itemsForPeriod.size > 3) {
                                         TextButton(onClick = { showAllPeriods = if (showAll) showAllPeriods - period else showAllPeriods + period },
                                             modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 3.dp)) {
-                                            Text(if (showAll) "Show less" else "Show all ${itemsForPeriod.size} episodes", color = Color(0xFFA99BFF), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                            Text(if (showAll) "Show less" else "Show all ${itemsForPeriod.size} episodes", color = RykoBrand.Primary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                         }
                                     }
                                 }
@@ -1359,7 +1361,7 @@ private fun HomeAiringCard(
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("◷", color = Color(0xFFA99BFF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("◷", color = RykoBrand.Primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text(localTime, color = Color(0xFFD5DCE5), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                 if (timeUntil > 0) {
                     Text("· ${countdownLabel(timeUntil)}", color = Color(0xFF9DAAB5), fontSize = 9.sp, maxLines = 1)
@@ -1369,8 +1371,8 @@ private fun HomeAiringCard(
         Column(Modifier.width(94.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Box(
                 Modifier.fillMaxWidth().height(41.dp).clip(RoundedCornerShape(11.dp))
-                    .background(if (followed) Color(0xFF332B54) else Color(0xFFA99BFF))
-                    .border(1.dp, if (followed) Color(0xFF9B8BEF) else Color(0xFFA99BFF), RoundedCornerShape(11.dp))
+                    .background(if (followed) Color(0xFF332B54) else RykoBrand.Primary)
+                    .border(1.dp, if (followed) Color(0xFF9B8BEF) else RykoBrand.Primary, RoundedCornerShape(11.dp))
                     .clickable(onClick = onFollow),
                 contentAlignment = Alignment.Center
             ) {
@@ -1442,7 +1444,7 @@ private fun HomeQuickAction(label: String, icon: androidx.compose.ui.graphics.ve
             verticalArrangement = Arrangement.spacedBy(6.dp),
             horizontalAlignment = Alignment.Start
         ) {
-            Icon(icon, contentDescription = null, tint = Color(0xFFA99BFF), modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, tint = RykoBrand.Primary, modifier = Modifier.size(20.dp))
             Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
@@ -1464,7 +1466,7 @@ private fun HomeContinueCard(entry: LibraryEntry, onClick: () -> Unit) {
         Text(entry.title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
         Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)).background(Color(0xFF343E46))) {
-            Box(Modifier.fillMaxWidth(fraction).height(3.dp).clip(RoundedCornerShape(50)).background(Color(0xFFA99BFF)))
+            Box(Modifier.fillMaxWidth(fraction).height(3.dp).clip(RoundedCornerShape(50)).background(RykoBrand.Primary))
         }
         Text(if (entry.type == "Manga") "Chapter ${entry.progress}" else "Episode ${entry.progress}",
             color = Color(0xFF9DAAB5), fontSize = 9.sp)
@@ -1728,8 +1730,8 @@ private fun HomeInfoTile(
         verticalArrangement = Arrangement.spacedBy(6.dp),
         horizontalAlignment = Alignment.Start
     ) {
-        Icon(icon, contentDescription = null, tint = Color(0xFFA99BFF), modifier = Modifier.size(19.dp))
-        Text(eyebrow, color = Color(0xFFA99BFF), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+        Icon(icon, contentDescription = null, tint = RykoBrand.Primary, modifier = Modifier.size(19.dp))
+        Text(eyebrow, color = RykoBrand.Primary, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
         Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(subtitle, color = Color(0xFF9DAAB5), fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
@@ -1738,7 +1740,7 @@ private fun HomeInfoTile(
 @Composable
 private fun HomeSectionTitle(title: String, eyebrow: String) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(eyebrow, color = Color(0xFFA99BFF), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+        Text(eyebrow, color = RykoBrand.Primary, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
         Text(title, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.35).sp)
     }
 }
@@ -2075,6 +2077,6 @@ private fun NativePlaceholder(title: String, subtitle: String) {
         }
     }
 }
-private val Violet = Color(0xFFA99BFF)
+private val Violet = RykoBrand.Primary
 private val Muted = Color(0xFF9999A5)
 private val Surface = Color(0xFF111111)
