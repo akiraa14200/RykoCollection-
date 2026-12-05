@@ -194,7 +194,9 @@ class AniListSyncRepository(private val context: Context) {
         val existing = LibraryStore.entries(context, entry.type).firstOrNull {
             it.provider.equals("AniList", true) && it.providerId == entry.providerId
         }
-        if (existing != null && existing.updatedAt != entry.updatedAt) {
+        // The entry UI intentionally stamps edited copies with a fresh updatedAt.
+        // localRevision is the stable version marker for detecting a real concurrent edit.
+        if (existing != null && existing.localRevision != entry.localRevision) {
             throw IllegalStateException("This entry changed. Close and reopen it before saving again.")
         }
 
@@ -210,7 +212,7 @@ class AniListSyncRepository(private val context: Context) {
         val latest = LibraryStore.entries(context, entry.type).firstOrNull {
             it.provider.equals("AniList", true) && it.providerId == entry.providerId
         }
-        if (existing != null && latest?.updatedAt != existing.updatedAt) {
+        if (existing != null && latest?.localRevision != existing.localRevision) {
             throw IllegalStateException("The entry changed while AniList was saving it. Sync again to protect the newer edit.")
         }
 
