@@ -1,0 +1,43 @@
+name: Build Strawhat Admin APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [strawhat-admin-app]
+    paths:
+      - 'strawhat-android/**'
+      - '.github/workflows/strawhat-android.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        working-directory: strawhat-android
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload Strawhat APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Strawhat-Admin-debug-APK
+          path: strawhat-android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
