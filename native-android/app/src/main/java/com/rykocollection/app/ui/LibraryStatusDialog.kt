@@ -53,10 +53,10 @@ fun LibraryStatusDialog(
             if (saving) {
                 Row(Modifier.fillMaxWidth().rykoGlass(13.dp, Color(0x332F6E9B), 0.35f).padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color(0xFFA99BFF))
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = RykoBrand.Primary)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("SAVING TO ANILIST", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Text(statusMessage ?: "Waiting for AniList to confirm…", color = Color(0xFFAAA8B5), fontSize = 10.sp)
+                        Text(statusMessage ?: "Waiting for AniList to confirm…", color = RykoBrand.TextSecondary, fontSize = 10.sp)
                     }
                 }
             } else if (errorMessage != null) {
