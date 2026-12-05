@@ -23,7 +23,27 @@ object AppDataCache {
     private const val MAX_STALE_AGE_MS = 30L * 24 * 60 * 60 * 1000
 
     private val memory = ConcurrentHashMap<String, Entry>()
-    private val locks = ConcurrentHashMap<String, Mutex>()
+
+    // A reference count keeps a keyed mutex alive while callers are waiting
+    // for it, then removes it safely after the final caller has left.
+    private class LockEntry(val mutex: Mutex = Mutex(), var users: Int = 0)
+    private val lockRegistry = Any()
+    private val locks = mutableMapOf<String, LockEntry>()
+
+    private fun acquireLock(key: String): LockEntry = synchronized(lockRegistry) {
+        val entry = locks.getOrPut(key) { LockEntry() }
+        entry.users += 1
+        entry
+    }
+
+    private fun releaseLock(key: String, entry: LockEntry) {
+        synchronized(lockRegistry) {
+            entry.users -= 1
+            if (entry.users == 0 && locks[key] === entry) {
+                locks.remove(key)
+            }
+        }
+    }
 
     @Volatile private var dao: ApiResponseCacheDao? = null
     @Volatile private var appContext: Context? = null
@@ -56,9 +76,9 @@ object AppDataCache {
         val initial = read(key)
         if (initial != null && isFresh(initial, ttlMillis)) return initial.payload
 
-        val mutex = locks.computeIfAbsent(key) { Mutex() }
+        val lockEntry = acquireLock(key)
         return try {
-            mutex.withLock {
+            lockEntry.mutex.withLock {
                 val cached = read(key)
                 if (cached != null && isFresh(cached, ttlMillis)) return@withLock cached.payload
 
@@ -85,7 +105,7 @@ object AppDataCache {
                 }
             }
         } finally {
-            if (!mutex.isLocked) locks.remove(key, mutex)
+            releaseLock(key, lockEntry)
         }
     }
 
