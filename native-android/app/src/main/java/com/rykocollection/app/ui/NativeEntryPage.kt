@@ -39,10 +39,10 @@ import com.rykocollection.app.data.*
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private val EBg=RykoBrand.Background
-private val ESurface=RykoBrand.Card
-private val EAccent=RykoBrand.Primary
-private val EMuted=RykoBrand.TextSecondary
+private val EBg get() = RykoBrand.Background
+private val ESurface get() = RykoBrand.Card
+private val EAccent get() = RykoBrand.Primary
+private val EMuted get() = RykoBrand.TextSecondary
 
 @Composable
 fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onSignIn:()->Unit = {}) {
@@ -519,7 +519,7 @@ private fun EntryProgressCounter(
     }
     if (total > 0) {
         Box(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 8.dp)
-            .height(2.dp).clip(RoundedCornerShape(50)).background(Color(0xFF33313B))) {
+            .height(2.dp).clip(RoundedCornerShape(50)).background(RykoBrand.Border)) {
             Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(EAccent))
         }
     }
@@ -551,7 +551,7 @@ private fun EntryHero(m:AniListDetail,manga:Boolean,providerName:String,saved:Bo
                 Text(m.genres.take(3).joinToString(" • "),color=EMuted,fontSize = 12.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                 Row(verticalAlignment=Alignment.CenterVertically){
                     IconButton(onClick=onSave,modifier=Modifier.size(34.dp)){Icon(if(saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, if(saved) "In Library" else "Add to Library",tint=if(saved) EAccent else Color.White)}
-                    if (providerName == "AniList") { IconButton(onClick=onOpinion,modifier=Modifier.size(34.dp)){Icon(if(hasOpinion) Icons.Default.Favorite else Icons.Default.FavoriteBorder,if(hasOpinion) "Opinion saved" else "Share your opinion",tint=if(hasOpinion) Color(0xFFFF405D) else Color(0xFFFF7C9C))} }
+                    if (providerName == "AniList") { IconButton(onClick=onOpinion,modifier=Modifier.size(34.dp)){Icon(if(hasOpinion) Icons.Default.Favorite else Icons.Default.FavoriteBorder,if(hasOpinion) "Opinion saved" else "Share your opinion",tint=if(hasOpinion) RykoBrand.Primary else RykoBrand.Primary)} }
                     IconButton(onClick=onShare,modifier=Modifier.size(34.dp)){Icon(Icons.Default.Share,"Share",tint=Color.White)}
                     TextButton(onClick={
                         val base = when (providerName) {
