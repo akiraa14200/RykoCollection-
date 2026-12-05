@@ -12,6 +12,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.put
 
 @Serializable
@@ -608,6 +609,69 @@ class AniListRepository {
             put("search", term.trim())
             put("type", if (manga) "MANGA" else "ANIME")
             put("page", 1)
+        }
+        return request(query, variables).data?.Page?.media.orEmpty()
+    }
+
+    /**
+     * Advanced, paginated search against the complete AniList catalogue.
+     * Unset filters are omitted so AniList applies no restriction for them.
+     */
+    suspend fun searchMediaAdvanced(
+        term: String,
+        manga: Boolean,
+        page: Int,
+        format: String? = null,
+        status: String? = null,
+        genre: String? = null,
+        seasonYear: Int? = null,
+        minimumScore: Int? = null,
+        sort: String = "SEARCH_MATCH"
+    ): List<AniListMedia> {
+        val query = """
+            query(
+              $search: String,
+              $type: MediaType!,
+              $page: Int!,
+              $format: MediaFormat,
+              $status: MediaStatus,
+              $genre_in: [String],
+              $seasonYear: Int,
+              $averageScore_greater: Int,
+              $sort: [MediaSort]!
+            ) {
+              Page(page: $page, perPage: 30) {
+                media(
+                  search: $search,
+                  type: $type,
+                  format: $format,
+                  status: $status,
+                  genre_in: $genre_in,
+                  seasonYear: $seasonYear,
+                  averageScore_greater: $averageScore_greater,
+                  sort: $sort,
+                  isAdult: false
+                ) {
+                  id title { english romaji native }
+                  coverImage { large extraLarge }
+                  averageScore format seasonYear status genres
+                  episodes chapters
+                }
+              }
+            }
+        """.trimIndent()
+        val variables = buildJsonObject {
+            if (term.isNotBlank()) put("search", term.trim())
+            put("type", if (manga) "MANGA" else "ANIME")
+            put("page", page.coerceAtLeast(1))
+            format?.takeIf { it != "All" }?.let { put("format", it) }
+            status?.takeIf { it != "All" }?.let { put("status", it) }
+            genre?.takeIf { it != "All" }?.let {
+                put("genre_in", buildJsonArray { add(it) })
+            }
+            seasonYear?.let { put("seasonYear", it) }
+            minimumScore?.takeIf { it > 0 }?.let { put("averageScore_greater", it) }
+            put("sort", buildJsonArray { add(sort) })
         }
         return request(query, variables).data?.Page?.media.orEmpty()
     }
