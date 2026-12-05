@@ -8,6 +8,8 @@ import android.net.Uri
 import android.provider.Settings as AndroidSettings
 import android.os.Build
 import android.widget.Toast
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.draw.clip
@@ -35,6 +37,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
@@ -81,6 +84,32 @@ private fun appearanceThemePreview(value: String): Color = when (value) {
     else -> Color(0xFF0B0F12)
 }
 
+@Composable
+private fun AppearancePreview() {
+    val accent by animateColorAsState(RykoBrand.Primary, animationSpec = tween(260), label = "appearance-accent")
+    val surface by animateColorAsState(RykoBrand.Surface, animationSpec = tween(260), label = "appearance-surface")
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+            .background(surface).border(1.dp, RykoBrand.Border, RoundedCornerShape(18.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.size(width = 5.dp, height = 42.dp).clip(RoundedCornerShape(50)).background(accent))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("LIVE APPEARANCE", color = RykoBrand.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(RykoAppearance.themeName + " · " + RykoAppearance.accentName, color = RykoBrand.TextSecondary, fontSize = 11.sp)
+            }
+            Box(Modifier.size(28.dp).clip(CircleShape).background(accent))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(RykoBrand.Background, RykoBrand.Surface, RykoBrand.SurfaceRaised).forEach { swatch ->
+                Box(Modifier.weight(1f).height(22.dp).clip(RoundedCornerShape(7.dp))
+                    .background(swatch).border(1.dp, RykoBrand.Border, RoundedCornerShape(7.dp)))
+            }
+        }
+    }
+}
 private enum class SettingsLegalPage(val title: String) {
     ABOUT("About RykoCollection"),
     PROVIDERS("Data Sources & Credits"),
@@ -164,6 +193,7 @@ fun CatalogueSettingsPage(
         }
 
         SettingsGroup(title = "APPEARANCE") {
+            AppearancePreview()
             Text("ACCENT COLOUR", color = SettingsAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
             listOf("Cyan", "Emerald", "Pink", "Red", "Orange", "Purple").chunked(3).forEach { rowValues ->
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -172,7 +202,8 @@ fun CatalogueSettingsPage(
                             selected = RykoAppearance.accentName == value,
                             onClick = { RykoAppearance.setAccent(context, value) },
                             label = { Text(value, fontSize = 11.sp) },
-                            leadingIcon = { Box(Modifier.size(10.dp).clip(CircleShape).background(appearanceAccentPreview(value))) }
+                            leadingIcon = { Box(Modifier.size(10.dp).clip(CircleShape).background(appearanceAccentPreview(value))) },
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = appearanceAccentPreview(value).copy(alpha = 0.20f), selectedLabelColor = RykoBrand.TextPrimary, containerColor = RykoBrand.Surface, labelColor = RykoBrand.TextSecondary)
                         )
                     }
                 }
@@ -185,7 +216,8 @@ fun CatalogueSettingsPage(
                             selected = RykoAppearance.themeName == value,
                             onClick = { RykoAppearance.setTheme(context, value) },
                             label = { Text(value, fontSize = 11.sp) },
-                            leadingIcon = { Box(Modifier.size(10.dp).clip(CircleShape).background(appearanceThemePreview(value))) }
+                            leadingIcon = { Box(Modifier.size(10.dp).clip(CircleShape).background(appearanceThemePreview(value))) },
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = RykoBrand.Primary.copy(alpha = 0.18f), selectedLabelColor = RykoBrand.TextPrimary, containerColor = RykoBrand.Surface, labelColor = RykoBrand.TextSecondary)
                         )
                     }
                 }
