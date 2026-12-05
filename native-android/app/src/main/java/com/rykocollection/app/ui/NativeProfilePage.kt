@@ -1,5 +1,7 @@
 package com.rykocollection.app.ui
 
+import com.rykocollection.app.ui.theme.RykoBrand
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -25,10 +27,10 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.Instant
 
-private val ProfileAccent = Color(0xFFA99BFF)
-private val ProfileBackground = Color(0xFF08080C)
-private val ProfileSurface = Color(0xFF191820)
-private val ProfileMuted = Color(0xFFAAA8B5)
+private val ProfileAccent = RykoBrand.Primary
+private val ProfileBackground = RykoBrand.Background
+private val ProfileSurface = RykoBrand.Surface
+private val ProfileMuted = RykoBrand.TextSecondary
 
 @Serializable
 private data class RykoProfileRecord(
