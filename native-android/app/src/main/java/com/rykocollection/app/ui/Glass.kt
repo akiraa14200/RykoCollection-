@@ -78,9 +78,9 @@ fun Modifier.rykoGlass(
         base
             .hazeEffect(state = hazeState, style = blurStyle)
             .background(surfaceTint.copy(alpha = (surfaceTint.alpha * 0.72f).coerceIn(0.06f, 0.22f)), glassShape)
-            .then(if (showBorder) Modifier.border(1.dp, RykoBrand.Border, glassShape) else Modifier)
+            .then(if (showBorder) Modifier.border(1.dp, RykoBrand.Border.copy(alpha = 0.28f), glassShape) else Modifier)
     } else {
         base.background(surfaceTint.copy(alpha = if (RykoAppearance.isLight) 0.96f else 0.16f), glassShape)
-            .border(1.dp, RykoBrand.Border, glassShape)
+            .then(if (showBorder) Modifier.border(1.dp, RykoBrand.Border.copy(alpha = 0.28f), glassShape) else Modifier)
     }
 }
