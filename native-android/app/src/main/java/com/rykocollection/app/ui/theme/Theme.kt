@@ -1,9 +1,14 @@
 package com.rykocollection.app.ui.theme
 
+import android.content.Context
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -11,54 +16,155 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
 
 /**
- * RykoCollection visual system: Cyan + Midnight Black.
- * Keep accent use intentional; large surfaces stay neutral and dark.
+ * Single source of truth for RykoCollection appearance.
+ * All screen accents and surfaces read these snapshot-backed values so changing
+ * an option in Settings immediately updates every composed screen.
  */
+object RykoAppearance {
+    private const val PREFS = "ryko_appearance"
+    private const val ACCENT_KEY = "accent"
+    private const val THEME_KEY = "theme"
+
+    private val accentValues = setOf("Cyan", "Emerald", "Pink", "Red", "Orange", "Purple")
+    private val themeValues = setOf("Black", "Pure Black", "White", "Fade Orange", "Fade Green")
+
+    var accentName by mutableStateOf("Cyan")
+        private set
+    var themeName by mutableStateOf("Black")
+        private set
+
+    fun load(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        accentName = prefs.getString(ACCENT_KEY, "Cyan")?.takeIf { it in accentValues } ?: "Cyan"
+        themeName = prefs.getString(THEME_KEY, "Black")?.takeIf { it in themeValues } ?: "Black"
+    }
+
+    fun setAccent(context: Context, value: String) {
+        if (value !in accentValues) return
+        accentName = value
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(ACCENT_KEY, value).apply()
+    }
+
+    fun setTheme(context: Context, value: String) {
+        if (value !in themeValues) return
+        themeName = value
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(THEME_KEY, value).apply()
+    }
+
+    val isLight: Boolean get() = themeName == "White"
+
+    val accent: Color get() = when (accentName) {
+        "Emerald" -> Color(0xFF00D69B)
+        "Pink" -> Color(0xFFFF6FAE)
+        "Red" -> Color(0xFFFF5A5F)
+        "Orange" -> Color(0xFFFF9B42)
+        "Purple" -> Color(0xFFAD82FF)
+        else -> Color(0xFF00D9F5)
+    }
+}
+
 object RykoBrand {
-    val Primary = Color(0xFF00D9F5)
-    val Secondary = Color(0xFF68E8F7)
-    val Background = Color(0xFF0B0F12)
-    val Surface = Color(0xFF111820)
-    val Card = Color(0xFF000000)
-    val SurfaceRaised = Color(0xFF151D23)
-    val TextPrimary = Color(0xFFF5F7FA)
-    val TextSecondary = Color(0xFFA0ADB5)
-    val TextTertiary = Color(0xFF77858E)
-    val Border = Color(0xFF202A30)
+    val Primary: Color get() = RykoAppearance.accent
+    val Secondary: Color get() = when (RykoAppearance.accentName) {
+        "Emerald" -> Color(0xFF73E7BF)
+        "Pink" -> Color(0xFFFFA6CA)
+        "Red" -> Color(0xFFFF9A9D)
+        "Orange" -> Color(0xFFFFC17D)
+        "Purple" -> Color(0xFFD0B7FF)
+        else -> Color(0xFF68E8F7)
+    }
+    val Background: Color get() = when (RykoAppearance.themeName) {
+        "Pure Black" -> Color(0xFF000000)
+        "White" -> Color(0xFFF5F7F8)
+        "Fade Orange" -> Color(0xFF140F0B)
+        "Fade Green" -> Color(0xFF0A120E)
+        else -> Color(0xFF0B0F12)
+    }
+    val Surface: Color get() = when (RykoAppearance.themeName) {
+        "White" -> Color(0xFFFFFFFF)
+        "Fade Orange" -> Color(0xFF21170F)
+        "Fade Green" -> Color(0xFF111D16)
+        "Pure Black" -> Color(0xFF090909)
+        else -> Color(0xFF111820)
+    }
+    val Card: Color get() = when (RykoAppearance.themeName) {
+        "White" -> Color(0xFFFFFFFF)
+        "Fade Orange" -> Color(0xFF100B07)
+        "Fade Green" -> Color(0xFF060D09)
+        "Pure Black" -> Color(0xFF000000)
+        else -> Color(0xFF000000)
+    }
+    val SurfaceRaised: Color get() = when (RykoAppearance.themeName) {
+        "White" -> Color(0xFFF0F2F4)
+        "Fade Orange" -> Color(0xFF2B1D13)
+        "Fade Green" -> Color(0xFF19271D)
+        "Pure Black" -> Color(0xFF141414)
+        else -> Color(0xFF151D23)
+    }
+    val TextPrimary: Color get() = if (RykoAppearance.isLight) Color(0xFF111820) else Color(0xFFF5F7FA)
+    val TextSecondary: Color get() = if (RykoAppearance.isLight) Color(0xFF53616A) else Color(0xFFA0ADB5)
+    val TextTertiary: Color get() = if (RykoAppearance.isLight) Color(0xFF697780) else Color(0xFF77858E)
+    val Border: Color get() = when (RykoAppearance.themeName) {
+        "White" -> Color(0xFFD5DDE2)
+        "Fade Orange" -> Color(0xFF493222)
+        "Fade Green" -> Color(0xFF2B4433)
+        "Pure Black" -> Color(0xFF292929)
+        else -> Color(0xFF29343A)
+    }
     val Success = Color(0xFF69D9A5)
     val Warning = Color(0xFFF2C66D)
     val Error = Color(0xFFFF8D9A)
 }
 
-private val RykoColors = darkColorScheme(
-    primary = RykoBrand.Primary,
-    onPrimary = Color(0xFF00242A),
-    primaryContainer = Color(0xFF12343A),
-    onPrimaryContainer = Color(0xFFD8FAFF),
-    secondary = RykoBrand.Secondary,
-    onSecondary = Color(0xFF00252B),
-    secondaryContainer = Color(0xFF15343A),
-    onSecondaryContainer = Color(0xFFD8FAFF),
-    background = RykoBrand.Background,
-    surface = RykoBrand.Surface,
-    surfaceDim = RykoBrand.Background,
-    surfaceBright = Color(0xFF29343A),
-    surfaceContainerLowest = RykoBrand.Background,
-    surfaceContainerLow = Color(0xFF11171B),
-    surfaceContainer = RykoBrand.Surface,
-    surfaceContainerHigh = RykoBrand.SurfaceRaised,
-    surfaceContainerHighest = Color(0xFF263239),
-    surfaceVariant = RykoBrand.SurfaceRaised,
-    onBackground = RykoBrand.TextPrimary,
-    onSurface = RykoBrand.TextPrimary,
-    onSurfaceVariant = RykoBrand.TextSecondary,
-    outline = RykoBrand.Border,
-    outlineVariant = Color(0x66343F45),
-    error = RykoBrand.Error,
-    onError = Color(0xFF2B080D)
-)
+@Composable
+private fun rykoColorScheme() = if (RykoAppearance.isLight) {
+    lightColorScheme(
+        primary = RykoBrand.Primary,
+        onPrimary = Color(0xFFFFFFFF),
+        primaryContainer = RykoBrand.Primary.copy(alpha = 0.14f),
+        onPrimaryContainer = Color(0xFF172027),
+        secondary = RykoBrand.Secondary,
+        onSecondary = Color(0xFF172027),
+        background = RykoBrand.Background,
+        surface = RykoBrand.Surface,
+        surfaceVariant = RykoBrand.SurfaceRaised,
+        onBackground = RykoBrand.TextPrimary,
+        onSurface = RykoBrand.TextPrimary,
+        onSurfaceVariant = RykoBrand.TextSecondary,
+        outline = RykoBrand.Border,
+        outlineVariant = RykoBrand.Border.copy(alpha = 0.7f),
+        error = RykoBrand.Error
+    )
+} else {
+    darkColorScheme(
+        primary = RykoBrand.Primary,
+        onPrimary = Color(0xFF071114),
+        primaryContainer = RykoBrand.Primary.copy(alpha = 0.18f),
+        onPrimaryContainer = RykoBrand.TextPrimary,
+        secondary = RykoBrand.Secondary,
+        onSecondary = Color(0xFF071114),
+        secondaryContainer = RykoBrand.Secondary.copy(alpha = 0.15f),
+        onSecondaryContainer = RykoBrand.TextPrimary,
+        background = RykoBrand.Background,
+        surface = RykoBrand.Surface,
+        surfaceDim = RykoBrand.Background,
+        surfaceBright = RykoBrand.SurfaceRaised,
+        surfaceContainerLowest = RykoBrand.Background,
+        surfaceContainerLow = RykoBrand.Surface,
+        surfaceContainer = RykoBrand.Surface,
+        surfaceContainerHigh = RykoBrand.SurfaceRaised,
+        surfaceContainerHighest = RykoBrand.SurfaceRaised,
+        surfaceVariant = RykoBrand.SurfaceRaised,
+        onBackground = RykoBrand.TextPrimary,
+        onSurface = RykoBrand.TextPrimary,
+        onSurfaceVariant = RykoBrand.TextSecondary,
+        outline = RykoBrand.Border,
+        outlineVariant = RykoBrand.Border.copy(alpha = 0.7f),
+        error = RykoBrand.Error,
+        onError = Color(0xFF2B080D)
+    )
+}
 
-/** Shared type scale. Prefer these styles over one-off sizes in new UI. */
 private val RykoTypography = Typography(
     displayLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp),
     displayMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 29.sp, lineHeight = 35.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp),
@@ -79,7 +185,7 @@ private val RykoTypography = Typography(
 @Composable
 fun RykoTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = RykoColors,
+        colorScheme = rykoColorScheme(),
         typography = RykoTypography,
         content = content
     )
