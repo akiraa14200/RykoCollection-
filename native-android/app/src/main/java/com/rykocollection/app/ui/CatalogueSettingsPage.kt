@@ -152,7 +152,7 @@ fun CatalogueSettingsPage(
     }
 
     Column(
-        Modifier.fillMaxSize().background(RykoBrand.Background)
+        Modifier.fillMaxSize().background(RykoBrand.BackgroundBrush)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -454,7 +454,7 @@ private fun SettingsLegalDocumentPage(
 ) {
     Column(
         Modifier.fillMaxSize()
-            .background(RykoBrand.Background)
+            .background(RykoBrand.BackgroundBrush)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
