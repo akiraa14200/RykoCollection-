@@ -1,5 +1,7 @@
 package com.rykocollection.app.ui
 
+import com.rykocollection.app.ui.theme.RykoBrand
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -28,10 +30,10 @@ import coil.compose.AsyncImage
 import com.rykocollection.app.data.*
 import kotlinx.coroutines.launch
 
-private val EBg=Color(0xFF080808)
+private val EBg=RykoBrand.Background
 private val ESurface=Color(0xB31B1B1F)
-private val EAccent=Color(0xFFA99BFF)
-private val EMuted=Color(0xFFAAA8B5)
+private val EAccent=RykoBrand.Primary
+private val EMuted=RykoBrand.TextSecondary
 
 @Composable
 fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onSignIn:()->Unit = {}) {
@@ -495,7 +497,7 @@ private fun EntryProgressCounter(
 private fun EntryHero(m:AniListDetail,manga:Boolean,providerName:String,saved:Boolean,hasOpinion:Boolean,onReadWatch:()->Unit,onSave:()->Unit,onOpinion:()->Unit,onShare:()->Unit) {
     Box(Modifier.fillMaxWidth().height(276.dp).background(ESurface)){
         AsyncImage(m.bannerImage ?: m.coverImage?.imageUrl,m.title.display,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x44000000),Color(0xFF08080C)))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x44000000),RykoBrand.Background))))
         val context=LocalContext.current
     Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(12.dp).rykoGlass(18.dp, Color(0xD91B1B1F), 0.28f).padding(7.dp),verticalAlignment=Alignment.Bottom){
             AsyncImage(m.coverImage?.imageUrl,m.title.display,Modifier.width(105.dp).height(148.dp).clip(RoundedCornerShape(12.dp)),contentScale=ContentScale.Crop)
