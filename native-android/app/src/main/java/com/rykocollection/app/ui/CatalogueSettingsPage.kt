@@ -57,6 +57,15 @@ import kotlinx.coroutines.launch
 private val SettingsAccent = Color(0xFFA99BFF)
 private val SettingsMuted = Color(0xFFAAA8B5)
 
+private enum class SettingsLegalPage(val title: String) {
+    ABOUT("About RykoCollection"),
+    PROVIDERS("Data Sources & Credits"),
+    TERMS("Terms & Policies"),
+    PRIVACY("Privacy & Data"),
+    LEGAL("Legal Notices"),
+    OPEN_SOURCE("Open-source Licenses")
+}
+
 @Composable
 fun CatalogueSettingsPage(
     onProviderChanged: (CatalogueProvider) -> Unit = {},
@@ -71,6 +80,15 @@ fun CatalogueSettingsPage(
     var leadMinutes by remember { mutableStateOf(NotificationCenterStore.leadMinutes(context)) }
     var notificationHistoryCount by remember { mutableStateOf(NotificationCenterStore.all(context).size) }
     var showClearHistoryDialog by remember { mutableStateOf(false) }
+    var legalPage by remember { mutableStateOf<SettingsLegalPage?>(null) }
+
+    fun openExternalLink(url: String) {
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }.onFailure {
+            Toast.makeText(context, "Could not open this link", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     fun openSystemSettings(intent: Intent, failureMessage: String) {
         runCatching {
@@ -79,6 +97,15 @@ fun CatalogueSettingsPage(
         }.onFailure {
             Toast.makeText(context, failureMessage, Toast.LENGTH_SHORT).show()
         }
+    }
+
+    if (legalPage != null) {
+        SettingsLegalDocumentPage(
+            page = legalPage!!,
+            onBack = { legalPage = null },
+            onOpenLink = { openExternalLink(it) }
+        )
+        return
     }
 
     if (showClearHistoryDialog) {
@@ -283,10 +310,43 @@ fun CatalogueSettingsPage(
             }
         }
 
-        SettingsGroup(title = "ABOUT") {
+        SettingsGroup(title = "ABOUT & LEGAL") {
             Text("RykoCollection", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = SettingsMuted, fontSize = 11.sp)
-            Text("Cache clearing never removes your saved anime/manga library or pending sync operations.", color = SettingsMuted, fontSize = 10.sp, lineHeight = 15.sp)
+            SettingsAction(
+                icon = Icons.Outlined.Settings,
+                title = "About RykoCollection",
+                subtitle = "What the app does, who operates it and what it does not provide."
+            ) { legalPage = SettingsLegalPage.ABOUT }
+            SettingsAction(
+                icon = Icons.Outlined.Language,
+                title = "Data sources & credits",
+                subtitle = "Official provider links, what data each service supplies and important usage conditions."
+            ) { legalPage = SettingsLegalPage.PROVIDERS }
+            SettingsAction(
+                icon = Icons.Outlined.Settings,
+                title = "Terms & policies",
+                subtitle = "App use, third-party services, content ownership and service limitations."
+            ) { legalPage = SettingsLegalPage.TERMS }
+            SettingsAction(
+                icon = Icons.Outlined.Storage,
+                title = "Privacy & data",
+                subtitle = "Local storage, account/profile data, AniList sync and external requests."
+            ) { legalPage = SettingsLegalPage.PRIVACY }
+            SettingsAction(
+                icon = Icons.Outlined.Notifications,
+                title = "Legal notices & copyright",
+                subtitle = "Third-party rights, takedown/contact requests and unresolved provider restrictions."
+            ) { legalPage = SettingsLegalPage.LEGAL }
+            SettingsAction(
+                icon = Icons.Outlined.Sync,
+                title = "Open-source licenses",
+                subtitle = "Notices for libraries used by the Android app, including NewPipe Extractor."
+            ) { legalPage = SettingsLegalPage.OPEN_SOURCE }
+            Text(
+                "These in-app notices are a transparency summary, not a substitute for legal review or a complete published privacy policy.",
+                color = SettingsMuted, fontSize = 10.sp, lineHeight = 15.sp
+            )
         }
     }
 }
@@ -324,5 +384,193 @@ private fun SettingsAction(
             Text(subtitle, color = SettingsMuted, fontSize = 10.sp, lineHeight = 14.sp)
         }
         Text("›", color = SettingsAccent, fontSize = 21.sp, fontWeight = FontWeight.Light)
+    }
+}
+
+
+@Composable
+private fun SettingsLegalDocumentPage(
+    page: SettingsLegalPage,
+    onBack: () -> Unit,
+    onOpenLink: (String) -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize()
+            .background(Color(0xFF08090D))
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        TextButton(onClick = onBack) { Text("‹ Settings", color = SettingsAccent) }
+        Text(page.title, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+        when (page) {
+            SettingsLegalPage.ABOUT -> {
+                SettingsGroup("INDEPENDENT PROJECT") {
+                    LegalText("RykoCollection is an independent anime and manga discovery, metadata and personal-library application. It is not owned by, operated by, sponsored by or endorsed by AniList, MyAnimeList, Jikan, Tenrai, Kitsu, MangaUpdates, MangaDex, YouTube, publishers, studios or other rights holders.")
+                    LegalText("RykoCollection does not host or distribute anime episodes, manga pages, scanlations or downloadable entertainment files. The app displays catalogue information and chapter/episode metadata from third-party services. News stories open at their original publishers.")
+                    LegalText("Names, logos, artwork, descriptions, ratings, videos and other third-party materials remain the property of their respective owners. Provider names are shown only to identify data sources.")
+                }
+                SettingsGroup("APP DETAILS") {
+                    LegalText("Version \${BuildConfig.VERSION_NAME} (\${BuildConfig.VERSION_CODE})")
+                    LegalText("Developer / contact: rykocollection@gmail.com")
+                    LegalText("For corrections, accessibility issues, privacy requests or rights-holder notices, contact the developer using the address above and include the affected screen, title or URL.")
+                }
+            }
+            SettingsLegalPage.PROVIDERS -> {
+                SettingsGroup("ANILIST") {
+                    LegalText("Used for catalogue metadata such as titles, descriptions, covers, banners, genres, tags, characters, staff, scores, recommendations, trailers and airing schedules. AniList OAuth is also used for optional account/list synchronization.")
+                    LegalText("Important terms issue: AniList's current API terms restrict use inside competing, non-complementary anime/manga list or tracker services. RykoCollection includes library tracking and sync features. We have not verified written authorization or an applicable exception for this app. Do not treat this integration as confirmed compliant or make a public release relying on it until this restriction is resolved directly with AniList.")
+                    LegalText("The app uses the public GraphQL API, request pacing and a local response cache; it is not intended as a bulk catalogue export or API backup. These technical measures do not override the tracker restriction.")
+                    LegalLink("AniList website", "Official service", "https://anilist.co", onOpenLink)
+                    LegalLink("AniList API documentation", "GraphQL API reference", "https://docs.anilist.co/", onOpenLink)
+                    LegalLink("AniList API Terms of Use", "Read the current restrictions before distribution", "https://docs.anilist.co/guide/terms-of-use", onOpenLink)
+                    LegalLink("AniList privacy / site terms", "Official AniList policy page", "https://anilist.co/terms", onOpenLink)
+                }
+                SettingsGroup("TENRAI & MYANIMELIST DATA") {
+                    LegalText("The app's Jikan-compatible catalogue selector and ranking requests currently use Tenrai's public API. The chapter-count fallback also calls Jikan v4 directly. Tenrai is an unofficial MyAnimeList-catalogue API and is not affiliated with or endorsed by MyAnimeList. MyAnimeList data and marks remain with their respective owners.")
+                    LegalText("The app does not embed a Tenrai private server key. Requests should remain within the provider's published public rate limits. Tenrai's terms permit mobile-app use but do not grant rights to third-party catalogue artwork or other underlying content.")
+                    LegalLink("Tenrai API documentation", "Actual API used by the catalogue and rankings", "https://api.tenrai.org/documentation", onOpenLink)
+                    LegalLink("Tenrai Terms of Service", "Usage, rate limits and third-party data", "https://tenrai.org/terms", onOpenLink)
+                    LegalLink("Tenrai FAQ", "Affiliation and attribution notes", "https://api.tenrai.org/faq", onOpenLink)
+                    LegalLink("Jikan website", "Unofficial MyAnimeList API project", "https://jikan.moe", onOpenLink)
+                    LegalLink("Jikan API documentation", "Direct chapter-count fallback", "https://docs.api.jikan.moe/", onOpenLink)
+                    LegalLink("Jikan Terms of Use", "Jikan usage policy", "https://jikan.moe/terms", onOpenLink)
+                    LegalLink("MyAnimeList Terms", "Underlying catalogue site's terms", "https://myanimelist.net/about/terms_of_use", onOpenLink)
+                }
+                SettingsGroup("KITSU") {
+                    LegalText("Kitsu supplies catalogue metadata through its public JSON:API endpoint and is also used as a metadata fallback for chapter counts. RykoCollection does not claim to be an official Kitsu client and does not upload a Kitsu list.")
+                    LegalText("Use is subject to Kitsu's current policies and any applicable rights in the returned data. Review the provider's current terms before relying on this integration for a public or commercial release.")
+                    LegalLink("Kitsu website", "Official service", "https://kitsu.app/", onOpenLink)
+                    LegalLink("Kitsu API endpoint", "Public JSON:API used by the app", "https://kitsu.io/api/edge", onOpenLink)
+                    LegalLink("Kitsu API documentation", "Community-maintained reference for the JSON:API", "https://hummingbird-me.github.io/api-docs/", onOpenLink)
+                }
+                SettingsGroup("MANGAUPDATES") {
+                    LegalText("MangaUpdates supplies manga release/chapter metadata. Its API documentation explicitly requires credit, reasonable spacing between requests and caching. RykoCollection identifies MangaUpdates as the source in the chapter section and caches chapter metadata locally for six hours.")
+                    LegalLink("MangaUpdates website", "Original database", "https://www.mangaupdates.com/", onOpenLink)
+                    LegalLink("MangaUpdates API documentation & acceptable-use policy", "Includes mandatory credit and request/caching guidance", "https://mangaupdates.apidocumentation.com/", onOpenLink)
+                }
+                SettingsGroup("MANGADEX") {
+                    LegalText("MangaDex is used as a secondary source for manga chapter metadata only. The current app does not host MangaDex chapter pages or distribute scanlation files. MangaDex's API policy requires credit. If chapter reading or distribution is ever added, additional conditions apply, including scanlation-group credit/removal requests and the API policy's restrictions on ads or paid services.")
+                    LegalLink("MangaDex website", "Official service", "https://mangadex.org/", onOpenLink)
+                    LegalLink("MangaDex API documentation & acceptable-use policy", "Official project documentation", "https://gitlab.com/mangadex-pub/mangadex-api-docs/-/blob/main/index.md", onOpenLink)
+                }
+                SettingsGroup("ANI.ZIP") {
+                    LegalText("ani.zip supplies episode-title and air-date metadata for anime entries. RykoCollection uses this endpoint for episode metadata only; it does not obtain or host episode video files from ani.zip.")
+                    LegalLink("ani.zip episode metadata API", "Endpoint used by the app", "https://api.ani.zip/v1/episodes", onOpenLink)
+                }
+                SettingsGroup("NEWSROOM & VIDEO") {
+                    LegalText("The Newsroom receives feed data through RykoCollection's feed service. Each story displays the publisher/source name supplied with the feed and opens the original article. Article text, publisher marks and images remain owned by their respective publishers and rights holders.")
+                    LegalText("The video player uses YouTube as an external video platform and NewPipe Extractor as a software library. YouTube videos remain hosted and controlled by YouTube and their uploaders.")
+                    LegalLink("RykoCollection news feed service", "Feed aggregation endpoint", "https://ryko-84zbxiwqx-z-hub.vercel.app/", onOpenLink)
+                    LegalLink("YouTube Terms of Service", "Terms for YouTube-hosted videos", "https://www.youtube.com/t/terms", onOpenLink)
+                }
+                SettingsGroup("ACCOUNT BACKEND") {
+                    LegalText("Optional RykoCollection account/profile features use the app's configured Supabase-compatible backend. Public profile fields and visibility are controlled by the profile settings. The backend operator must publish and maintain the actual server-side retention, deletion and contact policy before public release.")
+                    LegalLink("Supabase Terms", "Backend service terms", "https://supabase.com/terms", onOpenLink)
+                    LegalLink("Supabase Privacy Policy", "Backend service privacy information", "https://supabase.com/privacy", onOpenLink)
+                }
+            }
+            SettingsLegalPage.TERMS -> {
+                SettingsGroup("TERMS OF USE · APP SUMMARY") {
+                    LegalText("RykoCollection is provided for personal discovery, catalogue browsing and library-management purposes. Use the app lawfully and respect the terms, rate limits, licences and content restrictions of every connected provider.")
+                    LegalText("Do not use the app to scrape or overload services, bypass access controls, redistribute provider databases, upload infringing material, impersonate a provider or imply an official partnership. Do not use external links to access material unlawfully.")
+                    LegalText("RykoCollection is an independent interface. It does not own third-party catalogues, artwork, videos, articles, trademarks or user contributions. Third-party services may change, restrict or remove data and features without notice.")
+                    LegalText("Metadata can be incomplete, outdated or incorrect. Verify important information with the original provider or rights holder. The app and third-party services are provided subject to availability; no uninterrupted service or data accuracy is promised.")
+                    LegalText("These are draft in-app terms and a plain-language summary. The operator's legal identity, governing law, formal liability wording and final acceptance process have not been supplied or legally reviewed. Do not present this page as a finalized legal contract.")
+                }
+                SettingsGroup("THIRD-PARTY POLICIES") {
+                    LegalText("Using a provider through RykoCollection does not replace that provider's own terms or privacy policy. Provider terms may change. The provider links in Data Sources & Credits are the starting point for reviewing current requirements.")
+                    LegalText("AniList's tracker restriction is unresolved for this app. MangaUpdates requires source credit, reasonable request spacing and caching. MangaDex requires API credit and has additional restrictions if chapter content is distributed.")
+                }
+                SettingsGroup("COPYRIGHT & REPORTS") {
+                    LegalText("If you believe content shown in the app infringes your rights, contact rykocollection@gmail.com with the work/title, exact screen or URL, the material concerned, proof of your authority to act and the action requested. This is a contact route, not a promise that every request is valid or that removal is automatic.")
+                }
+            }
+            SettingsLegalPage.PRIVACY -> {
+                SettingsGroup("INFORMATION STORED ON YOUR DEVICE") {
+                    LegalText("The app stores preferences such as the selected catalogue provider and reminder settings, local library state, notification history and cached catalogue/news responses. Poster and banner images may be cached by the image loader. You can clear catalogue and image caches from Settings; clearing cache does not delete your saved library.")
+                    LegalText("When you connect AniList, the app stores an authentication token for API access and sends authenticated requests to AniList when you use list and sync features. AniList controls the information on its service under its own privacy policy.")
+                }
+                SettingsGroup("NETWORK & ACCOUNT DATA") {
+                    LegalText("Browsing sends search terms, media IDs and ordinary network request information to the selected catalogue provider or the relevant metadata service. Newsroom requests go to the RykoCollection feed service; opening a story takes you to the publisher's website. Providers and hosting services may process request metadata such as IP address, timestamps and requested endpoints under their own policies.")
+                    LegalText("If you create or use a RykoCollection account, profile features can send profile fields such as username, display name, bio, avatar URL and public/private visibility to the configured backend. A public profile and activity may be visible to other users. Sign-in credentials are handled by the configured authentication provider; they are not intended to be displayed on your public profile.")
+                    LegalText("If you use AniList sync, list entries and changes you request may be sent to AniList. Review AniList's privacy and account settings for how that service stores and displays your list.")
+                }
+                SettingsGroup("CONTROL, RETENTION & REQUESTS") {
+                    LegalText("Local preferences and caches remain on the device until cleared or app data is removed. Notification permissions can be changed in Android settings. Server-side account/profile retention and deletion depend on the configured RykoCollection backend; a complete retention schedule and self-service account-deletion flow have not been verified in this app build.")
+                    LegalText("For a privacy question or a request about a RykoCollection profile, contact rykocollection@gmail.com and include the account username. Do not send passwords, access tokens or other secret credentials by email.")
+                    LegalText("This is a current implementation summary, not a complete jurisdiction-specific privacy policy. The operator must confirm all backend logs, backups, processors, retention periods and deletion procedures before publishing a store-compliant privacy policy.")
+                }
+            }
+            SettingsLegalPage.LEGAL -> {
+                SettingsGroup("INDEPENDENCE & TRADEMARKS") {
+                    LegalText("AniList, MyAnimeList, Jikan, Tenrai, Kitsu, MangaUpdates, MangaDex, YouTube and all publisher, studio, author and platform names/logos belong to their respective owners. Their appearance in RykoCollection identifies a source or destination only and does not imply affiliation, sponsorship or endorsement.")
+                }
+                SettingsGroup("RIGHTS-HOLDER CONTACT") {
+                    LegalText("For a copyright, trademark, privacy or data-correction notice, email rykocollection@gmail.com. Include your name and contact details, the work or right involved, the exact title/screen/URL, the material you are reporting, your authority to act and the specific correction or removal requested. Please do not include passwords or access tokens.")
+                }
+                SettingsGroup("KNOWN COMPLIANCE ITEMS") {
+                    LegalText("AniList: resolve the API terms restriction on competing tracker services before public distribution of the AniList-powered tracking/sync features.")
+                    LegalText("MangaUpdates: keep its source credit visible and retain request spacing and caching. The current chapter metadata cache is six hours.")
+                    LegalText("MangaDex: credit the API. The current integration is metadata-only; if chapter reading is introduced, review scanlation-group attribution/removal requirements and the no-ads/no-paid-services condition.")
+                    LegalText("Tenrai/Jikan: respect published API limits, do not imply MyAnimeList affiliation, and remember that API access does not grant rights to third-party catalogue assets.")
+                    LegalText("NewPipe Extractor: the app includes a GPL-3.0-or-later library. Review the corresponding-source and notice obligations before distributing the APK.")
+                }
+                SettingsGroup("IMPORTANT") {
+                    LegalText("This page is a transparency notice, not legal advice or a legal opinion that every integration is authorized. Provider terms and rights can change. Obtain a qualified legal review and written permissions where required before commercial or public distribution.")
+                }
+            }
+            SettingsLegalPage.OPEN_SOURCE -> {
+                SettingsGroup("VIDEO EXTRACTION") {
+                    LegalText("NewPipe Extractor v0.27.1 is included as a direct dependency. Its upstream project is licensed under GNU GPL version 3 or later. This is a copyleft licence; distributing an app that links it may create source-code, licence-copy and corresponding-source obligations. Have the exact distribution model reviewed and publish all required source and notices before release.")
+                    LegalLink("NewPipe Extractor source repository", "TeamNewPipe / NewPipeExtractor", "https://github.com/TeamNewPipe/NewPipeExtractor", onOpenLink)
+                    LegalLink("GNU GPL version 3", "Full licence text", "https://www.gnu.org/licenses/gpl-3.0.html", onOpenLink)
+                }
+                SettingsGroup("OTHER DIRECT LIBRARIES") {
+                    LegalText("The Android app also uses AndroidX / Jetpack Compose, Kotlin and kotlinx.serialization, Ktor, Coil, Haze, Supabase Kotlin SDK, Room, WorkManager and Google Play Services. Review the licence and notice files distributed with each exact dependency version.")
+                    LegalLink("Apache License 2.0", "Used by many Android and networking libraries; verify each dependency individually", "https://www.apache.org/licenses/LICENSE-2.0", onOpenLink)
+                    LegalLink("AndroidX / Jetpack Compose", "Android developer documentation", "https://developer.android.com/jetpack/compose", onOpenLink)
+                    LegalLink("Ktor", "Networking library", "https://ktor.io/", onOpenLink)
+                    LegalLink("Coil", "Image loading library", "https://coil-kt.github.io/coil/", onOpenLink)
+                    LegalLink("Supabase Kotlin", "Backend client SDK", "https://github.com/supabase-community/supabase-kt", onOpenLink)
+                }
+                SettingsGroup("RELEASE CHECKLIST") {
+                    LegalText("This is not a complete software bill of materials. Before publishing, generate a licence report from the resolved Gradle dependency graph, include required copyright and licence texts in the APK or a linked notices page, and verify NewPipe Extractor's GPL obligations for the exact app distribution.")
+                }
+            }
+        }
+        Text(
+            "RykoCollection · Third-party names and content remain with their respective owners.",
+            color = SettingsMuted, fontSize = 10.sp, lineHeight = 15.sp,
+            modifier = Modifier.padding(bottom = 18.dp)
+        )
+    }
+}
+
+@Composable
+private fun LegalText(value: String) {
+    Text(value, color = SettingsMuted, fontSize = 11.sp, lineHeight = 17.sp)
+}
+
+@Composable
+private fun LegalLink(
+    title: String,
+    subtitle: String,
+    url: String,
+    onOpenLink: (String) -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth()
+            .background(Color.White.copy(alpha = 0.035f), RoundedCornerShape(13.dp))
+            .clickable { onOpenLink(url) }
+            .padding(11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = SettingsMuted, fontSize = 10.sp, lineHeight = 14.sp)
+        }
+        Text("↗", color = SettingsAccent, fontSize = 17.sp)
     }
 }
