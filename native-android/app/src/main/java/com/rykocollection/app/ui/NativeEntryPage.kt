@@ -140,7 +140,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
         finally { api.close(); loading = false }
     }
     if(loading && media==null) {
-        Box(Modifier.fillMaxSize().background(Color.Black),contentAlignment=Alignment.Center){CircularProgressIndicator(color=EAccent)}
+        Box(Modifier.fillMaxSize().background(RykoBrand.Background),contentAlignment=Alignment.Center){CircularProgressIndicator(color=EAccent)}
         return
     }
     val item=media
@@ -159,7 +159,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Color.Black).nestedScroll(entryNestedScroll)) {
+    Column(Modifier.fillMaxSize().background(RykoBrand.Background).nestedScroll(entryNestedScroll)) {
         EntryHero(item, mangaMode, providerName, saved = isSaved, hasOpinion = hasOpinion, collapseOffsetPx = { heroCollapsePx }, onReadWatch = {
             val choices = officialPlatformLinks(item, mangaMode)
             if (choices.size > 1) {
@@ -364,7 +364,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                             }
                         },
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = EAccent, contentColor = RykoBrand.Surface)
+                        colors = ButtonDefaults.buttonColors(containerColor = EAccent, contentColor = RykoBrand.OnPrimary)
                     ) {
                         if (savingOpinion) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = RykoBrand.Surface)
                         else Text(if (hasOpinion) "Update rating" else "Save rating", fontWeight = FontWeight.Bold)
@@ -594,7 +594,7 @@ private fun ColumnScope.EntryOverview(m:AniListDetail,manga:Boolean,providerName
     LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(start=16.dp, top=16.dp, end=16.dp, bottom=144.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
         item {
             Text("STORY",color=EAccent,fontSize=12.sp,fontWeight=FontWeight.Bold,letterSpacing=1.5.sp)
-            Text(clean(m.description).ifBlank{"No synopsis has been provided by $providerName."},color=Color(0xFFE0E0E0),fontSize=15.5.sp,lineHeight=23.sp,modifier=Modifier.fillMaxWidth().rykoGlass(16.dp, Color(0xD91B1B1F), 0.20f).padding(14.dp).padding(top=7.dp))
+            Text(clean(m.description).ifBlank{"No synopsis has been provided by $providerName."},color=RykoBrand.TextPrimary,fontSize=15.5.sp,lineHeight=23.sp,modifier=Modifier.fillMaxWidth().rykoGlass(16.dp, Color(0xD91B1B1F), 0.20f).padding(14.dp).padding(top=7.dp))
         }
         if (providerName.equals("AniList", ignoreCase = true)) {
             item {
@@ -863,7 +863,7 @@ private fun CharacterDialog(edge:AniListCharacterEdge,onClose:()->Unit){
                 item{EInfo("Birthday",c.dateOfBirth?.display())}
                 item{EInfo("Favourites",c.favourites?.toString())}
                 val bio=clean(c.description)
-                if(bio.isNotBlank()) item{Text("BIOGRAPHY",color=EAccent,fontSize = 12.sp,fontWeight=FontWeight.Bold);Text(bio,color=Color(0xFFE0E0E0),fontSize=12.sp,lineHeight=18.sp)}
+                if(bio.isNotBlank()) item{Text("BIOGRAPHY",color=EAccent,fontSize = 12.sp,fontWeight=FontWeight.Bold);Text(bio,color=RykoBrand.TextPrimary,fontSize=12.sp,lineHeight=18.sp)}
                 item{Text("Character information supplied by AniList.",color=EMuted,fontSize = 12.sp)}
             }
         }
