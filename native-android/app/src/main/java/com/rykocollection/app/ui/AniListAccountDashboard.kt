@@ -212,6 +212,7 @@ fun AniListAccountDashboard(isActive: Boolean = true, onEntry: (Int, Boolean) ->
     val lifecycleOwner = LocalLifecycleOwner.current
     var token by remember { mutableStateOf(AniListAuthStore.token(context)) }
     var viewer by remember { mutableStateOf<AccountViewer?>(null) }
+    var refresh by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var syncing by remember { mutableStateOf(false) }
@@ -243,7 +244,7 @@ fun AniListAccountDashboard(isActive: Boolean = true, onEntry: (Int, Boolean) ->
         onDispose { observer?.let(lifecycleOwner.lifecycle::removeObserver) }
     }
 
-    LaunchedEffect(token) {
+    LaunchedEffect(token, refresh) {
         viewer = null
         error = null
         val activeToken = token ?: return@LaunchedEffect
