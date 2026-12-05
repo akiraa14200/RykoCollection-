@@ -301,7 +301,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(link.site.ifBlank { "Open platform" }, color = Color(0xFFE5E3EC), fontSize = 13.sp)
+                        Text(link.site.ifBlank { "Open platform" }, color = RykoBrand.TextPrimary, fontSize = 13.sp)
                         Icon(Icons.Default.OpenInNew, null, tint = EAccent, modifier = Modifier.size(17.dp))
                     }
                 }
