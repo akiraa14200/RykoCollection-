@@ -149,7 +149,7 @@ internal fun NativeProfilePage(
                     )
                 } else {
                     Box(
-                        Modifier.size(86.dp).clip(CircleShape).background(Color(0xFF39324E)),
+                        Modifier.size(86.dp).clip(CircleShape).background(RykoBrand.Border),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -172,7 +172,7 @@ internal fun NativeProfilePage(
                     Button(
                         modifier = Modifier.weight(1f),
                         onClick = { editing = true; notice = null; error = null },
-                        colors = ButtonDefaults.buttonColors(containerColor = ProfileAccent, contentColor = Color(0xFF17151F))
+                        colors = ButtonDefaults.buttonColors(containerColor = ProfileAccent, contentColor = RykoBrand.Surface)
                     ) { Text("Edit profile", fontWeight = FontWeight.Bold) }
                     OutlinedButton(
                         modifier = Modifier.weight(1f),
@@ -194,7 +194,7 @@ internal fun NativeProfilePage(
                 Button(
                     onClick = onOpenAdmin,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = ProfileAccent, contentColor = Color(0xFF17151F))
+                    colors = ButtonDefaults.buttonColors(containerColor = ProfileAccent, contentColor = RykoBrand.Surface)
                 ) { Text("Open Admin Workspace", fontWeight = FontWeight.Bold) }
             }
 
@@ -351,7 +351,7 @@ private fun ProfileEditCard(
                 onClick = onSave,
                 enabled = !saving,
                 modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(containerColor = ProfileAccent, contentColor = Color(0xFF17151F))
+                colors = ButtonDefaults.buttonColors(containerColor = ProfileAccent, contentColor = RykoBrand.Surface)
             ) {
                 if (saving) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                 else Text("Save changes", fontWeight = FontWeight.Bold)
