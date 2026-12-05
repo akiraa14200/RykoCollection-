@@ -61,6 +61,12 @@ fun GenreDistributionChart(
     }
     var selectedIndex by remember(profile.distribution) { mutableIntStateOf(0) }
     val selected = profile.distribution.getOrNull(selectedIndex)
+    val segmentAnimations = profile.distribution.mapIndexed { index, _ ->
+        animateFloatAsState(
+            targetValue = if (index == selectedIndex) 1f else 0.84f,
+            label = "genre-segment"
+        )
+    }
 
     Column(
         modifier = modifier
@@ -132,10 +138,7 @@ fun GenreDistributionChart(
                         )
                         var start = -90f
                         profile.distribution.forEachIndexed { index, item ->
-                            val animated by animateFloatAsState(
-                                targetValue = if (index == selectedIndex) 1f else 0.84f,
-                                label = "genre-segment"
-                            )
+                            val animated = segmentAnimations[index].value
                             val sweep = item.percentage * 3.6f
                             drawArc(
                                 color = genreColor(item.name).copy(alpha = animated),
