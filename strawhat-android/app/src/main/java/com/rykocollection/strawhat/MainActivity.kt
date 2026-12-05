@@ -128,7 +128,7 @@ class MainActivity : Activity() {
                     error: WebResourceError?
                 ) {
                     if (request?.isForMainFrame == true) {
-                        progress.visibility = View.GONE
+                        progress.setVisibility(View.GONE)
                         Toast.makeText(this@MainActivity, "Could not load admin workspace. Check your connection.", Toast.LENGTH_LONG).show()
                     }
                 }
