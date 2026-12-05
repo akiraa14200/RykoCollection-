@@ -142,6 +142,9 @@ interface AniListDeletionDao {
     @Query("DELETE FROM anilist_sync_deletions WHERE id = :id")
     suspend fun complete(id: Long)
 
+    @Query("DELETE FROM anilist_sync_deletions WHERE mediaType = :mediaType AND provider = :provider AND providerId = :providerId")
+    suspend fun cancelForEntry(mediaType: String, provider: String, providerId: String)
+
     @Query("UPDATE anilist_sync_deletions SET attempts = attempts + 1, lastError = :error WHERE id = :id")
     suspend fun recordFailure(id: Long, error: String)
 }
