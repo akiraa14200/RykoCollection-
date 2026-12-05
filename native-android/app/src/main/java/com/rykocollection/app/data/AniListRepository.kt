@@ -11,6 +11,7 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.put
@@ -630,26 +631,26 @@ class AniListRepository {
     ): List<AniListMedia> {
         val query = """
             query(
-              $search: String,
-              $type: MediaType!,
-              $page: Int!,
-              $format: MediaFormat,
-              $status: MediaStatus,
-              $genre_in: [String],
-              $seasonYear: Int,
-              $averageScore_greater: Int,
-              $sort: [MediaSort]!
+              ${'$'}search: String,
+              ${'$'}type: MediaType!,
+              ${'$'}page: Int!,
+              ${'$'}format: MediaFormat,
+              ${'$'}status: MediaStatus,
+              ${'$'}genre_in: [String],
+              ${'$'}seasonYear: Int,
+              ${'$'}averageScore_greater: Int,
+              ${'$'}sort: [MediaSort]!
             ) {
-              Page(page: $page, perPage: 30) {
+              Page(page: ${'$'}page, perPage: 30) {
                 media(
-                  search: $search,
-                  type: $type,
-                  format: $format,
-                  status: $status,
-                  genre_in: $genre_in,
-                  seasonYear: $seasonYear,
-                  averageScore_greater: $averageScore_greater,
-                  sort: $sort,
+                  search: ${'$'}search,
+                  type: ${'$'}type,
+                  format: ${'$'}format,
+                  status: ${'$'}status,
+                  genre_in: ${'$'}genre_in,
+                  seasonYear: ${'$'}seasonYear,
+                  averageScore_greater: ${'$'}averageScore_greater,
+                  sort: ${'$'}sort,
                   isAdult: false
                 ) {
                   id title { english romaji native }
@@ -661,17 +662,17 @@ class AniListRepository {
             }
         """.trimIndent()
         val variables = buildJsonObject {
-            if (term.isNotBlank()) put("search", term.trim())
-            put("type", if (manga) "MANGA" else "ANIME")
+            if (term.isNotBlank()) put("search", JsonPrimitive(term.trim()))
+            put("type", JsonPrimitive(if (manga) "MANGA" else "ANIME"))
             put("page", page.coerceAtLeast(1))
-            format?.takeIf { it != "All" }?.let { put("format", it) }
-            status?.takeIf { it != "All" }?.let { put("status", it) }
+            format?.takeIf { it != "All" }?.let { put("format", JsonPrimitive(it)) }
+            status?.takeIf { it != "All" }?.let { put("status", JsonPrimitive(it)) }
             genre?.takeIf { it != "All" }?.let {
-                put("genre_in", buildJsonArray { add(it) })
+                put("genre_in", buildJsonArray { add(JsonPrimitive(it)) })
             }
             seasonYear?.let { put("seasonYear", it) }
             minimumScore?.takeIf { it > 0 }?.let { put("averageScore_greater", it) }
-            put("sort", buildJsonArray { add(sort) })
+            put("sort", buildJsonArray { add(JsonPrimitive(sort)) })
         }
         return request(query, variables).data?.Page?.media.orEmpty()
     }
