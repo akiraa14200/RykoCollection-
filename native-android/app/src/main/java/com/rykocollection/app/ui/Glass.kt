@@ -56,7 +56,7 @@ fun Modifier.rykoGlass(
     surfaceTint: Color = RykoGlassLevel.Secondary.fill,
     highlight: Float = 0.28f,
     blurRadius: Dp = 26.dp,
-    showBorder: Boolean = true
+    showBorder: Boolean = false
 ): Modifier {
     val hazeState = LocalRykoHazeState.current
     // Keep every glass-backed card and control softly rounded; avoid sharp rectangular corners.
