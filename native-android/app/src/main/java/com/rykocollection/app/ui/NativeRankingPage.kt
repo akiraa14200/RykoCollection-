@@ -69,7 +69,7 @@ private fun TenraiRankingContent() {
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 Text("MYANIMELIST COMMUNITY", color = RankAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
-                Text(if (manga) "Top Manga" else "Top Anime", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                Text(if (manga) "Top Manga" else "Top Anime", color = RykoBrand.TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Ranked using MyAnimeList community scores and member counts via Tenrai.", color = Color(0xFFD4D0DF), fontSize = 12.sp)
                 Text("These are MAL community ratings, not your personal rating.", color = RankMuted, fontSize = 12.sp)
             }
@@ -87,7 +87,7 @@ private fun TenraiRankingContent() {
                             .clickable { manga = index == 1 }.padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(label, color = if (selected) Color.White else RankMuted, fontSize = 12.sp,
+                        Text(label, color = if (selected) RykoBrand.OnPrimary else RankMuted, fontSize = 12.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
                     }
                 }
@@ -102,7 +102,7 @@ private fun TenraiRankingContent() {
                         label = { Text(label, fontSize = 12.sp) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = RykoBrand.Border,
-                            selectedLabelColor = Color.White
+                            selectedLabelColor = RykoBrand.OnPrimary
                         )
                     )
                 }
@@ -117,7 +117,7 @@ private fun TenraiRankingContent() {
                 placeholder = { Text("Search ranked titles…", color = RankMuted) },
                 leadingIcon = { Icon(Icons.Default.Search, null, tint = RankAccent) },
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                    focusedTextColor = RykoBrand.TextPrimary, unfocusedTextColor = RykoBrand.TextPrimary,
                     focusedBorderColor = RankAccent, unfocusedBorderColor = RykoBrand.Border,
                     cursorColor = RankAccent
                 ),
@@ -127,7 +127,7 @@ private fun TenraiRankingContent() {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("MAL LEADERBOARD", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                    Text("MAL LEADERBOARD", color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
                     Text(if (sort == "TOP_RATED") "Titles with more than 1,000 list entries" else "Community metadata · Served by Tenrai", color = RankMuted, fontSize = 12.sp)
                 }
                 IconButton(onClick = { retry++ }) { Icon(Icons.Default.Refresh, "Refresh MAL rankings", tint = RankAccent) }
@@ -138,7 +138,7 @@ private fun TenraiRankingContent() {
         } else if (error != null) {
             item {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(RykoBrand.Card).padding(18.dp)) {
-                    Text("MAL rankings unavailable", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("MAL rankings unavailable", color = RykoBrand.TextPrimary, fontWeight = FontWeight.Bold)
                     Text(error.orEmpty(), color = RankMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                     TextButton(onClick = { retry++ }) { Text("Try again", color = RankAccent) }
                 }
@@ -162,7 +162,7 @@ private fun TenraiRankingContent() {
                 }
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (search.isBlank()) "FULL LEADERBOARD" else "SEARCH RESULTS", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+                        Text(if (search.isBlank()) "FULL LEADERBOARD" else "SEARCH RESULTS", color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
                         Spacer(Modifier.weight(1f))
                         Text("${visibleRows.size} titles", color = RankMuted, fontSize = 12.sp)
                     }
@@ -188,7 +188,7 @@ private fun RankSpotlightCard(row: AniListRankMedia, rank: Int) {
                 Text("MAL #$rank", color = Color(0xFF17130B), fontSize = 12.sp, fontWeight = FontWeight.Black, modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFFFFD77A)).padding(horizontal = 10.dp, vertical = 5.dp))
                 Text("TOP RATED", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
             }
-            Text(row.title.display, color = Color.White, fontSize = 23.sp, lineHeight = 27.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(row.title.display, color = RykoBrand.TextPrimary, fontSize = 23.sp, lineHeight = 27.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(row.averageScore?.let { String.format("%.1f", it / 10f) } ?: "—", color = Color(0xFFFFD77A), fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
                 Text(" / 10", color = Color.White, fontSize = 12.sp)
