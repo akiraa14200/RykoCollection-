@@ -112,7 +112,6 @@ object GenreDistributionCalculator {
             emptyList()
         }
 
-        val mappedNames = usableTags.mapNotNull { tagToGenre[it.name.trim().lowercase()] }.toSet()
         val themes = usableTags.asSequence()
             .filter { tagToGenre[it.name.trim().lowercase()] == null }
             .map { it.name.trim() }
