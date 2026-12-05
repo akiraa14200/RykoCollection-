@@ -83,7 +83,7 @@ fun NotificationCenterPage(onOpenAnime: (Int) -> Unit) {
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF15151D))
+            colors = CardDefaults.cardColors(containerColor = RykoBrand.Surface)
         ) {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -182,7 +182,7 @@ private fun NotificationRecordCard(
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = if (record.isRead) Color(0xFF111117) else Color(0xFF201C30))
+        colors = CardDefaults.cardColors(containerColor = if (record.isRead) RykoBrand.Background else RykoBrand.SurfaceRaised)
     ) {
         Row(
             Modifier.fillMaxWidth().padding(12.dp),
