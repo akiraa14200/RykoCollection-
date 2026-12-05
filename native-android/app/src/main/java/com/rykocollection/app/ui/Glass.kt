@@ -21,11 +21,27 @@ import dev.chrisbanes.haze.hazeEffect
 /** Shared source for live, source-backed frosted surfaces across Ryko. */
 val LocalRykoHazeState = staticCompositionLocalOf<HazeState?> { null }
 
-enum class RykoGlassLevel(val fill: Color, val highlight: Float, val radius: Dp) {
-    Primary(RykoBrand.Surface.copy(alpha = 0.20f), 0.34f, 24.dp),
-    Secondary(RykoBrand.Surface.copy(alpha = 0.16f), 0.28f, 20.dp),
-    Floating(RykoBrand.SurfaceRaised.copy(alpha = 0.24f), 0.40f, 22.dp),
-    Subtle(RykoBrand.Surface.copy(alpha = 0.12f), 0.20f, 14.dp)
+enum class RykoGlassLevel {
+    Primary, Secondary, Floating, Subtle;
+
+    val fill: Color get() = when (this) {
+        Primary -> RykoBrand.Surface.copy(alpha = 0.20f)
+        Secondary -> RykoBrand.Surface.copy(alpha = 0.16f)
+        Floating -> RykoBrand.SurfaceRaised.copy(alpha = 0.24f)
+        Subtle -> RykoBrand.Surface.copy(alpha = 0.12f)
+    }
+    val highlight: Float get() = when (this) {
+        Primary -> 0.34f
+        Secondary -> 0.28f
+        Floating -> 0.40f
+        Subtle -> 0.20f
+    }
+    val radius: Dp get() = when (this) {
+        Primary -> 24.dp
+        Secondary -> 20.dp
+        Floating -> 22.dp
+        Subtle -> 14.dp
+    }
 }
 
 /**
@@ -60,9 +76,9 @@ fun Modifier.rykoGlass(
         base
             .hazeEffect(state = hazeState, style = blurStyle)
             .background(surfaceTint.copy(alpha = (surfaceTint.alpha * 0.72f).coerceIn(0.06f, 0.22f)), glassShape)
-            .border(0.8.dp, Color.White.copy(alpha = safeHighlight * 0.34f), glassShape)
+            .border(1.dp, RykoBrand.Border, glassShape)
     } else {
         base.background(surfaceTint.copy(alpha = 0.16f), glassShape)
-            .border(0.8.dp, Color.White.copy(alpha = 0.14f), glassShape)
+            .border(1.dp, RykoBrand.Border, glassShape)
     }
 }
