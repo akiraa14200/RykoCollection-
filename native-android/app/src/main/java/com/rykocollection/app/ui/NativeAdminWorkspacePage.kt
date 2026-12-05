@@ -150,7 +150,8 @@ internal fun NativeAdminWorkspacePage(
             if (result["ok"]?.jsonPrimitive?.booleanOrNull != true) throw IllegalStateException(result.str("error", "Video discovery failed."))
             loadDiscovery()
             notice = "Checked " + source.str("label") + ": " + result.str("fetched", "0") + " fetched, " + result.str("added", "0") + " queued."
-        } catch (t: Throwable) { error = t.message ?: "Video discovery failed." }
+        } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t error = t.message ?: "Video discovery failed." }
         finally { discoveryBusy = false }
     }
 
@@ -174,7 +175,8 @@ internal fun NativeAdminWorkspacePage(
                 columns = Columns.raw("id,title_id,legacy_title_id,source_id,video_url,platform,video_title,creator_name,creator_avatar_url,action_type,action_url,sort_order,created_at")
             ) { order("sort_order", Order.ASCENDING); limit(300) }.decodeList<JsonObject>()
             notice = "Video approved and published."
-        } catch (t: Throwable) { error = t.message ?: "Could not publish discovered video." }
+        } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t error = t.message ?: "Could not publish discovered video." }
         finally { discoveryBusy = false }
     }
 
@@ -185,7 +187,8 @@ internal fun NativeAdminWorkspacePage(
             }) { filter { eq("id", item.str("id")) } }
             loadDiscovery()
             notice = "Video rejected."
-        } catch (t: Throwable) { error = t.message ?: "Could not reject video." }
+        } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t error = t.message ?: "Could not reject video." }
     }
 
     var titleCount by remember { mutableIntStateOf(0) }
@@ -288,6 +291,7 @@ internal fun NativeAdminWorkspacePage(
                 }
             }
         } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t
             error = t.message ?: "Could not load workspace data."
         } finally { loading = false }
     }
@@ -298,6 +302,7 @@ internal fun NativeAdminWorkspacePage(
         try {
             storage = client.postgrest.rpc("admin_storage_usage").decodeList<JsonObject>()
         } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t
             error = t.message ?: "Storage usage could not be loaded."
         } finally { loading = false }
     }
@@ -460,7 +465,8 @@ internal fun NativeAdminWorkspacePage(
                                             else client.postgrest["titles"].update(payload) { filter { eq("id", editingTitleId!!) } }
                                             titleName = ""; titleCover = ""; titleSynopsis = ""; editingTitleId = null
                                             loadAll(); notice = "Catalogue entry saved to the shared website."
-                                        } catch (t: Throwable) { error = t.message ?: "Couldn't save catalogue entry." }
+                                        } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t error = t.message ?: "Couldn't save catalogue entry." }
                                         finally { saving = false }
                                     }
                                 },
@@ -486,7 +492,8 @@ internal fun NativeAdminWorkspacePage(
                                 }
                                 if (error == null) notice = if (done) "AniList catalogue sync completed." else "Sync checkpoint saved. Tap Continue sync to process the next batch."
                                 loadAll()
-                            } catch (t: Throwable) { error = t.message ?: "AniList sync failed." }
+                            } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t error = t.message ?: "AniList sync failed." }
                             finally { aniSyncBusy = false }
                         }
                     }
@@ -534,7 +541,8 @@ internal fun NativeAdminWorkspacePage(
                                     if (characterEditingId == null) client.postgrest["characters"].insert(payload)
                                     else client.postgrest["characters"].update(payload) { filter { eq("id", characterEditingId!!) } }
                                     characterName = ""; characterImage = ""; characterBio = ""; characterEditingId = null; loadAll(); notice = "Character saved."
-                                } catch (t: Throwable) { error = t.message ?: "Couldn't add character." }
+                                } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t error = t.message ?: "Couldn't add character." }
                                 finally { saving = false }
                             }
                         }, enabled = !saving, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = Color(0xFF17151F))) { Text("Add character", fontSize = 12.sp) }
@@ -572,7 +580,8 @@ internal fun NativeAdminWorkspacePage(
                                         put("action_type", "watch"); put("action_url", shortUrl.trim()); put("sort_order", 0)
                                     })
                                     shortUrl = ""; shortTitle = ""; shortCreator = ""; loadAll(); notice = "Short added to the video feed."
-                                } catch (t: Throwable) { error = t.message ?: "Could not add Short." }
+                                } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t error = t.message ?: "Could not add Short." }
                                 finally { saving = false }
                             }
                         }, enabled = !saving, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = Color(0xFF17151F))) { Text("Add to Shorts", fontSize = 12.sp) }
@@ -595,7 +604,8 @@ internal fun NativeAdminWorkspacePage(
                                         put("source_type", sourceType); put("source_key", key); put("label", sourceLabel.ifBlank { key })
                                     })
                                     sourceKey = ""; sourceLabel = ""; loadDiscovery(); notice = "Discovery source saved."
-                                } catch (t: Throwable) { error = t.message ?: "Could not save source." }
+                                } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t error = t.message ?: "Could not save source." }
                                 finally { discoveryBusy = false }
                             }
                         }, enabled = !discoveryBusy, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = Color(0xFF17151F))) { Text("Add source", fontSize = 12.sp) }
@@ -647,7 +657,8 @@ internal fun NativeAdminWorkspacePage(
                                     if (videoEditingId == null) client.postgrest["related_videos"].insert(payload)
                                     else client.postgrest["related_videos"].update(payload) { filter { eq("id", videoEditingId!!) } }
                                     videoUrl = ""; videoTitle = ""; creatorName = ""; creatorAvatar = ""; videoSortOrder = "0"; videoActionUrl = ""; videoEditingId = null; loadAll(); notice = "Related video saved."
-                                } catch (t: Throwable) { error = t.message ?: "Couldn't add video." }
+                                } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t error = t.message ?: "Couldn't add video." }
                                 finally { saving = false }
                             }
                         }, enabled = !saving, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = Color(0xFF17151F))) { Text("Add related video", fontSize = 12.sp) }
@@ -741,7 +752,8 @@ internal fun NativeAdminWorkspacePage(
                                         put("key", "social_links"); put("value", values)
                                     }) { onConflict = "key" }
                                     notice = "Social links saved to the live website footer."
-                                } catch (t: Throwable) { error = t.message ?: "Couldn't save website settings." }
+                                } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t error = t.message ?: "Couldn't save website settings." }
                                 finally { saving = false }
                             }
                         }, enabled = !saving, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = Color(0xFF17151F))) { Text("Save live website links", fontSize = 12.sp) }
