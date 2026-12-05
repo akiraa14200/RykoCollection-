@@ -383,7 +383,7 @@ internal fun NativeAdminWorkspacePage(
                                         "settings" -> Icons.Outlined.Settings
                                         else -> Icons.Outlined.Cloud
                                     }, null, tint = if (active) AdminAccent else AdminMuted, modifier = Modifier.size(18.dp))
-                                    Text(when (item.id) { "videos" -> "Videos"; "settings" -> "Settings"; else -> item.label }, color = if (active) Color.White else AdminMuted, fontSize = 12.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                                    Text(when (item.id) { "videos" -> "Videos"; "settings" -> "Settings"; else -> item.label }, color = if (active) RykoBrand.OnPrimary else AdminMuted, fontSize = 12.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                                 }
                             }
                             repeat(4 - rowTabs.size) { Spacer(Modifier.weight(1f)) }
@@ -841,7 +841,7 @@ private fun AdminInput(label: String, value: String, minLines: Int = 1, onChange
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = AdminAccent, unfocusedBorderColor = AdminLine,
             focusedLabelColor = AdminAccent, unfocusedLabelColor = AdminMuted,
-            focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+            focusedTextColor = RykoBrand.TextPrimary, unfocusedTextColor = RykoBrand.TextPrimary,
             cursorColor = AdminAccent
         ),
         shape = RoundedCornerShape(13.dp)
