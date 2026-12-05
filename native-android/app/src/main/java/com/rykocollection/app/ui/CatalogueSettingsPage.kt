@@ -1,5 +1,7 @@
 package com.rykocollection.app.ui
 
+import com.rykocollection.app.ui.theme.RykoBrand
+
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings as AndroidSettings
@@ -54,7 +56,7 @@ import com.rykocollection.app.data.NotificationCenterStore
 import com.rykocollection.app.data.AiringReminderScheduler
 import kotlinx.coroutines.launch
 
-private val SettingsAccent = Color(0xFFA99BFF)
+private val SettingsAccent = RykoBrand.Primary
 private val SettingsMuted = Color(0xFFAAA8B5)
 
 private enum class SettingsLegalPage(val title: String) {
@@ -128,7 +130,7 @@ fun CatalogueSettingsPage(
     }
 
     Column(
-        Modifier.fillMaxSize().background(Color(0xFF08090D))
+        Modifier.fillMaxSize().background(RykoBrand.Background)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -354,7 +356,7 @@ fun CatalogueSettingsPage(
 @Composable
 private fun SettingsGroup(title: String, content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().rykoGlass(20.dp, Color(0xFF17191F), 0.34f).padding(15.dp),
+        Modifier.fillMaxWidth().rykoGlass(20.dp, RykoBrand.Surface, 0.34f).padding(15.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(title, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
@@ -396,7 +398,7 @@ private fun SettingsLegalDocumentPage(
 ) {
     Column(
         Modifier.fillMaxSize()
-            .background(Color(0xFF08090D))
+            .background(RykoBrand.Background)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
