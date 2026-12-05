@@ -695,7 +695,7 @@ private fun EntryEpisodeChapterSection(media: AniListDetail, mangaMode: Boolean)
         mutableIntStateOf(if (mangaMode) media.chapters ?: 0 else media.episodes ?: 0)
     }
     var source by remember(media.id, mangaMode) {
-        mutableStateOf(api.cachedPage(firstCacheKey)?.source ?: if (mangaMode) "Searching sources…" else "Episode metadata")
+        mutableStateOf(api.cachedPage(firstCacheKey)?.source ?: if (mangaMode) "Searching sources…" else "ani.zip")
     }
     var page by remember(media.id, mangaMode) { mutableIntStateOf(0) }
     var loading by remember(media.id, mangaMode) { mutableStateOf(false) }
@@ -762,7 +762,7 @@ private fun EntryEpisodeChapterSection(media: AniListDetail, mangaMode: Boolean)
                 )
                 Text(
                     if (mangaMode) "Chapter records: ${rows.size} · Source: $source"
-                    else "Episode titles: ${rows.size}",
+                    else "Episode titles: ${rows.size} · Source: $source",
                     color = EMuted,
                     fontSize = 12.sp
                 )
