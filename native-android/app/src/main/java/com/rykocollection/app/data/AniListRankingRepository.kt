@@ -1,17 +1,8 @@
 package com.rykocollection.app.data
 
 
-import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.engine.android.Android
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
-import io.ktor.http.ContentType
-import io.ktor.http.contentType
-import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 @Serializable
 data class AniListRankEnvelope(val data: AniListRankData? = null, val errors: List<AniListRankError> = emptyList())
@@ -60,22 +51,10 @@ class AniListRankingRepository {
               }
             }
         """.trimIndent()
-        val client = HttpClient(Android) {
-            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; isLenient = true }) }
-        }
-        try {
-            AniListRequestGate.awaitTurn()
-            val httpResponse = client.post("https://graphql.anilist.co") {
-                contentType(ContentType.Application.Json)
-                setBody(mapOf("query" to query))
-            }
-            AniListRequestGate.check(httpResponse)
-            val response: AniListRankEnvelope = httpResponse.body()
-            response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
-            return response.data?.Page?.media.orEmpty()
-                .filter { it.averageScore != null || sort != "TOP_RATED" }
-        } finally {
-            client.close()
-        }
+        val httpResponse = AniListHttpClient.postGraphQL(query)
+        val response: AniListRankEnvelope = httpResponse.body()
+        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+        return response.data?.Page?.media.orEmpty()
+            .filter { it.averageScore != null || sort != "TOP_RATED" }
     }
 }
