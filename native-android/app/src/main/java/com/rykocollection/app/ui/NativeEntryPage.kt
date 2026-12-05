@@ -566,7 +566,22 @@ private fun EntryHero(m:AniListDetail,manga:Boolean,providerName:String,saved:Bo
         }
     }
     m.nextAiringEpisode?.takeIf{!manga && it.episode>0}?.let{
-        Text("NEXT EPISODE · EPISODE ${it.episode} · ${countdown(it.timeUntilAiring)}",color=EAccent,fontSize = 12.sp,modifier=Modifier.fillMaxWidth().layout { measurable, constraints -> val placeable = measurable.measure(constraints.copy(minHeight = 32.dp.roundToPx(), maxHeight = 32.dp.roundToPx())); val progress = (collapseOffsetPx() / (276.dp.toPx())).coerceIn(0f, 1f); val visibleHeight = (32.dp.roundToPx() * (1f - progress)).roundToInt(); layout(placeable.width, visibleHeight) { placeable.place(0, 0) } }.height(32.dp).clipToBounds().graphicsLayer { val progress = (collapseOffsetPx() / (276.dp.toPx())).coerceIn(0f, 1f); alpha = 1f - progress; scaleY = 1f - progress }.background(ESurface).padding(9.dp))
+        Text(
+            "NEXT EPISODE · EPISODE ${it.episode} · ${countdown(it.timeUntilAiring)}",
+            color = EAccent,
+            fontSize = 11.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(34.dp)
+                .graphicsLayer {
+                    val progress = (collapseOffsetPx() / 276.dp.toPx()).coerceIn(0f, 1f)
+                    alpha = 1f - progress
+                }
+                .background(ESurface)
+                .padding(horizontal = 12.dp, vertical = 9.dp)
+        )
     }
 }
 
