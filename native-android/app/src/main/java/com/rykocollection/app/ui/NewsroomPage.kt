@@ -1,5 +1,7 @@
 package com.rykocollection.app.ui
 
+import com.rykocollection.app.ui.theme.RykoBrand
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -44,9 +46,9 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 
 private const val NEWS_API = "https://ryko-84zbxiwqx-z-hub.vercel.app"
-private val NewsAccent = Color(0xFFA99BFF)
-private val NewsMuted = Color(0xFF96949F)
-private val NewsSurface = Color(0xFF111115)
+private val NewsAccent = RykoBrand.Primary
+private val NewsMuted = RykoBrand.TextTertiary
+private val NewsSurface = RykoBrand.Surface
 
 private data class NewsStory(val title:String,val link:String,val description:String,val date:String,val source:String,val category:String,val image:String?=null) {
     val time:Long get() = runCatching { Instant.parse(date).toEpochMilli() }.getOrElse { runCatching { java.time.OffsetDateTime.parse(date).toInstant().toEpochMilli() }.getOrElse { runCatching { java.time.ZonedDateTime.parse(date, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() }.getOrDefault(0L) } }
