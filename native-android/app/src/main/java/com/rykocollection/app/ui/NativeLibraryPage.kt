@@ -188,7 +188,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
     val genres = remember(allEntries) { listOf("All genres") + allEntries.flatMap { it.genres }.distinct().sorted() }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().then(if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier).background(LibraryBg),
+        modifier = Modifier.fillMaxSize().then(if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier).background(RykoBrand.BackgroundBrush),
         contentPadding = PaddingValues(bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
