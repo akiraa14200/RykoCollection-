@@ -200,11 +200,11 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("YOUR SPACE", color = LibraryAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
-                        Text("My Library", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("My Library", color = RykoBrand.TextPrimary, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
                         Text("Your anime and manga, all in one place.", color = LibraryMuted, fontSize = 12.sp)
                     }
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("${allEntries.size}", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("${allEntries.size}", color = RykoBrand.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                         Text("TITLES", color = LibraryMuted, fontSize = 12.sp, letterSpacing = 1.sp)
                     }
                 }
@@ -340,7 +340,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("${filtered.size} TITLES", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                        Text("${filtered.size} TITLES", color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
                         Text(sortMode, color = LibraryMuted, fontSize = 12.sp)
                     }
                     IconButton(onClick = { viewMode = if (viewMode == "Grid") "List" else "Grid" }) {
@@ -476,7 +476,7 @@ private fun LibraryContinuePoster(entry: LibraryEntry, onOpen: () -> Unit, onPro
                     .background(Color(0xD9000000)).padding(horizontal = 6.dp, vertical = 3.dp),
                 color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
-        Text(entry.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+        Text(entry.title, color = RykoBrand.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 2, overflow = TextOverflow.Ellipsis, minLines = 2)
         LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)),
             color = LibraryAccent, trackColor = Color(0xFF34343A))
@@ -558,7 +558,7 @@ private fun LibraryCollectionSummary(total: Int, active: Int, completed: Int) {
 @Composable
 private fun LibrarySummaryMetric(label: String, value: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(value.toString(), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+        Text(value.toString(), color = RykoBrand.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
         Text(label, color = LibraryMuted, fontSize = 8.sp, fontWeight = FontWeight.Medium)
     }
 }
