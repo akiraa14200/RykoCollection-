@@ -3,6 +3,7 @@ package com.rykocollection.app.ui
 import com.rykocollection.app.ui.theme.RykoBrand
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -71,19 +72,19 @@ fun NotificationCenterPage(onOpenAnime: (Int) -> Unit) {
     val unreadCount = records.count { !it.isRead }
 
     Column(
-        Modifier.fillMaxSize().background(Color.Black).padding(horizontal = 18.dp, vertical = 20.dp),
+        Modifier.fillMaxSize().background(RykoBrand.Background).padding(horizontal = 18.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text("YOUR UPDATES", color = RykoBrand.Primary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-            Text("Notifications", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-            Text("$unreadCount unread · $upcomingCount scheduled reminders", color = Color(0xFF9999A5), fontSize = 12.sp)
+            Text("Notifications", color = RykoBrand.TextPrimary, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+            Text("$unreadCount unread · $upcomingCount scheduled reminders", color = RykoBrand.TextSecondary, fontSize = 12.sp)
         }
 
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = RykoBrand.Surface)
+            colors = CardDefaults.cardColors(containerColor = RykoBrand.Surface, contentColor = RykoBrand.TextPrimary)
         ) {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
