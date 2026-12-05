@@ -57,7 +57,7 @@ private fun TenraiRankingContent() {
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(RykoBrand.Background),
+        modifier = Modifier.fillMaxSize().background(RykoBrand.BackgroundBrush),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 140.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
