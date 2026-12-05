@@ -95,14 +95,14 @@ fun GenreDistributionChart(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     "GENRE PROFILE",
-                    color = Color.White,
+                    color = RykoBrand.TextPrimary,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.25.sp
                 )
                 Text(
                     "Explore what defines this story",
-                    color = Color(0xFFAAA8B5),
+                    color = RykoBrand.TextSecondary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
                 )
@@ -205,18 +205,18 @@ fun GenreDistributionChart(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             selected?.name ?: "Genres",
-                            color = Color(0xFFE9E7F2),
+                            color = RykoBrand.TextPrimary,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1
                         )
                         Text(
                             selected?.let { "${it.percentage}%" } ?: "—",
-                            color = Color.White,
+                            color = RykoBrand.TextPrimary,
                             fontSize = 29.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
-                        Text("ESTIMATED", color = Color(0xFF8F8D9A), fontSize = 9.sp, letterSpacing = 1.2.sp)
+                        Text("ESTIMATED", color = RykoBrand.TextTertiary, fontSize = 9.sp, letterSpacing = 1.2.sp)
                     }
                 }
 
@@ -247,7 +247,7 @@ fun GenreDistributionChart(
                     Text("WHY ${item.name.uppercase()}?", color = genreColor(item.name), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
                     Text(
                         item.supportingTags.joinToString("  ·  "),
-                        color = Color(0xFFD0CED9),
+                        color = RykoBrand.TextSecondary,
                         fontSize = 11.sp
                     )
                 }
@@ -255,7 +255,7 @@ fun GenreDistributionChart(
         } else {
             Text(
                 "Not enough reliable tag evidence to calculate percentages. Showing the official genres instead.",
-                color = Color(0xFFB7B4C2),
+                color = RykoBrand.TextSecondary,
                 fontSize = 11.sp,
                 lineHeight = 16.sp
             )
@@ -273,7 +273,7 @@ fun GenreDistributionChart(
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text(
                     "STORY THEMES",
-                    color = Color(0xFFBDBAC8),
+                    color = RykoBrand.TextSecondary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.3.sp
@@ -291,7 +291,7 @@ fun GenreDistributionChart(
 
         Text(
             "Based on AniList tag relevance · not official story-time percentages",
-            color = Color(0xFF858391),
+            color = RykoBrand.TextTertiary,
             fontSize = 11.sp,
             lineHeight = 16.sp
         )
@@ -348,7 +348,7 @@ private fun GenreBarRow(
             )
             Text(
                 "${item.percentage}%",
-                color = Color.White,
+                color = RykoBrand.TextPrimary,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.ExtraBold
             )
@@ -400,7 +400,7 @@ private fun GenreLegendRow(
             )
             Text(
                 "${item.percentage}%",
-                color = Color.White,
+                color = RykoBrand.TextPrimary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -427,7 +427,7 @@ private fun GenreLegendRow(
 private fun GenreChip(label: String, color: Color) {
     Surface(
         color = color.copy(alpha = 0.13f),
-        contentColor = Color(0xFFE2E0EB),
+        contentColor = RykoBrand.TextPrimary,
         shape = RoundedCornerShape(50),
         modifier = Modifier.border(1.dp, color.copy(alpha = 0.25f), RoundedCornerShape(50))
     ) {
