@@ -65,7 +65,7 @@ fun LibraryStatusDialog(
                     Text("ANILIST SAVE FAILED", color = Color(0xFFFFA6AE), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text(errorMessage, color = Color(0xFFE5D9DC), fontSize = 11.sp, lineHeight = 16.sp)
                     if (onRetry != null) TextButton(onClick = onRetry, modifier = Modifier.align(Alignment.End)) {
-                        Text("Retry save", color = Color(0xFFA99BFF), fontWeight = FontWeight.Bold)
+                        Text("Retry save", color = RykoBrand.Primary, fontWeight = FontWeight.Bold)
                     }
                 }
             } else if (statusMessage != null) {
@@ -83,7 +83,7 @@ fun LibraryStatusDialog(
                 }
                 Slider(value = score, onValueChange = { score = it }, valueRange = 0f..100f, steps = 99, enabled = !saving)
                 TextButton(onClick = { onScoreSave(score.takeIf { it > 0f }?.toDouble()) }, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
-                    Text("Save rating", color = Color(0xFFA99BFF), fontWeight = FontWeight.Bold)
+                    Text("Save rating", color = RykoBrand.Primary, fontWeight = FontWeight.Bold)
                 }
             }
             if (onRemove != null) TextButton(onClick = onRemove, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
