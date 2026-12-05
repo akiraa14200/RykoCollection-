@@ -111,6 +111,18 @@ class TubePlayerActivity : ComponentActivity() {
             background = ta.getDrawable(0)
             ta.recycle()
         }
+    private fun appearanceAccentColor(): Int {
+        val name = getSharedPreferences("ryko_appearance", MODE_PRIVATE).getString("accent", "Cyan")
+        return when (name) {
+            "Emerald" -> Color.rgb(0, 214, 155)
+            "Pink" -> Color.rgb(255, 111, 174)
+            "Red" -> Color.rgb(255, 90, 95)
+            "Orange" -> Color.rgb(255, 155, 66)
+            "Purple" -> Color.rgb(173, 130, 255)
+            else -> Color.rgb(0, 217, 245)
+        }
+    }
+
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun actionLabel(text: String, size: Float = 14f): TextView =
@@ -263,7 +275,7 @@ class TubePlayerActivity : ComponentActivity() {
             })
         }
 
-        // Rebuilt watch page to follow the supplied reference: purple rounded header,
+        // Rebuilt watch page with RykoCollection's current global accent.
         // title + metadata, creator row, engagement controls, comments preview and vertical feed.
         val details = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
@@ -340,7 +352,7 @@ class TubePlayerActivity : ComponentActivity() {
         }
         actions.addView(iconAction(R.drawable.ic_share, "Share").apply { setOnClickListener { shareVideo() } }, LinearLayout.LayoutParams(0, dp(48), 1f))
         saveAction = iconAction(if (isSaved()) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark, "Save video").apply {
-            imageTintList = android.content.res.ColorStateList.valueOf(if (isSaved()) Color.rgb(205, 185, 255) else Color.WHITE)
+            imageTintList = android.content.res.ColorStateList.valueOf(if (isSaved()) appearanceAccentColor() else Color.WHITE)
             setOnClickListener { toggleSaved() }
         }
         actions.addView(saveAction, LinearLayout.LayoutParams(0, dp(48), 1f))
@@ -777,7 +789,7 @@ class TubePlayerActivity : ComponentActivity() {
         val ids = prefs.getStringSet("ids", emptySet())?.toMutableSet() ?: mutableSetOf()
         if (!ids.add(currentVideoId)) ids.remove(currentVideoId)
         prefs.edit().putStringSet("ids", ids).apply()
-        saveAction?.apply { setImageResource(if (ids.contains(currentVideoId)) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark); imageTintList = android.content.res.ColorStateList.valueOf(if (ids.contains(currentVideoId)) Color.rgb(170,145,255) else Color.WHITE) }
+        saveAction?.apply { setImageResource(if (ids.contains(currentVideoId)) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark); imageTintList = android.content.res.ColorStateList.valueOf(if (ids.contains(currentVideoId)) appearanceAccentColor() else Color.WHITE) }
         Toast.makeText(this, if (ids.contains(currentVideoId)) "Saved to your RykoTube list" else "Removed from saved videos", Toast.LENGTH_SHORT).show()
     }
 
