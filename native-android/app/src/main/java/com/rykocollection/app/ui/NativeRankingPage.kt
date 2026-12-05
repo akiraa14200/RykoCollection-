@@ -2,6 +2,7 @@ package com.rykocollection.app.ui
 
 import com.rykocollection.app.ui.theme.RykoBrand
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -83,7 +84,7 @@ private fun TenraiRankingContent() {
                     val selected = manga == (index == 1)
                     Box(
                         Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                            .background(if (selected) RykoBrand.Border else Color.Transparent)
+                            .background(if (selected) RykoBrand.Primary else Color.Transparent)
                             .clickable { manga = index == 1 }.padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -101,7 +102,7 @@ private fun TenraiRankingContent() {
                         onClick = { sort = key },
                         label = { Text(label, fontSize = 12.sp) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = RykoBrand.Border,
+                            selectedContainerColor = RykoBrand.Primary,
                             selectedLabelColor = RykoBrand.OnPrimary
                         )
                     )
@@ -225,6 +226,20 @@ private fun MalRankCard(row: AniListRankMedia, rank: Int) {
             Text(row.title.display, color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(listOfNotNull(row.format?.replace('_', ' '), row.seasonYear?.toString(), row.status?.replace('_', ' ')).joinToString(" · ").ifBlank { "MyAnimeList title" }, color = RankMuted, fontSize = 12.sp, maxLines = 1)
             Text("${row.popularity?.toString() ?: "—"} MAL members", color = RankMuted, fontSize = 12.sp)
+            val scoreProgress = animateFloatAsState(
+                targetValue = ((row.averageScore ?: 0) / 100f).coerceIn(0f, 1f),
+                label = "ranking-score-progress"
+            )
+            Box(
+                Modifier.fillMaxWidth().padding(top = 2.dp).height(4.dp)
+                    .clip(RoundedCornerShape(50)).background(RykoBrand.SurfaceRaised)
+            ) {
+                Box(
+                    Modifier.fillMaxWidth(scoreProgress.value).fillMaxHeight()
+                        .clip(RoundedCornerShape(50))
+                        .background(Brush.horizontalGradient(listOf(RykoBrand.Secondary, RykoBrand.Primary)))
+                )
+            }
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(row.averageScore?.let { String.format("%.1f", it / 10f) } ?: "—", color = Color(0xFFFFD77A), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
