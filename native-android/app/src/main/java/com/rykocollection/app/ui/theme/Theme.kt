@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
@@ -101,6 +102,12 @@ object RykoBrand {
         "Fade Green" -> Color(0xFF19271D)
         "Pure Black" -> Color(0xFF141414)
         else -> Color(0xFF151D23)
+    }
+    val BackgroundBrush: Brush get() = when (RykoAppearance.themeName) {
+        "Fade Orange" -> Brush.verticalGradient(listOf(Color(0xFF2A170B), Color(0xFF140F0B), Color(0xFF0A0807)))
+        "Fade Green" -> Brush.verticalGradient(listOf(Color(0xFF102619), Color(0xFF0A120E), Color(0xFF070B08)))
+        "White" -> Brush.verticalGradient(listOf(Color(0xFFF5F7F8), Color(0xFFEAF0F3), Color(0xFFF5F7F8)))
+        else -> Brush.verticalGradient(listOf(Background, Background))
     }
     val TextPrimary: Color get() = if (RykoAppearance.isLight) Color(0xFF111820) else Color(0xFFF5F7FA)
     val TextSecondary: Color get() = if (RykoAppearance.isLight) Color(0xFF53616A) else Color(0xFFA0ADB5)
