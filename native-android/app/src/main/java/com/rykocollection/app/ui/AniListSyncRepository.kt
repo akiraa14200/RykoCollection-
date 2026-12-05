@@ -178,6 +178,59 @@ class AniListSyncRepository(private val context: Context) {
 
     suspend fun pendingConflicts(): List<AniListSyncConflictEntity> = LibraryDatabase.get(context).aniListSyncConflictDao().pending()
 
+    /**
+     * Saves a single entry and returns AniList's canonical mutation response.
+     * This is used by the entry page so it does not need to trigger a full-list sync.
+     */
+    suspend fun saveEntryToAniList(
+        entry: LibraryEntry,
+        onStage: (String) -> Unit = {}
+    ): AniListSaveConfirmation = operationMutex.withLock {
+        require(entry.provider.equals("AniList", true)) {
+            "Only AniList entries can be saved to an AniList account."
+        }
+        val token = AniListAuthStore.token(context)
+            ?: throw IllegalStateException("Connect your AniList account before saving.")
+        val existing = LibraryStore.entries(context, entry.type).firstOrNull {
+            it.provider.equals("AniList", true) && it.providerId == entry.providerId
+        }
+        if (existing != null && existing.updatedAt != entry.updatedAt) {
+            throw IllegalStateException("This entry changed. Close and reopen it before saving again.")
+        }
+
+        onStage("Verifying your AniList account…")
+        val client = newClient()
+        val viewer = fetchViewer(client, token)
+        val options = viewer.mediaListOptions
+        val listOptions = if (entry.type == "Manga") options?.mangaList else options?.animeList
+        val scoreFormat = options?.scoreFormat ?: entry.scoreFormat
+
+        onStage("Saving to AniList…")
+        val saved = saveEntryAndRefresh(client, token, viewer.id, entry, scoreFormat, listOptions)
+        val latest = LibraryStore.entries(context, entry.type).firstOrNull {
+            it.provider.equals("AniList", true) && it.providerId == entry.providerId
+        }
+        if (existing != null && latest?.updatedAt != existing.updatedAt) {
+            throw IllegalStateException("The entry changed while AniList was saving it. Sync again to protect the newer edit.")
+        }
+
+        val confirmedEntry = saved.toLibraryEntry(entry.type, scoreFormat, entry.savedAt).copy(
+            localRevision = latest?.localRevision ?: entry.localRevision,
+            dirty = false,
+            deletedLocally = false
+        )
+        LibraryDatabase.get(context).syncOutboxDao().completeForEntry(
+            "${entry.type}:anilist:${entry.providerId}"
+        )
+        onStage("Confirming AniList save…")
+        AniListSaveConfirmation(
+            entry = confirmedEntry,
+            accountName = viewer.name.orEmpty(),
+            anilistEntryId = saved.id,
+            updatedAt = saved.updatedAt
+        )
+    }
+
     suspend fun resolveConflict(conflictId: Long, keepLocal: Boolean): Boolean {
         val dao = LibraryDatabase.get(context).aniListSyncConflictDao()
         val conflict = dao.pending().firstOrNull { it.id == conflictId } ?: return false
