@@ -76,13 +76,12 @@ fun GenreDistributionChart(
             .clip(RoundedCornerShape(20.dp))
             .background(
                 Brush.linearGradient(
-                    listOf(Color(0xD91D1D27), Color(0xB3131822), Color(0xB31B1B1F))
+                    listOf(
+                        RykoBrand.SurfaceRaised.copy(alpha = 0.96f),
+                        RykoBrand.Surface.copy(alpha = 0.94f),
+                        RykoBrand.Background.copy(alpha = 0.92f)
+                    )
                 )
-            )
-            .border(
-                1.dp,
-                Brush.linearGradient(listOf(RykoBrand.Primary.copy(alpha = 0.22f), RykoBrand.Secondary.copy(alpha = 0.10f), Color.Transparent)),
-                RoundedCornerShape(20.dp)
             )
             .padding(15.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp)
@@ -240,7 +239,7 @@ fun GenreDistributionChart(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0x331A1A24))
+                        .background(RykoBrand.SurfaceRaised.copy(alpha = 0.72f))
                         .padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
