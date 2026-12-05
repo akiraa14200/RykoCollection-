@@ -663,7 +663,14 @@ class AniListSyncRepository(private val context: Context) {
             }
 
             addField("status", "status", "MediaListStatus", JsonPrimitive(statusToAni(entry.status)))
-            addField("score", "score", "Float", score?.let { JsonPrimitive(it) } ?: JsonNull)
+            // AniList validates an explicitly supplied null score as an invalid value.
+            // Omit an unset score on new/full saves; use numeric zero only when the
+            // user explicitly changed the score to empty.
+            val scoreToSend: JsonElement? = score?.let { JsonPrimitive(it) }
+                ?: if ("score" in entry.dirtyFields) JsonPrimitive(0.0) else null
+            if ("score" in fields && scoreToSend != null) {
+                addField("score", "score", "Float", scoreToSend)
+            }
             addField("progress", "progress", "Int", JsonPrimitive(entry.progress))
             addField("progressVolumes", "progressVolumes", "Int", JsonPrimitive(entry.progressVolumes))
             addField("repeatCount", "repeat", "Int", JsonPrimitive(entry.repeatCount), "repeat")
