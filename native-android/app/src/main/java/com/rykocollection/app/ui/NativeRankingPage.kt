@@ -64,7 +64,7 @@ private fun TenraiRankingContent() {
         item {
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF30264D), Color(0xFF17151F), Color(0xFF111116))))
+                    .background(Brush.linearGradient(listOf(RykoBrand.SurfaceRaised, RykoBrand.Surface, RykoBrand.Background)))
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
@@ -76,14 +76,14 @@ private fun TenraiRankingContent() {
         }
         item {
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color(0xFF19191F)).padding(4.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(RykoBrand.Surface).padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 listOf("Anime", "Manga").forEachIndexed { index, label ->
                     val selected = manga == (index == 1)
                     Box(
                         Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                            .background(if (selected) Color(0xFF393247) else Color.Transparent)
+                            .background(if (selected) RykoBrand.Border else Color.Transparent)
                             .clickable { manga = index == 1 }.padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -101,7 +101,7 @@ private fun TenraiRankingContent() {
                         onClick = { sort = key },
                         label = { Text(label, fontSize = 12.sp) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Color(0xFF393247),
+                            selectedContainerColor = RykoBrand.Border,
                             selectedLabelColor = Color.White
                         )
                     )
@@ -118,7 +118,7 @@ private fun TenraiRankingContent() {
                 leadingIcon = { Icon(Icons.Default.Search, null, tint = RankAccent) },
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                    focusedBorderColor = RankAccent, unfocusedBorderColor = Color(0xFF34323B),
+                    focusedBorderColor = RankAccent, unfocusedBorderColor = RykoBrand.Border,
                     cursorColor = RankAccent
                 ),
                 shape = RoundedCornerShape(14.dp)
@@ -137,7 +137,7 @@ private fun TenraiRankingContent() {
             item { Box(Modifier.fillMaxWidth().padding(35.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = RankAccent) } }
         } else if (error != null) {
             item {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF1B1A22)).padding(18.dp)) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(RykoBrand.Surface).padding(18.dp)) {
                     Text("MAL rankings unavailable", color = Color.White, fontWeight = FontWeight.Bold)
                     Text(error.orEmpty(), color = RankMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                     TextButton(onClick = { retry++ }) { Text("Try again", color = RankAccent) }
@@ -180,7 +180,7 @@ private fun TenraiRankingContent() {
 
 @Composable
 private fun RankSpotlightCard(row: AniListRankMedia, rank: Int) {
-    Box(Modifier.fillMaxWidth().height(238.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF24202F))) {
+    Box(Modifier.fillMaxWidth().height(238.dp).clip(RoundedCornerShape(24.dp)).background(RykoBrand.SurfaceRaised)) {
         AsyncImage(model = row.coverImage?.url, contentDescription = row.title.display, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x22000000), Color(0xF0000000)))))
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -213,11 +213,11 @@ private fun RankRunnerUpCard(row: AniListRankMedia, rank: Int, modifier: Modifie
 private fun MalRankCard(row: AniListRankMedia, rank: Int) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
-            .background(Color(0xFF15151B)).padding(10.dp),
+            .background(RykoBrand.Surface).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(11.dp)
     ) {
-        Box(Modifier.width(29.dp).height(76.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF24212D)), contentAlignment = Alignment.Center) {
+        Box(Modifier.width(29.dp).height(76.dp).clip(RoundedCornerShape(10.dp)).background(RykoBrand.SurfaceRaised), contentAlignment = Alignment.Center) {
             Text(rank.toString().padStart(2, '0'), color = if (rank <= 10) Color(0xFFFFD77A) else RankMuted, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
         }
         AsyncImage(model = row.coverImage?.url, contentDescription = row.title.display, modifier = Modifier.width(57.dp).height(76.dp).clip(RoundedCornerShape(10.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
