@@ -9,11 +9,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rykocollection.app.ui.theme.RykoBrand
 
 @Composable
 fun NativeAccountPage(isActive: Boolean = true, onEntry: (Int, Boolean) -> Unit) {
     Column(
-        Modifier.fillMaxSize().background(Color(0xFF10141D))
+        Modifier.fillMaxSize().background(RykoBrand.Background)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -21,9 +22,9 @@ fun NativeAccountPage(isActive: Boolean = true, onEntry: (Int, Boolean) -> Unit)
             Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text("YOUR SPACE", color = Color(0xFF9EB4E8), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
-            Text("My Collection.", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.7).sp)
-            Text("Your anime journey, all in one place.", color = Color(0xFFB4BDCC), fontSize = 11.sp)
+            Text("YOUR SPACE", color = RykoBrand.Primary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+            Text("My Collection.", color = RykoBrand.TextPrimary, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.7).sp)
+            Text("Your anime journey, all in one place.", color = RykoBrand.TextSecondary, fontSize = 13.sp)
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             AniListAccountDashboard(isActive = isActive, onEntry = onEntry)
