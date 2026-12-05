@@ -450,7 +450,7 @@ private fun SettingsLegalDocumentPage(
                     LegalLink("MangaUpdates API documentation & acceptable-use policy", "Includes mandatory credit and request/caching guidance", "https://mangaupdates.apidocumentation.com/", onOpenLink)
                 }
                 SettingsGroup("MANGADEX") {
-                    LegalText("MangaDex is used as a secondary source for manga chapter metadata only. The current app does not host MangaDex chapter pages or distribute scanlation files. MangaDex's API policy requires credit. If chapter reading or distribution is ever added, additional conditions apply, including scanlation-group credit/removal requests and the API policy's restrictions on ads or paid services.")
+                    LegalText("MangaDex is used as a secondary source for manga chapter metadata only. The current app does not host MangaDex chapter pages or distribute scanlation files. MangaDex's API policy requires credit and also says apps using its API cannot run ads or paid services. The current native build has no ad or paid-access feature. If chapter reading or distribution is ever added, scanlation-group credit and removal requests must also be handled.")
                     LegalLink("MangaDex website", "Official service", "https://mangadex.org/", onOpenLink)
                     LegalLink("MangaDex API documentation & acceptable-use policy", "Official project documentation", "https://gitlab.com/mangadex-pub/mangadex-api-docs/-/blob/main/index.md", onOpenLink)
                 }
@@ -512,7 +512,7 @@ private fun SettingsLegalDocumentPage(
                 SettingsGroup("KNOWN COMPLIANCE ITEMS") {
                     LegalText("AniList: resolve the API terms restriction on competing tracker services before public distribution of the AniList-powered tracking/sync features.")
                     LegalText("MangaUpdates: keep its source credit visible and retain request spacing and caching. The current chapter metadata cache is six hours.")
-                    LegalText("MangaDex: credit the API. The current integration is metadata-only; if chapter reading is introduced, review scanlation-group attribution/removal requirements and the no-ads/no-paid-services condition.")
+                    LegalText("MangaDex: credit the API and keep the app free of ads and paid access while using it. The current integration is metadata-only; if chapter reading is introduced, also handle scanlation-group attribution and removal requests.")
                     LegalText("Tenrai/Jikan: respect published API limits, do not imply MyAnimeList affiliation, and remember that API access does not grant rights to third-party catalogue assets.")
                     LegalText("NewPipe Extractor: the app includes a GPL-3.0-or-later library. Review the corresponding-source and notice obligations before distributing the APK.")
                 }
