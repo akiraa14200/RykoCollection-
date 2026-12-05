@@ -1,5 +1,7 @@
 package com.rykocollection.app.ui
 
+import com.rykocollection.app.ui.theme.RykoBrand
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,10 +22,10 @@ import dev.chrisbanes.haze.hazeEffect
 val LocalRykoHazeState = staticCompositionLocalOf<HazeState?> { null }
 
 enum class RykoGlassLevel(val fill: Color, val highlight: Float, val radius: Dp) {
-    Primary(Color(0x331A1A1D), 0.34f, 24.dp),
-    Secondary(Color(0x291B1B1F), 0.28f, 20.dp),
-    Floating(Color(0x3D202024), 0.40f, 22.dp),
-    Subtle(Color(0x1F1B1B1F), 0.20f, 14.dp)
+    Primary(RykoBrand.Surface.copy(alpha = 0.20f), 0.34f, 24.dp),
+    Secondary(RykoBrand.Surface.copy(alpha = 0.16f), 0.28f, 20.dp),
+    Floating(RykoBrand.SurfaceRaised.copy(alpha = 0.24f), 0.40f, 22.dp),
+    Subtle(RykoBrand.Surface.copy(alpha = 0.12f), 0.20f, 14.dp)
 }
 
 /**
