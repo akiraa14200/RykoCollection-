@@ -70,6 +70,7 @@ data class AniListMedia(
     val chapters: Int? = null,
     val status: String? = null,
     val genres: List<String> = emptyList(),
+    val tags: List<AniListMediaTag> = emptyList(),
     val countryOfOrigin: String? = null,
     val source: String? = null,
     val studios: AniListStudios? = null,
@@ -82,6 +83,17 @@ data class AniListTrailer(
     val id: String? = null,
     val site: String? = null,
     val thumbnail: String? = null
+)
+
+@Serializable
+data class AniListMediaTag(
+    val id: Int = 0,
+    val name: String = "",
+    val category: String? = null,
+    val rank: Int = 0,
+    val isGeneralSpoiler: Boolean = false,
+    val isMediaSpoiler: Boolean = false,
+    val isAdult: Boolean = false
 )
 
 @Serializable
@@ -615,6 +627,7 @@ class AniListRepository {
               Media(id: $id) {
                 id idMal title { english romaji native } coverImage { large extraLarge } bannerImage
                 averageScore popularity favourites format season seasonYear status genres
+                tags { id name category rank isGeneralSpoiler isMediaSpoiler isAdult }
                 startDate { year month day } endDate { year month day }
                 episodes chapters volumes duration description(asHtml: false)
                 countryOfOrigin source synonyms trailer { id site thumbnail }
