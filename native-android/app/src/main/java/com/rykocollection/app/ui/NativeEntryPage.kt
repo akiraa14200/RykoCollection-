@@ -324,7 +324,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                 verticalArrangement = Arrangement.spacedBy(11.dp)
             ) {
                 Text("YOUR OPINION", color = EAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                Text("How good was it?", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                Text("How good was it?", color = RykoBrand.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                 Text(item.title.display, color = EMuted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 listOf("Bad", "Normal", "Good", "Very Good", "Peak").forEachIndexed { index, label ->
                     val value = index + 1
@@ -337,7 +337,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(listOf("😞", "😐", "🙂", "🤩", "🔥")[index], fontSize = 20.sp)
-                        Text(label, color = Color.White, fontSize = 13.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                        Text(label, color = RykoBrand.TextPrimary, fontSize = 13.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.weight(1f).padding(start = 12.dp))
                         if (active) Icon(Icons.Default.CheckCircle, null, tint = EAccent, modifier = Modifier.size(19.dp))
                     }
                 }
@@ -383,7 +383,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text("CONNECT ANILIST", color = EAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                Text("Connect your AniList account to save this title", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("Connect your AniList account to save this title", color = RykoBrand.TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Text(
                     "RykoCollection does not create a guest or local-only list. Connect AniList to save entries to your AniList account. A local cache is used only to display your synced AniList list and queue changes until sync completes.",
                     color = EMuted, fontSize = 12.sp, lineHeight = 18.sp
@@ -394,7 +394,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                         onSignIn()
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = EAccent, contentColor = RykoBrand.Surface)
+                    colors = ButtonDefaults.buttonColors(containerColor = EAccent, contentColor = RykoBrand.OnPrimary)
                 ) {
                     Text("Go to AniList connection", fontWeight = FontWeight.Bold)
                 }
@@ -415,7 +415,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text("ANILIST CATALOGUE REQUIRED", color = EAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-                Text("Open this title from AniList to add it to your list", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Open this title from AniList to add it to your list", color = RykoBrand.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text(
                     "This page is supplied by $providerName. Its ID may not match AniList, so saving it could add the wrong title. Switch the catalogue to AniList, then save it to your connected account.",
                     color = EMuted, fontSize = 12.sp, lineHeight = 18.sp
@@ -820,7 +820,7 @@ private fun EntryEpisodeChapterSection(media: AniListDetail, mangaMode: Boolean)
                     modifier = Modifier.width(64.dp)
                 )
                 Column(Modifier.weight(1f)) {
-                    Text(row.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(row.title, color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     Text(
                         listOf(row.language.uppercase(), row.date.take(10)).filter { it.isNotBlank() }.joinToString(" · "),
                         color = EMuted,
