@@ -12,12 +12,15 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import com.rykocollection.app.data.LibraryMigration
 import java.util.concurrent.TimeUnit
 
+private const val INPUT_FULL_RECONCILIATION = "full_reconciliation"
+
 /**
- * Periodic safety-net sync. User-triggered sync remains available immediately;
- * this worker only runs when a network connection is available.
+ * Local edits use the durable outbox fast path. Full reconciliation is reserved
+ * for explicit refreshes, first connection, and a low-frequency safety net.
  */
 class AniListSyncWorker(
     appContext: Context,
@@ -29,11 +32,16 @@ class AniListSyncWorker(
             LibraryStore.awaitPendingWrites()
             LibraryMigration.migrateIfNeeded(applicationContext)
             LibraryStore.initialize(applicationContext)
-            AniListSyncRepository(applicationContext).syncMyList()
+            val repository = AniListSyncRepository(applicationContext)
+            if (inputData.getBoolean(INPUT_FULL_RECONCILIATION, false)) {
+                repository.syncMyList()
+            } else {
+                repository.syncPendingChanges()
+            }
             Result.success()
         } catch (error: Throwable) {
             if (error is kotlinx.coroutines.CancellationException) throw error
-            Log.e("RykoAniListSync", "Background AniList two-way sync failed; WorkManager will retry.", error)
+            Log.e("RykoAniListSync", "Background AniList sync failed; WorkManager will retry.", error)
             Result.retry()
         }
     }
@@ -43,14 +51,13 @@ object AniListSyncScheduler {
     private const val UNIQUE_WORK = "ryko-anilist-library-sync"
     private const val UNIQUE_IMMEDIATE_WORK = "ryko-anilist-library-sync-immediate"
 
-    /** Queue a one-time sync after a user changes an AniList-owned library entry. */
-    fun syncSoon(context: Context) {
+    /** Queue local outbox/deletion work unless a full reconciliation is requested. */
+    fun syncSoon(context: Context, fullSync: Boolean = false) {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
         val request = OneTimeWorkRequestBuilder<AniListSyncWorker>()
-            // Progress taps are optimistic in Room; wait briefly so rapid edits
-            // collapse into one sync of the latest entry state.
+            .setInputData(workDataOf(INPUT_FULL_RECONCILIATION to fullSync))
             .setInitialDelay(5, TimeUnit.SECONDS)
             .setConstraints(constraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
@@ -66,8 +73,9 @@ object AniListSyncScheduler {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
-        // Android WorkManager's minimum supported periodic interval is 15 minutes.
-        val request = PeriodicWorkRequestBuilder<AniListSyncWorker>(15, TimeUnit.MINUTES)
+        // Full reconciliation is a safety net, not an app-open polling loop.
+        val request = PeriodicWorkRequestBuilder<AniListSyncWorker>(12, TimeUnit.HOURS)
+            .setInputData(workDataOf(INPUT_FULL_RECONCILIATION to true))
             .setConstraints(constraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.MINUTES)
             .build()
