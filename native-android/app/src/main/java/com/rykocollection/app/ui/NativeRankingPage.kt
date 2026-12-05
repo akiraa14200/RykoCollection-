@@ -76,7 +76,7 @@ private fun TenraiRankingContent() {
         }
         item {
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(RykoBrand.Surface).padding(4.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(RykoBrand.Card).padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 listOf("Anime", "Manga").forEachIndexed { index, label ->
@@ -137,7 +137,7 @@ private fun TenraiRankingContent() {
             item { Box(Modifier.fillMaxWidth().padding(35.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = RankAccent) } }
         } else if (error != null) {
             item {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(RykoBrand.Surface).padding(18.dp)) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(RykoBrand.Card).padding(18.dp)) {
                     Text("MAL rankings unavailable", color = Color.White, fontWeight = FontWeight.Bold)
                     Text(error.orEmpty(), color = RankMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                     TextButton(onClick = { retry++ }) { Text("Try again", color = RankAccent) }
@@ -180,7 +180,7 @@ private fun TenraiRankingContent() {
 
 @Composable
 private fun RankSpotlightCard(row: AniListRankMedia, rank: Int) {
-    Box(Modifier.fillMaxWidth().height(238.dp).clip(RoundedCornerShape(24.dp)).background(RykoBrand.SurfaceRaised)) {
+    Box(Modifier.fillMaxWidth().height(238.dp).clip(RoundedCornerShape(24.dp)).background(RykoBrand.Card)) {
         AsyncImage(model = row.coverImage?.url, contentDescription = row.title.display, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x22000000), Color(0xF0000000)))))
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -201,7 +201,7 @@ private fun RankSpotlightCard(row: AniListRankMedia, rank: Int) {
 
 @Composable
 private fun RankRunnerUpCard(row: AniListRankMedia, rank: Int, modifier: Modifier = Modifier) {
-    Column(modifier.clip(RoundedCornerShape(17.dp)).background(RykoBrand.Surface).padding(9.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier.clip(RoundedCornerShape(17.dp)).background(RykoBrand.Card).padding(9.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("#$rank · TOP THREE", color = RankAccent, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
         AsyncImage(model = row.coverImage?.url, contentDescription = row.title.display, modifier = Modifier.fillMaxWidth().height(118.dp).clip(RoundedCornerShape(11.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         Text(row.title.display, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
@@ -213,11 +213,11 @@ private fun RankRunnerUpCard(row: AniListRankMedia, rank: Int, modifier: Modifie
 private fun MalRankCard(row: AniListRankMedia, rank: Int) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
-            .background(RykoBrand.Surface).padding(10.dp),
+            .background(RykoBrand.Card).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(11.dp)
     ) {
-        Box(Modifier.width(29.dp).height(76.dp).clip(RoundedCornerShape(10.dp)).background(RykoBrand.SurfaceRaised), contentAlignment = Alignment.Center) {
+        Box(Modifier.width(29.dp).height(76.dp).clip(RoundedCornerShape(10.dp)).background(RykoBrand.Card), contentAlignment = Alignment.Center) {
             Text(rank.toString().padStart(2, '0'), color = if (rank <= 10) Color(0xFFFFD77A) else RankMuted, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
         }
         AsyncImage(model = row.coverImage?.url, contentDescription = row.title.display, modifier = Modifier.width(57.dp).height(76.dp).clip(RoundedCornerShape(10.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
