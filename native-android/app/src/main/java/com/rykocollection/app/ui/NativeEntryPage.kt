@@ -15,6 +15,13 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.clipToBounds
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -38,6 +45,28 @@ private val EMuted=RykoBrand.TextSecondary
 @Composable
 fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onSignIn:()->Unit = {}) {
     val context= LocalContext.current
+    val density = LocalDensity.current
+    val heroHeightPx = with(density) { 276.dp.toPx() }
+    var heroCollapsePx by remember(id, mangaMode, providerName) { mutableFloatStateOf(0f) }
+    val entryNestedScroll = remember(heroHeightPx) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y >= 0f || heroCollapsePx >= heroHeightPx) return Offset.Zero
+                val consumed = minOf(-available.y, heroHeightPx - heroCollapsePx)
+                heroCollapsePx += consumed
+                return Offset(0f, -consumed)
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (available.y <= 0f || heroCollapsePx <= 0f) return Offset.Zero
+                val expanded = minOf(available.y, heroCollapsePx)
+                heroCollapsePx -= expanded
+                return Offset(0f, expanded)
+            }
+        }
+    }
+    val collapseProgress = (heroCollapsePx / heroHeightPx).coerceIn(0f, 1f)
+    val visibleHeroHeight = with(density) { (heroHeightPx - heroCollapsePx).coerceAtLeast(0f).toDp() }
     val scope= rememberCoroutineScope()
     var media by remember(id, mangaMode, providerName){ mutableStateOf<AniListDetail?>(null) }
     var loading by remember(id, mangaMode, providerName){ mutableStateOf(true) }
@@ -130,8 +159,8 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Color.Black)) {
-        EntryHero(item, mangaMode, providerName, saved = isSaved, hasOpinion = hasOpinion, onReadWatch = {
+    Column(Modifier.fillMaxSize().background(Color.Black).nestedScroll(entryNestedScroll)) {
+        EntryHero(item, mangaMode, providerName, saved = isSaved, hasOpinion = hasOpinion, collapseHeight = visibleHeroHeight, collapseProgress = collapseProgress, onReadWatch = {
             val choices = officialPlatformLinks(item, mangaMode)
             if (choices.size > 1) {
                 platformChoices = choices
@@ -494,12 +523,12 @@ private fun EntryProgressCounter(
 }
 
 @Composable
-private fun EntryHero(m:AniListDetail,manga:Boolean,providerName:String,saved:Boolean,hasOpinion:Boolean,onReadWatch:()->Unit,onSave:()->Unit,onOpinion:()->Unit,onShare:()->Unit) {
-    Box(Modifier.fillMaxWidth().height(276.dp).background(ESurface)){
-        AsyncImage(m.bannerImage ?: m.coverImage?.imageUrl,m.title.display,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+private fun EntryHero(m:AniListDetail,manga:Boolean,providerName:String,saved:Boolean,hasOpinion:Boolean,collapseHeight: androidx.compose.ui.unit.Dp,collapseProgress:Float,onReadWatch:()->Unit,onSave:()->Unit,onOpinion:()->Unit,onShare:()->Unit) {
+    Box(Modifier.fillMaxWidth().height(collapseHeight).clipToBounds().background(ESurface)){
+        AsyncImage(m.bannerImage ?: m.coverImage?.imageUrl,m.title.display,Modifier.fillMaxSize().graphicsLayer { alpha = 1f - collapseProgress * 0.72f; scaleX = 1f - collapseProgress * 0.06f; scaleY = 1f - collapseProgress * 0.06f },contentScale=ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x44000000),RykoBrand.Background))))
         val context=LocalContext.current
-    Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(12.dp).rykoGlass(18.dp, Color(0xD91B1B1F), 0.28f).padding(7.dp),verticalAlignment=Alignment.Bottom){
+    Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().graphicsLayer { alpha = 1f - collapseProgress; translationY = -collapseProgress * 42.dp.toPx(); scaleX = 1f - collapseProgress * 0.07f; scaleY = 1f - collapseProgress * 0.07f }.padding(12.dp).rykoGlass(18.dp, Color(0xD91B1B1F), 0.28f).padding(7.dp),verticalAlignment=Alignment.Bottom){
             AsyncImage(m.coverImage?.imageUrl,m.title.display,Modifier.width(105.dp).height(148.dp).clip(RoundedCornerShape(12.dp)),contentScale=ContentScale.Crop)
             Column(Modifier.weight(1f).padding(start=12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
                 Text("${m.format ?: if(manga) "MANGA" else "ANIME"} · ${m.seasonYear ?: m.startDate?.year ?: "YEAR N/A"}",color=EAccent,fontSize = 12.sp,fontWeight=FontWeight.Bold)
@@ -527,7 +556,7 @@ private fun EntryHero(m:AniListDetail,manga:Boolean,providerName:String,saved:Bo
         }
     }
     m.nextAiringEpisode?.takeIf{!manga && it.episode>0}?.let{
-        Text("NEXT EPISODE · EPISODE ${it.episode} · ${countdown(it.timeUntilAiring)}",color=EAccent,fontSize = 12.sp,modifier=Modifier.fillMaxWidth().background(ESurface).padding(9.dp))
+        Text("NEXT EPISODE · EPISODE ${it.episode} · ${countdown(it.timeUntilAiring)}",color=EAccent,fontSize = 12.sp,modifier=Modifier.fillMaxWidth().height(32.dp * (1f - collapseProgress)).clipToBounds().graphicsLayer { alpha = 1f - collapseProgress }.background(ESurface).padding(9.dp))
     }
 }
 
