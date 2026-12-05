@@ -326,10 +326,10 @@ internal fun NativeAdminWorkspacePage(
             Column(Modifier.fillMaxWidth().padding(top = 5.dp).background(Color(0xFF111019), RoundedCornerShape(22.dp)).padding(19.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Box(Modifier.size(7.dp).background(AdminAccent, RoundedCornerShape(50)))
-                    Text("RYKOCOLLECTION  /  CONTROL CENTER", color = AdminAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                    Text("RYKOCOLLECTION  /  CONTROL CENTER", color = AdminAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
                 }
                 Text("Your workspace.", color = Color.White, fontSize = 29.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.1).sp)
-                Text("Manage every part of your catalogue and community from one place.", color = AdminMuted, fontSize = 11.sp, lineHeight = 17.sp)
+                Text("Manage every part of your catalogue and community from one place.", color = AdminMuted, fontSize = 12.sp, lineHeight = 17.sp)
                 Row(Modifier.fillMaxWidth().padding(top = 5.dp).background(Color(0xFF09090C), RoundedCornerShape(14.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(38.dp).background(Color(0xFF211C36), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
                         Icon(Icons.Outlined.VerifiedUser, null, tint = AdminAccent, modifier = Modifier.size(22.dp))
@@ -337,7 +337,7 @@ internal fun NativeAdminWorkspacePage(
                     Spacer(Modifier.width(11.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("SIGNED IN · ADMINISTRATOR", color = AdminMuted, fontSize = 8.sp, letterSpacing = 1.sp)
-                        Text(email.ifBlank { "Administrator" }, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(email.ifBlank { "Administrator" }, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                     Box(Modifier.background(Color(0xFF211C36), RoundedCornerShape(30.dp)).padding(horizontal = 10.dp, vertical = 6.dp)) {
                         Text("VERIFIED", color = AdminAccent, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .5.sp)
@@ -346,12 +346,12 @@ internal fun NativeAdminWorkspacePage(
             }
             Column(Modifier.fillMaxWidth().background(AdminPanel, RoundedCornerShape(18.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("WORKSPACE", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                    Text("WORKSPACE", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = { scope.launch { loadAll() } }, enabled = !loading, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
                         if (loading) CircularProgressIndicator(Modifier.size(12.dp), color = AdminAccent, strokeWidth = 2.dp)
                         else Icon(Icons.Outlined.Refresh, null, tint = AdminAccent, modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(4.dp)); Text("Refresh", color = AdminAccent, fontSize = 10.sp)
+                        Spacer(Modifier.width(4.dp)); Text("Refresh", color = AdminAccent, fontSize = 12.sp)
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -370,7 +370,7 @@ internal fun NativeAdminWorkspacePage(
                                         "settings" -> Icons.Outlined.Settings
                                         else -> Icons.Outlined.Cloud
                                     }, null, tint = if (active) AdminAccent else AdminMuted, modifier = Modifier.size(18.dp))
-                                    Text(when (item.id) { "videos" -> "Videos"; "settings" -> "Settings"; else -> item.label }, color = if (active) Color.White else AdminMuted, fontSize = 9.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                                    Text(when (item.id) { "videos" -> "Videos"; "settings" -> "Settings"; else -> item.label }, color = if (active) Color.White else AdminMuted, fontSize = 12.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                                 }
                             }
                             repeat(4 - rowTabs.size) { Spacer(Modifier.weight(1f)) }
@@ -404,7 +404,7 @@ internal fun NativeAdminWorkspacePage(
                         AdminActionButton("Add related video", Icons.Outlined.PlayCircle) { tab = "videos" }
                         AdminActionButton("Review comments", Icons.Outlined.Shield) { tab = "moderation" }
                     }
-                    Text("Admin membership is verified against admin_users. Supabase row-level security remains responsible for protecting database operations.", color = AdminMuted, fontSize = 9.sp, lineHeight = 14.sp)
+                    Text("Admin membership is verified against admin_users. Supabase row-level security remains responsible for protecting database operations.", color = AdminMuted, fontSize = 12.sp, lineHeight = 14.sp)
                 }
                 "catalogue" -> {
                     AdminSectionHeading("PUBLISHING", if (editingTitleId == null) "Catalogue manager" else "Edit catalogue entry", "Add, update, feature or remove entries shared with the website.")
@@ -426,7 +426,7 @@ internal fun NativeAdminWorkspacePage(
                         AdminInput("Source URL", titleSource) { titleSource = it }
                         AdminInput("Trailer URL", titleTrailer) { titleTrailer = it }
                         AdminInput("Read / Watch URL", titleReadUrl) { titleReadUrl = it }
-                        Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(titleFeatured, { titleFeatured = it }); Text("Featured", color = AdminMuted, fontSize = 10.sp); Checkbox(titleTrending, { titleTrending = it }); Text("Trending", color = AdminMuted, fontSize = 10.sp) }
+                        Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(titleFeatured, { titleFeatured = it }); Text("Featured", color = AdminMuted, fontSize = 12.sp); Checkbox(titleTrending, { titleTrending = it }); Text("Trending", color = AdminMuted, fontSize = 12.sp) }
                         AdminInput("Synopsis", titleSynopsis, minLines = 3) { titleSynopsis = it }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
@@ -466,7 +466,7 @@ internal fun NativeAdminWorkspacePage(
                                 },
                                 enabled = !saving,
                                 colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = Color(0xFF17151F))
-                            ) { Text(if (saving) "Saving…" else if (editingTitleId == null) "Publish entry" else "Save changes", fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+                            ) { Text(if (saving) "Saving…" else if (editingTitleId == null) "Publish entry" else "Save changes", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                             if (editingTitleId != null) TextButton(onClick = { editingTitleId = null; titleName = ""; titleCover = ""; titleSynopsis = "" }) { Text("Cancel", color = AdminMuted) }
                         }
                     }
@@ -490,7 +490,7 @@ internal fun NativeAdminWorkspacePage(
                             finally { aniSyncBusy = false }
                         }
                     }
-                    aniSyncProgress?.let { Text("Sync checkpoint: " + it.toString(), color = AdminMuted, fontSize = 9.sp) }
+                    aniSyncProgress?.let { Text("Sync checkpoint: " + it.toString(), color = AdminMuted, fontSize = 12.sp) }
                     if (aniSyncBusy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = AdminAccent)
                     Text("Published entries · ${titles.size}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     titles.filter { it.str("name").contains(search, true) }.take(150).forEach { item ->
@@ -504,10 +504,10 @@ internal fun NativeAdminWorkspacePage(
                                     titleAuthor = item.str("author"); titleArtist = item.str("artist"); titleStudio = item.str("studio"); titleCountry = item.str("country")
                                     titleSource = item.str("source_url"); titleTrailer = item.str("trailer_url"); titleReadUrl = item.str("read_url")
                                     titleFeatured = item.str("is_featured") == "true"; titleTrending = item.str("is_trending") == "true"
-                                }) { Text("Edit", color = AdminAccent, fontSize = 10.sp) }
+                                }) { Text("Edit", color = AdminAccent, fontSize = 12.sp) }
                                 TextButton(onClick = {
                                     scope.launch { runCatching { client.postgrest["titles"].delete { filter { eq("id", item.str("id")) } }; loadAll(); notice = "Entry deleted." }.onFailure { error = it.message } }
-                                }) { Text("Delete", color = AdminDanger, fontSize = 10.sp) }
+                                }) { Text("Delete", color = AdminDanger, fontSize = 12.sp) }
                             }
                         }
                     }
@@ -537,14 +537,14 @@ internal fun NativeAdminWorkspacePage(
                                 } catch (t: Throwable) { error = t.message ?: "Couldn't add character." }
                                 finally { saving = false }
                             }
-                        }, enabled = !saving, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = Color(0xFF17151F))) { Text("Add character", fontSize = 11.sp) }
+                        }, enabled = !saving, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = Color(0xFF17151F))) { Text("Add character", fontSize = 12.sp) }
                     }
                     characters.filter { it.str("name").contains(characterSearch, true) }.forEach { item ->
                         AdminRecord(item.str("name"), "${titles.firstOrNull { t -> t.str("id") == item.str("title_id") }?.str("name") ?: "Unknown title"} · ${item.str("role")}") {
-                            TextButton(onClick = { characterEditingId = item.str("id"); characterTitle = item.str("title_id"); characterName = item.str("name"); characterRole = item.str("role"); characterImage = item.str("image_url"); characterBio = item.str("description") }) { Text("Edit", color = AdminAccent, fontSize = 10.sp) }
+                            TextButton(onClick = { characterEditingId = item.str("id"); characterTitle = item.str("title_id"); characterName = item.str("name"); characterRole = item.str("role"); characterImage = item.str("image_url"); characterBio = item.str("description") }) { Text("Edit", color = AdminAccent, fontSize = 12.sp) }
                             TextButton(onClick = {
                                 scope.launch { runCatching { client.postgrest["characters"].delete { filter { eq("id", item.str("id")) } }; loadAll() }.onFailure { error = it.message } }
-                            }) { Text("Delete", color = AdminDanger, fontSize = 10.sp) }
+                            }) { Text("Delete", color = AdminDanger, fontSize = 12.sp) }
                         }
                     }
                 }
@@ -575,7 +575,7 @@ internal fun NativeAdminWorkspacePage(
                                 } catch (t: Throwable) { error = t.message ?: "Could not add Short." }
                                 finally { saving = false }
                             }
-                        }, enabled = !saving, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = Color(0xFF17151F))) { Text("Add to Shorts", fontSize = 11.sp) }
+                        }, enabled = !saving, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = Color(0xFF17151F))) { Text("Add to Shorts", fontSize = 12.sp) }
                     }
                     AdminSectionHeading("CURATED YOUTUBE LIBRARY", "Trusted sources", "Collect channel and playlist uploads, then approve videos before publication.")
                     AdminPanelCard("Add discovery source") {
@@ -598,17 +598,17 @@ internal fun NativeAdminWorkspacePage(
                                 } catch (t: Throwable) { error = t.message ?: "Could not save source." }
                                 finally { discoveryBusy = false }
                             }
-                        }, enabled = !discoveryBusy, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = Color(0xFF17151F))) { Text("Add source", fontSize = 11.sp) }
+                        }, enabled = !discoveryBusy, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = Color(0xFF17151F))) { Text("Add source", fontSize = 12.sp) }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = { sourceType = "channel"; sourceKey = "@museindiachannel"; sourceLabel = "Muse India" }) { Text("Muse India", color = AdminAccent, fontSize = 10.sp) }
-                            TextButton(onClick = { sourceType = "channel"; sourceKey = "@MuseAsia"; sourceLabel = "Muse Asia" }) { Text("Muse Asia", color = AdminAccent, fontSize = 10.sp) }
-                            TextButton(onClick = { sourceType = "channel"; sourceKey = "@anioneasia"; sourceLabel = "Ani-One Asia" }) { Text("Ani-One Asia", color = AdminAccent, fontSize = 10.sp) }
+                            TextButton(onClick = { sourceType = "channel"; sourceKey = "@museindiachannel"; sourceLabel = "Muse India" }) { Text("Muse India", color = AdminAccent, fontSize = 12.sp) }
+                            TextButton(onClick = { sourceType = "channel"; sourceKey = "@MuseAsia"; sourceLabel = "Muse Asia" }) { Text("Muse Asia", color = AdminAccent, fontSize = 12.sp) }
+                            TextButton(onClick = { sourceType = "channel"; sourceKey = "@anioneasia"; sourceLabel = "Ani-One Asia" }) { Text("Ani-One Asia", color = AdminAccent, fontSize = 12.sp) }
                         }
                     }
                     discoverySources.forEach { source ->
                         AdminRecord(source.str("label"), source.str("source_type") + " · " + source.str("source_key")) {
-                            TextButton(onClick = { scope.launch { discoverSource(source) } }, enabled = !discoveryBusy) { Text("Discover", color = AdminAccent, fontSize = 10.sp) }
-                            TextButton(onClick = { scope.launch { runCatching { client.postgrest["video_discovery_sources"].delete { filter { eq("id", source.str("id")) } }; loadDiscovery() }.onFailure { error = it.message } } }) { Text("Remove", color = AdminDanger, fontSize = 10.sp) }
+                            TextButton(onClick = { scope.launch { discoverSource(source) } }, enabled = !discoveryBusy) { Text("Discover", color = AdminAccent, fontSize = 12.sp) }
+                            TextButton(onClick = { scope.launch { runCatching { client.postgrest["video_discovery_sources"].delete { filter { eq("id", source.str("id")) } }; loadDiscovery() }.onFailure { error = it.message } } }) { Text("Remove", color = AdminDanger, fontSize = 12.sp) }
                         }
                     }
                     AdminSectionHeading("HUMAN REVIEW", "Pending approval (" + discoveryQueue.size + ")", "Only approved videos are published.")
@@ -616,8 +616,8 @@ internal fun NativeAdminWorkspacePage(
                     AdminSelectPairs("Publish under title (optional)", approvalTitleId, listOf("" to "General video") + titles.map { it.str("id") to it.str("name") }, Modifier.fillMaxWidth()) { approvalTitleId = it }
                     discoveryQueue.filter { it.str("video_title").contains(discoverySearch, true) || it.str("creator_name").contains(discoverySearch, true) }.forEach { item ->
                         AdminRecord(item.str("video_title", "Untitled video"), item.str("creator_name", "YouTube") + " · " + item.str("discovered_at")) {
-                            TextButton(onClick = { scope.launch { publishDiscovered(item) } }, enabled = !discoveryBusy) { Text("Approve", color = AdminAccent, fontSize = 10.sp) }
-                            TextButton(onClick = { scope.launch { rejectDiscovered(item) } }, enabled = !discoveryBusy) { Text("Reject", color = AdminDanger, fontSize = 10.sp) }
+                            TextButton(onClick = { scope.launch { publishDiscovered(item) } }, enabled = !discoveryBusy) { Text("Approve", color = AdminAccent, fontSize = 12.sp) }
+                            TextButton(onClick = { scope.launch { rejectDiscovered(item) } }, enabled = !discoveryBusy) { Text("Reject", color = AdminDanger, fontSize = 12.sp) }
                         }
                     }
                     AdminSectionHeading("PUBLISHED VIDEOS", "Related videos", "Create, edit, search and remove video cards.")
@@ -650,14 +650,14 @@ internal fun NativeAdminWorkspacePage(
                                 } catch (t: Throwable) { error = t.message ?: "Couldn't add video." }
                                 finally { saving = false }
                             }
-                        }, enabled = !saving, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = Color(0xFF17151F))) { Text("Add related video", fontSize = 11.sp) }
+                        }, enabled = !saving, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = Color(0xFF17151F))) { Text("Add related video", fontSize = 12.sp) }
                     }
                     videos.filter { it.str("video_title", it.str("video_url")).contains(videoSearch, true) }.forEach { item ->
                         AdminRecord(item.str("video_title", item.str("video_url")), "${item.str("platform")} · ${item.str("creator_name", "Creator not set")}") {
-                            TextButton(onClick = { videoEditingId = item.str("id"); videoTitleId = item.str("title_id"); videoUrl = item.str("video_url"); videoPlatform = item.str("platform", "youtube"); videoTitle = item.str("video_title"); creatorName = item.str("creator_name"); creatorAvatar = item.str("creator_avatar_url"); videoSortOrder = item.str("sort_order", "0"); videoActionType = item.str("action_type", "watch"); videoActionUrl = item.str("action_url") }) { Text("Edit", color = AdminAccent, fontSize = 10.sp) }
+                            TextButton(onClick = { videoEditingId = item.str("id"); videoTitleId = item.str("title_id"); videoUrl = item.str("video_url"); videoPlatform = item.str("platform", "youtube"); videoTitle = item.str("video_title"); creatorName = item.str("creator_name"); creatorAvatar = item.str("creator_avatar_url"); videoSortOrder = item.str("sort_order", "0"); videoActionType = item.str("action_type", "watch"); videoActionUrl = item.str("action_url") }) { Text("Edit", color = AdminAccent, fontSize = 12.sp) }
                             TextButton(onClick = {
                                 scope.launch { runCatching { client.postgrest["related_videos"].delete { filter { eq("id", item.str("id")) } }; loadAll() }.onFailure { error = it.message } }
-                            }) { Text("Remove", color = AdminDanger, fontSize = 10.sp) }
+                            }) { Text("Remove", color = AdminDanger, fontSize = 12.sp) }
                         }
                     }
                 }
@@ -667,10 +667,10 @@ internal fun NativeAdminWorkspacePage(
                     pending.forEach { item ->
                         AdminPanelCard(item.str("kind", "Community post")) {
                             Text(item.str("body", "[Image / GIF attachment]"), color = Color.White, fontSize = 12.sp, lineHeight = 18.sp)
-                            Text(item.str("created_at"), color = AdminMuted, fontSize = 9.sp)
+                            Text(item.str("created_at"), color = AdminMuted, fontSize = 12.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { scope.launch { moderateComment(client, item.str("id"), "approved", { error = it }, { loadAll() }) } }, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = Color(0xFF17151F))) { Text("Approve", fontSize = 10.sp) }
-                                OutlinedButton(onClick = { scope.launch { moderateComment(client, item.str("id"), "rejected", { error = it }, { loadAll() }) } }) { Text("Reject", color = AdminDanger, fontSize = 10.sp) }
+                                Button(onClick = { scope.launch { moderateComment(client, item.str("id"), "approved", { error = it }, { loadAll() }) } }, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = Color(0xFF17151F))) { Text("Approve", fontSize = 12.sp) }
+                                OutlinedButton(onClick = { scope.launch { moderateComment(client, item.str("id"), "rejected", { error = it }, { loadAll() }) } }) { Text("Reject", color = AdminDanger, fontSize = 12.sp) }
                             }
                         }
                     }
@@ -679,17 +679,17 @@ internal fun NativeAdminWorkspacePage(
                         entryPending.forEach { item ->
                             AdminPanelCard("AniList entry #" + item.str("anilist_id")) {
                                 Text(item.str("body"), color = Color.White, fontSize = 12.sp, lineHeight = 18.sp)
-                                if (item.str("spoiler") == "true") Text("Marked as spoiler", color = AdminAccent, fontSize = 9.sp)
-                                Text(item.str("created_at"), color = AdminMuted, fontSize = 9.sp)
+                                if (item.str("spoiler") == "true") Text("Marked as spoiler", color = AdminAccent, fontSize = 12.sp)
+                                Text(item.str("created_at"), color = AdminMuted, fontSize = 12.sp)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(onClick = { scope.launch { runCatching {
                                         client.postgrest["anime_entry_comments"].update(buildJsonObject { put("moderation_status", "approved"); put("moderation_reason", JsonNull) }) { filter { eq("id", item.str("id")) } }
                                         loadAll(); notice = "Entry comment approved."
-                                    }.onFailure { error = it.message } } }, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = Color(0xFF17151F))) { Text("Approve", fontSize = 10.sp) }
+                                    }.onFailure { error = it.message } } }, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = Color(0xFF17151F))) { Text("Approve", fontSize = 12.sp) }
                                     OutlinedButton(onClick = { scope.launch { runCatching {
                                         client.postgrest["anime_entry_comments"].update(buildJsonObject { put("moderation_status", "rejected"); put("moderation_reason", "Did not meet Community Guidelines") }) { filter { eq("id", item.str("id")) } }
                                         loadAll(); notice = "Entry comment rejected."
-                                    }.onFailure { error = it.message } } }) { Text("Reject", color = AdminDanger, fontSize = 10.sp) }
+                                    }.onFailure { error = it.message } } }) { Text("Reject", color = AdminDanger, fontSize = 12.sp) }
                                 }
                             }
                         }
@@ -699,24 +699,24 @@ internal fun NativeAdminWorkspacePage(
                     AdminSectionHeading("READER FEEDBACK", "Community reports", "Dismissing a report does not delete the reported comment.")
                     reports.forEach { item ->
                         AdminPanelCard(item.str("reason", "Report")) {
-                            Text(item.str("details", "No extra details provided."), color = AdminMuted, fontSize = 11.sp)
-                            Text("Comment ID: ${item.str("comment_id")}", color = AdminMuted, fontSize = 9.sp)
-                            Text("Reporter: " + item.str("user_id", item.str("reporter_id", "Unknown")), color = AdminMuted, fontSize = 9.sp)
-                            Text("Submitted: " + item.str("created_at"), color = AdminMuted, fontSize = 9.sp)
+                            Text(item.str("details", "No extra details provided."), color = AdminMuted, fontSize = 12.sp)
+                            Text("Comment ID: ${item.str("comment_id")}", color = AdminMuted, fontSize = 12.sp)
+                            Text("Reporter: " + item.str("user_id", item.str("reporter_id", "Unknown")), color = AdminMuted, fontSize = 12.sp)
+                            Text("Submitted: " + item.str("created_at"), color = AdminMuted, fontSize = 12.sp)
                             TextButton(onClick = {
                                 scope.launch { runCatching { client.postgrest["community_comment_reports"].delete { filter { eq("id", item.str("id")) } }; loadAll(); notice = "Report dismissed." }.onFailure { error = it.message } }
-                            }) { Text("Dismiss report", color = AdminDanger, fontSize = 10.sp) }
+                            }) { Text("Dismiss report", color = AdminDanger, fontSize = 12.sp) }
                         }
                     }
                     AdminSectionHeading("VIDEO FEEDBACK", "Video reports", "Reports submitted from the video-card menu.")
                     if (videoReports.isEmpty()) AdminEmpty("No video reports found, or the video_reports table is not available.")
                     videoReports.forEach { item ->
                         AdminPanelCard(item.str("reason", "Video report")) {
-                            Text(item.str("details", "No extra details provided."), color = AdminMuted, fontSize = 11.sp)
-                            Text(item.str("video_title", item.str("video_url")), color = AdminMuted, fontSize = 9.sp)
+                            Text(item.str("details", "No extra details provided."), color = AdminMuted, fontSize = 12.sp)
+                            Text(item.str("video_title", item.str("video_url")), color = AdminMuted, fontSize = 12.sp)
                             TextButton(onClick = {
                                 scope.launch { runCatching { client.postgrest["video_reports"].delete { filter { eq("id", item.str("id")) } }; loadAll(); notice = "Video report dismissed." }.onFailure { error = it.message } }
-                            }) { Text("Dismiss report", color = AdminDanger, fontSize = 10.sp) }
+                            }) { Text("Dismiss report", color = AdminDanger, fontSize = 12.sp) }
                         }
                     }
                 }
@@ -726,7 +726,7 @@ internal fun NativeAdminWorkspacePage(
                         socialLinks.forEachIndexed { index, pair ->
                             AdminInput("Platform", pair.first) { value -> socialLinks = socialLinks.toMutableList().also { it[index] = value to pair.second } }
                             AdminInput("URL", pair.second) { value -> socialLinks = socialLinks.toMutableList().also { it[index] = pair.first to value } }
-                            TextButton(onClick = { socialLinks = socialLinks.filterIndexed { i, _ -> i != index } }) { Text("Remove link", color = AdminDanger, fontSize = 10.sp) }
+                            TextButton(onClick = { socialLinks = socialLinks.filterIndexed { i, _ -> i != index } }) { Text("Remove link", color = AdminDanger, fontSize = 12.sp) }
                             HorizontalDivider(color = AdminLine)
                         }
                         AdminActionButton("Add link", Icons.Outlined.Add) { socialLinks = socialLinks + ("Website" to "https://") }
@@ -744,7 +744,7 @@ internal fun NativeAdminWorkspacePage(
                                 } catch (t: Throwable) { error = t.message ?: "Couldn't save website settings." }
                                 finally { saving = false }
                             }
-                        }, enabled = !saving, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = Color(0xFF17151F))) { Text("Save live website links", fontSize = 11.sp) }
+                        }, enabled = !saving, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = Color(0xFF17151F))) { Text("Save live website links", fontSize = 12.sp) }
                     }
                 }
                 "storage" -> {
@@ -777,16 +777,16 @@ private suspend fun moderateComment(client: SupabaseClient, id: String, status: 
 @Composable
 private fun AdminSectionHeading(kicker: String, title: String, description: String) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp, bottom = 2.dp)) {
-        Text(kicker, color = AdminAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Text(kicker, color = AdminAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp)
-        Text(description, color = AdminMuted, fontSize = 11.sp, lineHeight = 16.sp)
+        Text(description, color = AdminMuted, fontSize = 12.sp, lineHeight = 16.sp)
     }
 }
 
 @Composable
 private fun AdminStat(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier.background(AdminCard, RoundedCornerShape(16.dp)).padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, color = AdminMuted, fontSize = 10.sp, lineHeight = 14.sp)
+        Text(label, color = AdminMuted, fontSize = 12.sp, lineHeight = 14.sp)
         Text(value, color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.7).sp)
     }
 }
@@ -803,7 +803,7 @@ private fun AdminPanelCard(title: String, content: @Composable ColumnScope.() ->
 private fun AdminInput(label: String, value: String, minLines: Int = 1, onChange: (String) -> Unit) {
     OutlinedTextField(
         value = value, onValueChange = onChange, modifier = Modifier.fillMaxWidth(),
-        label = { Text(label, fontSize = 11.sp) }, minLines = minLines, maxLines = if (minLines == 1) 1 else 5,
+        label = { Text(label, fontSize = 12.sp) }, minLines = minLines, maxLines = if (minLines == 1) 1 else 5,
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = AdminAccent, unfocusedBorderColor = AdminLine,
             focusedLabelColor = AdminAccent, unfocusedLabelColor = AdminMuted,
@@ -823,10 +823,10 @@ private fun AdminSelect(label: String, value: String, options: List<String>, mod
 private fun AdminSelectPairs(label: String, value: String, options: List<Pair<String, String>>, modifier: Modifier = Modifier, onSelect: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Column(modifier) {
-        Text(label, color = AdminMuted, fontSize = 9.sp)
+        Text(label, color = AdminMuted, fontSize = 12.sp)
         Box {
             OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp), border = androidx.compose.foundation.BorderStroke(1.dp, AdminLine)) {
-                Text(options.firstOrNull { it.first == value }?.second ?: value.ifBlank { "Select" }, color = Color.White, fontSize = 10.sp, maxLines = 1)
+                Text(options.firstOrNull { it.first == value }?.second ?: value.ifBlank { "Select" }, color = Color.White, fontSize = 12.sp, maxLines = 1)
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 options.forEach { option -> DropdownMenuItem(text = { Text(option.second) }, onClick = { onSelect(option.first); expanded = false }) }
@@ -839,8 +839,8 @@ private fun AdminSelectPairs(label: String, value: String, options: List<Pair<St
 private fun AdminRecord(title: String, subtitle: String, actions: @Composable RowScope.() -> Unit) {
     Row(Modifier.fillMaxWidth().background(AdminCard, RoundedCornerShape(11.dp)).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-            Text(subtitle, color = AdminMuted, fontSize = 9.sp, maxLines = 2)
+            Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+            Text(subtitle, color = AdminMuted, fontSize = 12.sp, maxLines = 2)
         }
         Row(content = actions)
     }
@@ -851,19 +851,19 @@ private fun AdminActionButton(label: String, icon: androidx.compose.ui.graphics.
     TextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 0.dp, vertical = 3.dp)) {
         Icon(icon, null, tint = AdminAccent, modifier = Modifier.size(17.dp))
         Spacer(Modifier.width(8.dp))
-        Text(label, color = AdminAccent, fontSize = 11.sp)
+        Text(label, color = AdminAccent, fontSize = 12.sp)
     }
 }
 
 @Composable
 private fun AdminNotice(message: String, isError: Boolean, onDismiss: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().background(if (isError) Color(0xFF241317) else Color(0xFF151327), RoundedCornerShape(10.dp)).padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(message, color = if (isError) AdminDanger else AdminAccent, fontSize = 10.sp, lineHeight = 15.sp, modifier = Modifier.weight(1f))
+        Text(message, color = if (isError) AdminDanger else AdminAccent, fontSize = 12.sp, lineHeight = 15.sp, modifier = Modifier.weight(1f))
         if (onDismiss != null) TextButton(onClick = onDismiss) { Text("×", color = AdminMuted) }
     }
 }
 
 @Composable
 private fun AdminEmpty(message: String) {
-    Text(message, color = AdminMuted, fontSize = 10.sp, modifier = Modifier.fillMaxWidth().padding(18.dp))
+    Text(message, color = AdminMuted, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(18.dp))
 }
