@@ -228,7 +228,7 @@ fun RykoApp(initialMediaId: Int? = null, onNotificationHandled: () -> Unit = {})
         topBar = {},
         containerColor = RykoBrand.Background
     ) { inner ->
-        Box(Modifier.padding(inner).fillMaxSize().background(RykoBrand.Background)) {
+        Box(Modifier.padding(inner).fillMaxSize().background(RykoBrand.BackgroundBrush)) {
 
 
             // Keep visited tabs composed while hidden so their data and scroll state survive tab changes.
@@ -694,7 +694,7 @@ private fun NativeHome(
     LazyColumn(
         state = homeListState,
         modifier = Modifier.fillMaxSize().then(if (isActive) Modifier.hazeSource(hazeState) else Modifier).background(
-            Brush.verticalGradient(listOf(RykoBrand.Background, RykoBrand.Surface, RykoBrand.Background), endY = 1500f)
+            RykoBrand.BackgroundBrush
         ),
         contentPadding = PaddingValues(top = 109.dp, bottom = 144.dp),
         verticalArrangement = Arrangement.spacedBy(22.dp)
@@ -1864,7 +1864,7 @@ private fun BrowsePage(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
     }
     Box(Modifier.fillMaxSize()) {
             LazyColumn(
-                Modifier.fillMaxSize().then(LocalRykoHazeState.current?.takeIf { isActive }?.let { Modifier.hazeSource(it) } ?: Modifier).background(RykoBrand.Background)
+                Modifier.fillMaxSize().then(LocalRykoHazeState.current?.takeIf { isActive }?.let { Modifier.hazeSource(it) } ?: Modifier).background(RykoBrand.BackgroundBrush)
                     .padding(horizontal = 16.dp),
                 // Reserve space for the overlay search surface; list content scrolls beneath it.
                 contentPadding = PaddingValues(top = 84.dp, bottom = 144.dp)
