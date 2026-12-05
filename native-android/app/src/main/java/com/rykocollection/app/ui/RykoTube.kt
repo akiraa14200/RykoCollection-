@@ -1,5 +1,7 @@
 package com.rykocollection.app.ui
 
+import com.rykocollection.app.ui.theme.RykoBrand
+
 import android.annotation.SuppressLint
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
@@ -409,8 +411,8 @@ fun NativeRykoTube(isActive: Boolean = true) {
                                     item(key = "tube-anilist-results") {
                                         Column(Modifier.fillMaxWidth().rykoGlass(18.dp, Color(0x7718181B), 0.18f).padding(vertical = 8.dp)) {
                                             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                Text("ANIME & MANGA ON ANILIST", color = Color(0xFFA99BFF), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                                if (catalogueLoading) CircularProgressIndicator(color = Color(0xFFA99BFF), modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                                Text("ANIME & MANGA ON ANILIST", color = RykoBrand.Primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                                if (catalogueLoading) CircularProgressIndicator(color = RykoBrand.Primary, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                                             }
                                             if (catalogueResults.isEmpty() && !catalogueLoading) Text("No matching AniList titles.", color = Color.Gray, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                                             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -426,7 +428,7 @@ fun NativeRykoTube(isActive: Boolean = true) {
                                                             if (!media.trailer?.id.isNullOrBlank() && media.trailer?.site.equals("youtube", true)) Icon(Icons.Default.PlayArrow, "Play trailer", Modifier.align(Alignment.Center).size(34.dp), tint = Color.White)
                                                         }
                                                         Text(media.title.display, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, modifier = Modifier.padding(7.dp), overflow = TextOverflow.Ellipsis)
-                                                        Text(if (media.trailer?.id.isNullOrBlank()) "No trailer" else "Watch trailer", color = Color(0xFFA99BFF), fontSize = 9.sp, modifier = Modifier.padding(start = 7.dp, bottom = 7.dp))
+                                                        Text(if (media.trailer?.id.isNullOrBlank()) "No trailer" else "Watch trailer", color = RykoBrand.Primary, fontSize = 9.sp, modifier = Modifier.padding(start = 7.dp, bottom = 7.dp))
                                                     }
                                                 }
                                             }
@@ -445,8 +447,8 @@ fun NativeRykoTube(isActive: Boolean = true) {
                                                 Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Text("YOUTUBE VIDEOS", color = Color(0xFFA99BFF), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                                if (youtubeSearchLoading) CircularProgressIndicator(color = Color(0xFFA99BFF), modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                                Text("YOUTUBE VIDEOS", color = RykoBrand.Primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                                if (youtubeSearchLoading) CircularProgressIndicator(color = RykoBrand.Primary, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                                                 Text("${youtubeResults.size} results", color = Color.LightGray, fontSize = 10.sp)
                                             }
                                             when {
@@ -483,7 +485,7 @@ fun NativeRykoTube(isActive: Boolean = true) {
 
                                 when {
                                     loading && videos.isEmpty() -> item(key = "tube-loading") {
-                                        Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color(0xFFA99BFF)) }
+                                        Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = RykoBrand.Primary) }
                                     }
                                     error != null && videos.isEmpty() -> item(key = "tube-error") {
                                         Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -504,7 +506,7 @@ fun NativeRykoTube(isActive: Boolean = true) {
                                             shorts.chunked(8).forEachIndexed { rowIndex, shortBatch ->
                                                 item(key = "shorts-filter-row-$rowIndex") {
                                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                        Text(if (rowIndex == 0) "Shorts" else "More Shorts", color = Color(0xFFA99BFF), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                                        Text(if (rowIndex == 0) "Shorts" else "More Shorts", color = RykoBrand.Primary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                                         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 4.dp)) {
                                                             items(shortBatch, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }, isActive = isActive) { selected = video } }
                                                         }
@@ -526,7 +528,7 @@ fun NativeRykoTube(isActive: Boolean = true) {
                                                     val shortBatch = shorts.drop(shortIndex).take(batchSize)
                                                     item(key = "shorts-row-$shortIndex") {
                                                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                            Text("Shorts", color = Color(0xFFA99BFF), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                                            Text("Shorts", color = RykoBrand.Primary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                                             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 4.dp)) {
                                                                 items(shortBatch, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }, isActive = isActive) { selected = video } }
                                                             }
@@ -539,7 +541,7 @@ fun NativeRykoTube(isActive: Boolean = true) {
                                                 shorts.chunked(8).forEachIndexed { rowIndex, shortBatch ->
                                                     item(key = "shorts-only-row-$rowIndex") {
                                                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                            Text(if (rowIndex == 0) "Shorts" else "More Shorts", color = Color(0xFFA99BFF), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                                            Text(if (rowIndex == 0) "Shorts" else "More Shorts", color = RykoBrand.Primary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                                             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(shortBatch, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }, isActive = isActive) { selected = video } } }
                                                         }
                                                     }
@@ -603,9 +605,9 @@ fun NativeRykoTube(isActive: Boolean = true) {
                             keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                                focusedBorderColor = Color(0xFFA99BFF), unfocusedBorderColor = Color.Transparent,
+                                focusedBorderColor = RykoBrand.Primary, unfocusedBorderColor = Color.Transparent,
                                 focusedPlaceholderColor = Color.Gray, unfocusedPlaceholderColor = Color.Gray,
-                                cursorColor = Color(0xFFA99BFF)
+                                cursorColor = RykoBrand.Primary
                             )
                         )
                     }
@@ -803,7 +805,7 @@ private fun TubePlayer(video: TubeVideo, recommendations: List<TubeVideo>, short
         onClose()
     }
     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(color = Color(0xFFA99BFF))
+        CircularProgressIndicator(color = RykoBrand.Primary)
     }
 }
 
@@ -880,7 +882,7 @@ fun NativeLibraryVideos(
 
     if (loading && videos.isEmpty()) {
         Box(modifier.fillMaxWidth().padding(36.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = Color(0xFFA99BFF))
+            CircularProgressIndicator(color = RykoBrand.Primary)
         }
     } else if (videos.isEmpty()) {
         Column(
@@ -888,9 +890,9 @@ fun NativeLibraryVideos(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            Icon(Icons.Default.BookmarkBorder, null, tint = Color(0xFFA99BFF), modifier = Modifier.size(38.dp))
+            Icon(Icons.Default.BookmarkBorder, null, tint = RykoBrand.Primary, modifier = Modifier.size(38.dp))
             Text("No saved videos yet", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Text(error ?: "Save videos or Shorts from RykoTube and they will appear here.", color = Color(0xFFAAA8B5), fontSize = 12.sp)
+            Text(error ?: "Save videos or Shorts from RykoTube and they will appear here.", color = RykoBrand.TextSecondary, fontSize = 12.sp)
         }
     } else {
         LazyColumn(
@@ -901,7 +903,7 @@ fun NativeLibraryVideos(
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Saved videos", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("${visibleVideos.size} shown · ${videos.size} saved", color = Color(0xFFAAA8B5), fontSize = 11.sp)
+                    Text("${visibleVideos.size} shown · ${videos.size} saved", color = RykoBrand.TextSecondary, fontSize = 11.sp)
                 }
             }
             items(visibleVideos, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }, isActive = isActive) { selected = video } }
