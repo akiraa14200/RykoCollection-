@@ -10,6 +10,10 @@ on:
       - '.github/workflows/android-native.yml'
 
 # Native build for the AniList-powered RykoTube integration and performance foundation and cache connectivity checks.
+concurrency:
+  group: native-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
