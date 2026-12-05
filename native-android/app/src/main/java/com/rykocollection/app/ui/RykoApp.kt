@@ -479,7 +479,7 @@ private fun RykoBottomNavigation(
                         modifier = Modifier.size(23.dp).graphicsLayer { scaleX = iconScale; scaleY = iconScale })
                 }
                 Text(item.label, color = if (selected) Color.White else Color(0xFFB9B9C0),
-                    fontSize = 10.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                    fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
             }
         }
     }
@@ -731,18 +731,18 @@ private fun NativeHome(
                                     verticalAlignment = Alignment.CenterVertically) {
                                     Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFC5F36A)))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("RYKO SPOTLIGHT", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+                                    Text("RYKO SPOTLIGHT", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
                                 }
                                 Text("${(page + 1).toString().padStart(2, '0')} / ${slides.size.toString().padStart(2, '0')}",
                                     Modifier.align(Alignment.TopEnd).padding(14.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xB910151B)).padding(horizontal = 9.dp, vertical = 6.dp),
-                                    color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 17.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text(listOfNotNull(media.format?.replace("_", " "), media.seasonYear?.toString(), media.averageScore?.let { "★ ${"%.1f".format(it / 10.0)}" }).joinToString("  ·  "),
-                                        color = Color(0xFFC5F36A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        color = Color(0xFFC5F36A), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     Text(media.title.display, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 27.sp)
                                     Text(media.description?.replace(Regex("<[^>]*>"), "")?.replace("&mdash;", "—").orEmpty().ifBlank { "A standout story selected for your next watch or read." },
-                                        color = Color(0xFFE0E7EA), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp)
-                                    Text("EXPLORE TITLE  →", color = RykoBrand.Primary, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+                                        color = Color(0xFFE0E7EA), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp)
+                                    Text("EXPLORE TITLE  →", color = RykoBrand.Primary, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
                                 }
                             }
                         }
@@ -1032,7 +1032,7 @@ private fun NativeHome(
                                     Icon(Icons.Default.PlayCircle, contentDescription = "Play trailer", tint = Color.White, modifier = Modifier.align(Alignment.Center).size(48.dp))
                                 }
                                 Text(media.title.display, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text("Official YouTube trailer", color = RykoBrand.Primary, fontSize = 10.sp)
+                                Text("Official YouTube trailer", color = RykoBrand.Primary, fontSize = 12.sp)
                             }
                         }
                     }
@@ -1041,7 +1041,7 @@ private fun NativeHome(
         }
         }
 
-        error?.let { message -> item(key = "home_error", contentType = "home-error") { Text(message, color = Color(0xFFFF9C9C), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 18.dp)) } }
+        error?.let { message -> item(key = "home_error", contentType = "home-error") { Text(message, color = Color(0xFFFF9C9C), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 18.dp)) } }
     }
 }
 
@@ -1110,11 +1110,11 @@ private fun AiringScheduleSection(
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("Weekly Releases", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text("7-DAY ANIME AIRING SCHEDULE", color = Color(0xFF9DAAB5), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("7-DAY ANIME AIRING SCHEDULE", color = Color(0xFF9DAAB5), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             }
             if (selectedDate != today) {
                 TextButton(onClick = { selectedDate = today }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 4.dp)) {
-                    Text("Today", color = RykoBrand.Primary, fontSize = 11.sp)
+                    Text("Today", color = RykoBrand.Primary, fontSize = 12.sp)
                 }
             }
             IconButton(onClick = onRefresh, enabled = !loading) {
@@ -1126,7 +1126,7 @@ private fun AiringScheduleSection(
             Text(
                 if (mangaMode) "AniList doesn't provide reliable chapter airing times. Manga updates remain available in the manga catalogue."
                 else "Live episode schedules currently use AniList. Switch the catalogue provider to AniList to view this calendar.",
-                color = Color(0xFF9DAAB5), fontSize = 11.sp,
+                color = Color(0xFF9DAAB5), fontSize = 12.sp,
                 modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp)).background(Color(0xFF121A20)).padding(14.dp)
             )
@@ -1161,7 +1161,7 @@ private fun AiringScheduleSection(
                     Text(
                         count.toString(),
                         color = if (selected) Color(0xFF0B1518) else RykoBrand.Primary,
-                        fontSize = 9.sp, fontWeight = FontWeight.Bold
+                        fontSize = 12.sp, fontWeight = FontWeight.Bold
                     )
                 }
             }
@@ -1181,12 +1181,12 @@ private fun AiringScheduleSection(
                     color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold
                 )
                 Text("${dayEpisodes.size} scheduled ${if (dayEpisodes.size == 1) "episode" else "episodes"}",
-                    color = Color(0xFF9DAAB5), fontSize = 10.sp)
+                    color = Color(0xFF9DAAB5), fontSize = 12.sp)
             }
             if (nextAiring != null) {
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("NEXT EPISODE", color = RykoBrand.Primary, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                    Text(countdownLabel(nextAiring.airingAt - now), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(countdownLabel(nextAiring.airingAt - now), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -1199,7 +1199,7 @@ private fun AiringScheduleSection(
                 FilterChip(
                     selected = filter == option,
                     onClick = { filter = option },
-                    label = { Text(option, fontSize = 10.sp) },
+                    label = { Text(option, fontSize = 12.sp) },
                     colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
                         selectedContainerColor = RykoBrand.Primary,
                         selectedLabelColor = Color(0xFF0B1518),
@@ -1214,10 +1214,10 @@ private fun AiringScheduleSection(
             Row(Modifier.fillMaxWidth().padding(22.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(modifier = Modifier.size(18.dp), color = RykoBrand.Primary, strokeWidth = 2.dp)
                 Spacer(Modifier.width(10.dp))
-                Text("Loading this week's airing schedule…", color = Color(0xFF9DAAB5), fontSize = 11.sp)
+                Text("Loading this week's airing schedule…", color = Color(0xFF9DAAB5), fontSize = 12.sp)
             }
         } else if (error != null && schedule.isEmpty()) {
-            Text(error, color = Color(0xFFFFA1A1), fontSize = 11.sp,
+            Text(error, color = Color(0xFFFFA1A1), fontSize = 12.sp,
                 modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp)).background(Color(0xFF211719)).padding(13.dp))
         } else if (visibleEpisodes.isEmpty()) {
@@ -1226,7 +1226,7 @@ private fun AiringScheduleSection(
                 filter == "Airing soon" -> "No episodes are scheduled in the next 24 hours for this day."
                 else -> "No episodes are scheduled for this day."
             }
-            Text(message, color = Color(0xFF9DAAB5), fontSize = 11.sp,
+            Text(message, color = Color(0xFF9DAAB5), fontSize = 12.sp,
                 modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp)).background(Color(0xFF121A20)).padding(16.dp))
         } else {
@@ -1252,9 +1252,9 @@ private fun AiringScheduleSection(
                                         .padding(vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(period.uppercase(), color = RykoBrand.Primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                    Text(period.uppercase(), color = RykoBrand.Primary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                                     Spacer(Modifier.width(7.dp))
-                                    Text("${itemsForPeriod.size} episodes", color = Color(0xFF9DAAB5), fontSize = 10.sp)
+                                    Text("${itemsForPeriod.size} episodes", color = Color(0xFF9DAAB5), fontSize = 12.sp)
                                     Spacer(Modifier.weight(1f))
                                     Text(if (expanded) "−" else "+", color = Color(0xFF9DAAB5), fontSize = 18.sp, fontWeight = FontWeight.Medium)
                                 }
@@ -1277,7 +1277,7 @@ private fun AiringScheduleSection(
                                     if (itemsForPeriod.size > 3) {
                                         TextButton(onClick = { showAllPeriods = if (showAll) showAllPeriods - period else showAllPeriods + period },
                                             modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 3.dp)) {
-                                            Text(if (showAll) "Show less" else "Show all ${itemsForPeriod.size} episodes", color = RykoBrand.Primary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                            Text(if (showAll) "Show less" else "Show all ${itemsForPeriod.size} episodes", color = RykoBrand.Primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                         }
                                     }
                                 }
@@ -1343,7 +1343,7 @@ private fun HomeAiringCard(
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xDD080B10))))
                     .padding(horizontal = 6.dp, vertical = 5.dp)
             ) {
-                Text("EP ${airing.episode}", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                Text("EP ${airing.episode}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1362,9 +1362,9 @@ private fun HomeAiringCard(
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("◷", color = RykoBrand.Primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text(localTime, color = Color(0xFFD5DCE5), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                Text(localTime, color = Color(0xFFD5DCE5), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 if (timeUntil > 0) {
-                    Text("· ${countdownLabel(timeUntil)}", color = Color(0xFF9DAAB5), fontSize = 9.sp, maxLines = 1)
+                    Text("· ${countdownLabel(timeUntil)}", color = Color(0xFF9DAAB5), fontSize = 12.sp, maxLines = 1)
                 }
             }
         }
@@ -1379,7 +1379,7 @@ private fun HomeAiringCard(
                 Text(
                     if (followed) "✓ FOLLOWING" else "+ FOLLOW",
                     color = if (followed) Color(0xFFD8D0FF) else Color(0xFF171322),
-                    fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.1.sp, maxLines = 1
+                    fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.1.sp, maxLines = 1
                 )
             }
             Box(
@@ -1425,7 +1425,7 @@ private fun HomeAiringCard(
                             reminderSet -> Color(0xFFD9F5B2)
                             else -> Color(0xFF18220D)
                         },
-                        fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.1.sp, maxLines = 1
+                        fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.1.sp, maxLines = 1
                     )
                 }
             }
@@ -1445,7 +1445,7 @@ private fun HomeQuickAction(label: String, icon: androidx.compose.ui.graphics.ve
             horizontalAlignment = Alignment.Start
         ) {
             Icon(icon, contentDescription = null, tint = RykoBrand.Primary, modifier = Modifier.size(20.dp))
-            Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
@@ -1461,15 +1461,15 @@ private fun HomeContinueCard(entry: LibraryEntry, onClick: () -> Unit) {
             Text(if (entry.total > 0) "${entry.progress}/${entry.total}" else "${entry.progress}",
                 Modifier.align(Alignment.BottomEnd).padding(6.dp).clip(RoundedCornerShape(6.dp))
                     .background(Color(0xD9000000)).padding(horizontal = 6.dp, vertical = 3.dp),
-                color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
-        Text(entry.title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+        Text(entry.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
         Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)).background(Color(0xFF343E46))) {
             Box(Modifier.fillMaxWidth(fraction).height(3.dp).clip(RoundedCornerShape(50)).background(RykoBrand.Primary))
         }
         Text(if (entry.type == "Manga") "Chapter ${entry.progress}" else "Episode ${entry.progress}",
-            color = Color(0xFF9DAAB5), fontSize = 9.sp)
+            color = Color(0xFF9DAAB5), fontSize = 12.sp)
     }
 }
 
@@ -1490,9 +1490,9 @@ private fun HomeRankingRow(rank: Int, media: AniListMedia, onClick: () -> Unit) 
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(media.title.display, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(listOfNotNull(media.format?.replace("_", " "), media.seasonYear?.toString()).joinToString(" · ").ifBlank { "Anime / Manga" }, color = Color(0xFF9DAAB5), fontSize = 10.sp, maxLines = 1)
+            Text(listOfNotNull(media.format?.replace("_", " "), media.seasonYear?.toString()).joinToString(" · ").ifBlank { "Anime / Manga" }, color = Color(0xFF9DAAB5), fontSize = 12.sp, maxLines = 1)
         }
-        Text("★ ${"%.1f".format((media.averageScore ?: 0) / 10.0)}", color = Color(0xFFFFD36B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text("★ ${"%.1f".format((media.averageScore ?: 0) / 10.0)}", color = Color(0xFFFFD36B), fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -1536,7 +1536,7 @@ private fun HomePortraitCard(media: AniListMedia, modifier: Modifier = Modifier,
                 )
             }
             if (imageFailed) {
-                Text("NO COVER", color = Color(0xFF9DAAB5), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text("NO COVER", color = Color(0xFF9DAAB5), fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
             Box(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth()
@@ -1555,7 +1555,7 @@ private fun HomePortraitCard(media: AniListMedia, modifier: Modifier = Modifier,
                     Modifier.align(Alignment.TopEnd).padding(6.dp)
                         .clip(RoundedCornerShape(7.dp)).background(Color(0xD910151B))
                         .padding(horizontal = 6.dp, vertical = 4.dp),
-                    color = Color(0xFFFFD36B), fontSize = 9.sp, fontWeight = FontWeight.Bold
+                    color = Color(0xFFFFD36B), fontSize = 12.sp, fontWeight = FontWeight.Bold
                 )
             }
         }
@@ -1565,14 +1565,14 @@ private fun HomePortraitCard(media: AniListMedia, modifier: Modifier = Modifier,
         ) {
             Text(
                 media.title.display,
-                color = Color.White, fontSize = 11.sp, lineHeight = 14.sp,
+                color = Color.White, fontSize = 12.sp, lineHeight = 14.sp,
                 fontWeight = FontWeight.Bold, maxLines = 2, minLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 listOfNotNull(media.format?.replace("_", " "), media.seasonYear?.toString())
                     .joinToString(" · ").ifBlank { "Details unavailable" },
-                color = Color(0xFF9DAAB5), fontSize = 9.sp,
+                color = Color(0xFF9DAAB5), fontSize = 12.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }
@@ -1733,14 +1733,14 @@ private fun HomeInfoTile(
         Icon(icon, contentDescription = null, tint = RykoBrand.Primary, modifier = Modifier.size(19.dp))
         Text(eyebrow, color = RykoBrand.Primary, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
         Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(subtitle, color = Color(0xFF9DAAB5), fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(subtitle, color = Color(0xFF9DAAB5), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 private fun HomeSectionTitle(title: String, eyebrow: String) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(eyebrow, color = RykoBrand.Primary, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+        Text(eyebrow, color = RykoBrand.Primary, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
         Text(title, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.35).sp)
     }
 }
@@ -1875,7 +1875,7 @@ private fun BrowsePage(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
             Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("${visible.size} ${catalogueProvider.label} titles loaded", color = Muted, fontSize = 12.sp)
-                    if (loading) Text("Updating catalogue…", color = Violet, fontSize = 10.sp)
+                    if (loading) Text("Updating catalogue…", color = Violet, fontSize = 12.sp)
                 }
                 androidx.compose.material3.OutlinedButton(onClick = { filtersExpanded = !filtersExpanded }) {
                     Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(17.dp))
@@ -1885,17 +1885,17 @@ private fun BrowsePage(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
         }
         if (filtersExpanded) item {
             Column(Modifier.fillMaxWidth().rykoGlass(16.dp, Color(0xE018181B), 0.22f).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("GENRE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("GENRE", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { genres.forEach { value -> FilterChip(selected = genre == value, onClick = { genre = value }, label = { Text(value) }) } }
-                Text("STATUS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("STATUS", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("All", "RELEASING", "FINISHED", "NOT_YET_RELEASED", "CANCELLED").forEach { value -> FilterChip(selected = status == value, onClick = { status = value }, label = { Text(value.replace("_", " ")) }) } }
-                Text("FORMAT", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("FORMAT", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("All", "TV", "TV_SHORT", "MOVIE", "OVA", "ONA", "SPECIAL", "MANGA", "NOVEL", "ONE_SHOT").forEach { value -> FilterChip(selected = format == value, onClick = { format = value }, label = { Text(value.replace("_", " ")) }) } }
-                Text("SORT", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("SORT", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("Popular", "Score", "Newest", "Title").forEach { value -> FilterChip(selected = sort == value, onClick = { sort = value }, label = { Text(value) }) } }
             }
         }
-        error?.let { message -> item { Text(message, color = Color(0xFFFF9C9C), fontSize = 11.sp, modifier = Modifier.padding(vertical = 8.dp)) } }
+        error?.let { message -> item { Text(message, color = Color(0xFFFF9C9C), fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp)) } }
         if (visible.isEmpty() && !loading) item { Text("No titles match these filters.", color = Muted, modifier = Modifier.padding(20.dp).fillMaxWidth().rykoGlass(16.dp).padding(16.dp)) }
         visible.chunked(3).forEachIndexed { rowIndex, row ->
             item(key = "catalogue-row-$rowIndex") {
@@ -1904,14 +1904,14 @@ private fun BrowsePage(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
                         Column(Modifier.weight(1f).clickable { onEntry(media.id, catalogueProvider.label) }) {
                             Box(Modifier.fillMaxWidth().height(190.dp).rykoGlass(16.dp).clip(RoundedCornerShape(16.dp))) {
                                 AsyncImage(media.coverImage?.imageUrl, media.title.display, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                Text(media.format?.replace("_", " ") ?: "TITLE", Modifier.align(Alignment.TopStart).padding(7.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xE6101012)).padding(horizontal = 8.dp, vertical = 5.dp), color = Color(0xFFE0E0E0), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text(media.format?.replace("_", " ") ?: "TITLE", Modifier.align(Alignment.TopStart).padding(7.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xE6101012)).padding(horizontal = 8.dp, vertical = 5.dp), color = Color(0xFFE0E0E0), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                 if (media.averageScore != null) Row(Modifier.align(Alignment.TopEnd).padding(7.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xE6101012)).padding(horizontal = 7.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Default.Star, null, tint = Color(0xFFFFD36B), modifier = Modifier.size(12.dp))
-                                    Text(" ${media.averageScore / 10.0}", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text(" ${media.averageScore / 10.0}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                             Text(media.title.display, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-                            Text(listOfNotNull(media.seasonYear?.toString(), media.episodes?.let { "$it eps" }, media.chapters?.let { "$it ch" }).joinToString("  ·  "), color = Muted, fontSize = 10.sp, maxLines = 1, modifier = Modifier.padding(top = 3.dp))
+                            Text(listOfNotNull(media.seasonYear?.toString(), media.episodes?.let { "$it eps" }, media.chapters?.let { "$it ch" }).joinToString("  ·  "), color = Muted, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(top = 3.dp))
                         }
                     }
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -1986,7 +1986,7 @@ private fun NativeMediaCard(media: AniListMedia, onClick: () -> Unit) {
                 Text(
                     media.title.display,
                     color = Color.White,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     minLines = 2,
@@ -1995,7 +1995,7 @@ private fun NativeMediaCard(media: AniListMedia, onClick: () -> Unit) {
                 Text(
                     listOfNotNull(media.format, media.seasonYear?.toString()).joinToString(" · ").ifBlank { " " },
                     color = Muted,
-                    fontSize = 9.sp,
+                    fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -2028,7 +2028,7 @@ private fun NativePlaceholder(title: String, subtitle: String) {
     }
     Column(Modifier.fillMaxSize().background(Color.Black).padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(eyebrow, color = Violet, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Text(eyebrow, color = Violet, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Text(title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.7).sp)
             Text(subtitle, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
         }
@@ -2036,7 +2036,7 @@ private fun NativePlaceholder(title: String, subtitle: String) {
             "My Library" -> Column(Modifier.fillMaxWidth().rykoGlass(22.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("Watching", "Plan to watch", "Completed", "On hold").forEach { value ->
-                        FilterChip(selected = libraryCategory == value, onClick = { libraryCategory = value }, label = { Text(value, fontSize = 10.sp) })
+                        FilterChip(selected = libraryCategory == value, onClick = { libraryCategory = value }, label = { Text(value, fontSize = 12.sp) })
                     }
                 }
                 Box(Modifier.fillMaxWidth().padding(vertical = 28.dp), contentAlignment = Alignment.Center) {
@@ -2051,27 +2051,27 @@ private fun NativePlaceholder(title: String, subtitle: String) {
                 Box(Modifier.size(64.dp).clip(CircleShape).background(Color(0x22A99BFF)), contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.Person, contentDescription = null, tint = Violet, modifier = Modifier.size(30.dp))
                 }
-                Text("PROFILE NAME", color = Violet, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("PROFILE NAME", color = Violet, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 BasicTextField(value = profileName, onValueChange = { profileName = it }, singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 16.sp), modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x221FFFFFFF)).padding(13.dp))
-                Text("Guest profile · Changes are temporary in this starter build. Sign-in and cloud sync are not connected yet.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                Text("Guest profile · Changes are temporary in this starter build. Sign-in and cloud sync are not connected yet.", color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
             }
             "Settings" -> Column(Modifier.fillMaxWidth().rykoGlass(22.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text("APPEARANCE", color = Violet, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("APPEARANCE", color = Violet, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("Dark", "Light", "System").forEach { value -> FilterChip(selected = appearance == value, onClick = { appearance = value }, label = { Text(value) }) } }
                 Divider(color = Color.White.copy(alpha = 0.10f))
-                Text("LANGUAGE", color = Violet, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("LANGUAGE", color = Violet, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("English", "Hindi", "Japanese").forEach { value -> FilterChip(selected = language == value, onClick = { language = value }, label = { Text(value) }) } }
                 Divider(color = Color.White.copy(alpha = 0.10f))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("Notifications", color = Color.White); Switch(checked = notifications, onCheckedChange = { notifications = it }) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("Autoplay videos", color = Color.White); Switch(checked = autoPlay, onCheckedChange = { autoPlay = it }) }
-                Text("Preferences are session-only and do not yet control system services or app-wide theme.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                Text("Preferences are session-only and do not yet control system services or app-wide theme.", color = Muted, fontSize = 12.sp, lineHeight = 15.sp)
             }
             else -> Box(Modifier.fillMaxWidth().rykoGlass(22.dp).padding(22.dp), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Icon(icon, contentDescription = null, tint = Violet, modifier = Modifier.size(32.dp))
                     Text(title, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     Text("This area is being prepared for RykoCollection.", color = Muted, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                    Text("COMING SOON", color = Violet, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                    Text("COMING SOON", color = Violet, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                 }
             }
         }
