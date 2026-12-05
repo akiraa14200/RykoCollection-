@@ -163,7 +163,7 @@ internal fun NativeProfilePage(
                 Text(current.displayName, color = RykoBrand.TextPrimary, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
                 Text("@${current.username}", color = ProfileMuted, fontSize = 12.sp)
                 if (current.bio.isNotBlank()) {
-                    Text(current.bio, color = Color(0xFFE0DDE8), fontSize = 12.sp, lineHeight = 18.sp)
+                    Text(current.bio, color = RykoBrand.TextPrimary, fontSize = 12.sp, lineHeight = 18.sp)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(if (current.isPublic) "Public profile" else "Private profile", color = ProfileAccent, fontSize = 12.sp)
@@ -185,7 +185,7 @@ internal fun NativeProfilePage(
                             }
                         },
                         enabled = !saving,
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = RykoBrand.TextPrimary)
                     ) { Text("Sign out") }
                 }
             }
