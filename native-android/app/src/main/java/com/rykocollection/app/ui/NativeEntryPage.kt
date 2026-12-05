@@ -40,7 +40,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 private val EBg=RykoBrand.Background
-private val ESurface=Color(0xB31B1B1F)
+private val ESurface=RykoBrand.Card
 private val EAccent=RykoBrand.Primary
 private val EMuted=RykoBrand.TextSecondary
 
@@ -208,7 +208,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                 }
             )
         }
-        TabRow(selectedTabIndex=tab,modifier=Modifier.padding(horizontal=10.dp).rykoGlass(18.dp, Color(0xD91B1B1F), 0.34f),containerColor=Color.Transparent,contentColor=EAccent) {
+        TabRow(selectedTabIndex=tab,modifier=Modifier.padding(horizontal=10.dp).rykoGlass(18.dp, RykoBrand.Card, 0.34f),containerColor=Color.Transparent,contentColor=EAccent) {
             listOf("Overview","Characters","Details",if(mangaMode) "Chapters" else "Episodes").forEachIndexed { i,label ->
                 Tab(selected=tab==i,onClick={tab=i},text={Text(label,fontSize = 12.sp,maxLines=1)})
             }
