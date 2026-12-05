@@ -54,7 +54,7 @@ private fun AniSyncError.displayMessage(): String {
     }.orEmpty()
     return when {
         details.isNotEmpty() -> "AniList validation failed — ${details.joinToString(" · ")}"
-        status == 401 || status == 403 -> "AniList rejected the connection. Reconnect your AniList account and try again."
+        status == 401 -> "AniList rejected the connection. Reconnect your AniList account and try again."
         else -> message
     }
 }
