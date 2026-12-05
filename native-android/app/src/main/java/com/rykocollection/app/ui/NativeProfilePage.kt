@@ -154,13 +154,13 @@ internal fun NativeProfilePage(
                     ) {
                         Text(
                             current.displayName.firstOrNull()?.uppercase() ?: "R",
-                            color = Color.White,
+                            color = RykoBrand.TextPrimary,
                             fontSize = 32.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
                 }
-                Text(current.displayName, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                Text(current.displayName, color = RykoBrand.TextPrimary, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
                 Text("@${current.username}", color = ProfileMuted, fontSize = 12.sp)
                 if (current.bio.isNotBlank()) {
                     Text(current.bio, color = Color(0xFFE0DDE8), fontSize = 12.sp, lineHeight = 18.sp)
@@ -172,7 +172,7 @@ internal fun NativeProfilePage(
                     Button(
                         modifier = Modifier.weight(1f),
                         onClick = { editing = true; notice = null; error = null },
-                        colors = ButtonDefaults.buttonColors(containerColor = ProfileAccent, contentColor = RykoBrand.Surface)
+                        colors = ButtonDefaults.buttonColors(containerColor = ProfileAccent, contentColor = RykoBrand.OnPrimary)
                     ) { Text("Edit profile", fontWeight = FontWeight.Bold) }
                     OutlinedButton(
                         modifier = Modifier.weight(1f),
@@ -194,7 +194,7 @@ internal fun NativeProfilePage(
                 Button(
                     onClick = onOpenAdmin,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = ProfileAccent, contentColor = RykoBrand.Surface)
+                    colors = ButtonDefaults.buttonColors(containerColor = ProfileAccent, contentColor = RykoBrand.OnPrimary)
                 ) { Text("Open Admin Workspace", fontWeight = FontWeight.Bold) }
             }
 
@@ -209,7 +209,7 @@ internal fun NativeProfilePage(
                 Modifier.fillMaxWidth().rykoGlass(18.dp, Color(0xB51B1A22), 0.34f).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Text("Your Ryko activity", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text("Your Ryko activity", color = RykoBrand.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text(
                     "Your ratings, reviews and saved titles will appear here. Profile visibility controls what other readers can see.",
                     color = ProfileMuted,
@@ -286,7 +286,7 @@ private fun ProfileStatCard(label: String, value: Int, modifier: Modifier = Modi
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        Text(value.toString(), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+        Text(value.toString(), color = RykoBrand.TextPrimary, fontSize = 21.sp, fontWeight = FontWeight.Bold)
         Text(label, color = ProfileMuted, fontSize = 12.sp)
     }
 }
@@ -311,7 +311,7 @@ private fun ProfileEditCard(
         Modifier.fillMaxWidth().background(ProfileSurface, RoundedCornerShape(20.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
-        Text("Edit profile", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        Text("Edit profile", color = RykoBrand.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
         OutlinedTextField(
             value = displayName, onValueChange = onDisplayNameChange,
             modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Display name") }
@@ -332,7 +332,7 @@ private fun ProfileEditCard(
         HorizontalDivider(color = Color(0xFF34313D))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Public profile", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text("Public profile", color = RykoBrand.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 Text(
                     if (isPublic) "Other readers can see your profile and activity."
                     else "Only you can see your profile and activity.",
@@ -351,7 +351,7 @@ private fun ProfileEditCard(
                 onClick = onSave,
                 enabled = !saving,
                 modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(containerColor = ProfileAccent, contentColor = RykoBrand.Surface)
+                colors = ButtonDefaults.buttonColors(containerColor = ProfileAccent, contentColor = RykoBrand.OnPrimary)
             ) {
                 if (saving) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                 else Text("Save changes", fontWeight = FontWeight.Bold)
