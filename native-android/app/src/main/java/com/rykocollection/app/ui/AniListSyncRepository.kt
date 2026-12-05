@@ -327,7 +327,7 @@ class AniListSyncRepository(private val context: Context) {
      */
     suspend fun syncMyList(): AniListSyncResult = operationMutex.withLock { syncMyListLocked() }
 
-    private suspend fun syncMyListLocked()    private suspend fun syncMyListLocked(): AniListSyncResult {
+    private suspend fun syncMyListLocked(): AniListSyncResult {
         val token = AniListAuthStore.token(context)
             ?: throw IllegalStateException("Connect your AniList account before syncing.")
         LibraryStore.awaitPendingWrites()
