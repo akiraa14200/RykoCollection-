@@ -353,7 +353,7 @@ fun AniListAccountDashboard(isActive: Boolean = true, onEntry: (Int, Boolean) ->
             Text("AniList connection needs attention", color = AccountPaper, fontWeight = FontWeight.Bold, fontSize = 17.sp)
             Text(error.orEmpty(), color = AccountSubtle, fontSize = 12.sp, lineHeight = 18.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { refresh++ }, colors = ButtonDefaults.buttonColors(containerColor = AccountAccent, contentColor = AccountInk)) {
+                Button(onClick = { refresh++ }, colors = ButtonDefaults.buttonColors(containerColor = AccountAccent, contentColor = RykoBrand.OnPrimary)) {
                     Text("Retry")
                 }
                 OutlinedButton(onClick = {
@@ -438,7 +438,7 @@ fun AniListAccountDashboard(isActive: Boolean = true, onEntry: (Int, Boolean) ->
                                         .onSuccess { pendingConflicts = AniListSyncRepository(context).pendingConflicts(); syncMessage = "Used AniList version for ${conflict.title}." }
                                         .onFailure { syncMessage = it.message ?: "Couldn't resolve conflict." }
                                 } }, modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = AccountAccent, contentColor = AccountInk)
+                                colors = ButtonDefaults.buttonColors(containerColor = AccountAccent, contentColor = RykoBrand.OnPrimary)
                             ) { Text("Use AniList version", fontSize = 10.sp) }
                         }
                     }
@@ -550,7 +550,7 @@ private fun AccountHero(
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("YOUR ANIME UNIVERSE", color = AccountAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                Text(profile.name, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(profile.name, color = RykoBrand.TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("ANILIST MEMBER  #${profile.id}", color = Color(0xFFD3D9E5), fontSize = 10.sp, fontWeight = FontWeight.Medium)
                 if (!profile.siteUrl.isNullOrBlank()) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
