@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.result.contract.ActivityResultContracts
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
@@ -39,7 +40,11 @@ class MainActivity : ComponentActivity() {
             window.isNavigationBarContrastEnforced = false
         }
         pendingAiringMediaId = intent.getIntExtra("airing_media_id", 0).takeIf { it > 0 }
-        AniListAuthStore.consumeCallback(this, intent)
+        val isAniListCallback = intent.data?.let { it.scheme == "ryko" && it.host == "anilist-callback" } == true
+        val aniListCallbackError = AniListAuthStore.consumeCallback(this, intent)
+        if (isAniListCallback && aniListCallbackError != null) {
+            Toast.makeText(this, aniListCallbackError, Toast.LENGTH_LONG).show()
+        }
         SupabaseProvider.initialize()
         if (com.rykocollection.app.BuildConfig.SUPABASE_PUBLISHABLE_KEY.isNotBlank()) {
             runCatching { SupabaseProvider.client.handleDeeplinks(intent) }
@@ -65,8 +70,11 @@ class MainActivity : ComponentActivity() {
             } else {
                 runCatching {
                     com.rykocollection.app.ui.AniListSyncScheduler.schedule(applicationContext)
-                    // A connected account gets an app-open sync as well as the periodic safety net.
-                    com.rykocollection.app.ui.AniListSyncScheduler.syncSoon(applicationContext)
+                    if (isAniListCallback && aniListCallbackError == null &&
+                        !AniListAuthStore.token(this@MainActivity).isNullOrBlank()
+                    ) {
+                        com.rykocollection.app.ui.AniListSyncScheduler.syncSoon(applicationContext, fullSync = true)
+                    }
                 }.onFailure { Log.w("RykoAniList", "Could not schedule AniList sync.", it) }
             }
 
@@ -100,9 +108,12 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         pendingAiringMediaId = intent.getIntExtra("airing_media_id", 0).takeIf { it > 0 }
-        AniListAuthStore.consumeCallback(this, intent)
-        if (!AniListAuthStore.token(this).isNullOrBlank()) {
-            com.rykocollection.app.ui.AniListSyncScheduler.syncSoon(applicationContext)
+        val isAniListCallback = intent.data?.let { it.scheme == "ryko" && it.host == "anilist-callback" } == true
+        val aniListCallbackError = AniListAuthStore.consumeCallback(this, intent)
+        if (isAniListCallback && aniListCallbackError != null) {
+            Toast.makeText(this, aniListCallbackError, Toast.LENGTH_LONG).show()
+        } else if (isAniListCallback && !AniListAuthStore.token(this).isNullOrBlank()) {
+            com.rykocollection.app.ui.AniListSyncScheduler.syncSoon(applicationContext, fullSync = true)
         }
         if (com.rykocollection.app.BuildConfig.SUPABASE_PUBLISHABLE_KEY.isNotBlank()) {
             runCatching { SupabaseProvider.client.handleDeeplinks(intent) }
