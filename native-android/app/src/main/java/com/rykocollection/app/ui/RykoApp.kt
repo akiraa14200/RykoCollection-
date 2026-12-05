@@ -136,6 +136,8 @@ import android.net.Uri
 import coil.compose.AsyncImage
 import coil.compose.AsyncImagePainter
 import com.rykocollection.app.data.AniListMedia
+import com.rykocollection.app.data.AniListTitle
+import com.rykocollection.app.data.AniListCover
 import com.rykocollection.app.data.AniListDetail
 import com.rykocollection.app.data.AniListRepository
 import com.rykocollection.app.data.CatalogueProvider
@@ -1814,151 +1816,242 @@ private fun BrowsePage(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
     val context = LocalContext.current
     val historyKey = if (mangaMode) "browse_manga" else "browse_anime"
     var search by remember(mangaMode) { mutableStateOf("") }
-    var catalogue by remember(mangaMode, catalogueProvider) { mutableStateOf<List<AniListMedia>>(emptyList()) }
-    var loading by remember(mangaMode, catalogueProvider) { mutableStateOf(true) }
-    var error by remember(mangaMode, catalogueProvider) { mutableStateOf<String?>(null) }
-    var loadedRequestKey by remember(mangaMode, catalogueProvider) { mutableStateOf<String?>(null) }
+    var catalogue by remember(mangaMode) { mutableStateOf<List<AniListMedia>>(emptyList()) }
+    var loading by remember(mangaMode) { mutableStateOf(true) }
+    var error by remember(mangaMode) { mutableStateOf<String?>(null) }
     var filtersExpanded by remember { mutableStateOf(false) }
+    var catalogueMode by remember(mangaMode) { mutableStateOf(true) }
     var format by remember(mangaMode) { mutableStateOf("All") }
     var status by remember(mangaMode) { mutableStateOf("All") }
     var genre by remember(mangaMode) { mutableStateOf("All") }
     var sort by remember(mangaMode) { mutableStateOf("Popular") }
+    var seasonYear by remember(mangaMode) { mutableStateOf("All") }
+    var minimumScore by remember(mangaMode) { mutableStateOf("Any") }
     val history = remember(mangaMode) { readSearchHistory(context, historyKey) }
     val genres = listOf("All", "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural")
-    LaunchedEffect(mangaMode, search, catalogueProvider, isActive) {
+    val filterKey = listOf(mangaMode, catalogueMode, search.trim(), format, status, genre, sort, seasonYear, minimumScore).joinToString("|")
+    var page by remember(filterKey) { mutableStateOf(1) }
+    var hasMore by remember(mangaMode) { mutableStateOf(false) }
+
+    LaunchedEffect(filterKey, page, isActive) {
         if (!isActive) return@LaunchedEffect
         val term = search.trim()
-        if (loadedRequestKey == term) return@LaunchedEffect
-        catalogue = emptyList()
         loading = true
         error = null
-        if (term.length >= 2) kotlinx.coroutines.delay(400)
-        val repository = CatalogueProviderRepository(catalogueProvider)
+        if (page == 1) catalogue = emptyList()
+        if (term.length >= 2) kotlinx.coroutines.delay(350)
         try {
-            catalogue = if (term.length >= 2) {
-                repository.searchMedia(term, mangaMode).also {
-                    saveSearchHistory(context, historyKey, term)
-                }
+            if (!catalogueMode) {
+                val local = LibraryStore.entries(context, if (mangaMode) "Manga" else "Anime")
+                    .filter { it.provider.equals("AniList", true) }
+                    .filter { term.isBlank() || it.title.contains(term, true) }
+                    .filter { format == "All" || it.format.equals(format, true) }
+                    .filter { status == "All" || it.status.equals(status, true) }
+                    .filter { genre == "All" || it.genres.any { value -> value.equals(genre, true) } }
+                    .filter { minimumScore == "Any" || (it.score ?: 0.0) >= minimumScore.toDouble() * 10.0 }
+                    .let { entries ->
+                        when (sort) {
+                            "Score" -> entries.sortedByDescending { it.score ?: 0.0 }
+                            "Title" -> entries.sortedBy { it.title.lowercase() }
+                            "Newest" -> entries.sortedByDescending { it.updatedAt }
+                            else -> entries.sortedByDescending { it.savedAt }
+                        }
+                    }
+                    .map { entry ->
+                        AniListMedia(
+                            id = entry.providerId.toIntOrNull() ?: entry.id,
+                            title = AniListTitle(english = entry.title),
+                            coverImage = AniListCover(large = entry.cover),
+                            averageScore = entry.score?.toInt(),
+                            format = entry.format,
+                            episodes = if (mangaMode) null else entry.total.takeIf { it > 0 },
+                            chapters = if (mangaMode) entry.total.takeIf { it > 0 } else null,
+                            status = entry.status,
+                            genres = entry.genres
+                        )
+                    }
+                catalogue = local
+                hasMore = false
             } else {
-                val trending = repository.trendingMedia(mangaMode)
-                val popular = repository.popularRecommendations(mangaMode)
-                (trending + popular).distinctBy { it.id }.take(50)
+                val repository = AniListRepository()
+                try {
+                    val results = repository.searchMediaAdvanced(
+                        term = term,
+                        manga = mangaMode,
+                        page = page,
+                        format = format.takeIf { it != "All" },
+                        status = status.takeIf { it != "All" },
+                        genre = genre.takeIf { it != "All" },
+                        seasonYear = seasonYear.toIntOrNull(),
+                        minimumScore = minimumScore.toIntOrNull()?.times(10),
+                        sort = when (sort) {
+                            "Score" -> "SCORE_DESC"
+                            "Newest" -> "START_DATE_DESC"
+                            "Title" -> "TITLE_ROMAJI"
+                            else -> "POPULARITY_DESC"
+                        }
+                    )
+                    catalogue = if (page == 1) results else catalogue + results
+                    hasMore = results.size == 30
+                    if (term.length >= 2) saveSearchHistory(context, historyKey, term)
+                } finally {
+                    repository.close()
+                }
             }
-            loadedRequestKey = term
         } catch (t: Throwable) {
             if (t is kotlinx.coroutines.CancellationException) throw t
-            error = t.message ?: if (term.length >= 2) "Search failed." else "Catalogue could not be loaded."
+            error = t.message ?: "Could not load titles. Please try again."
         } finally {
-            repository.close()
             loading = false
         }
     }
-    val visible = remember(catalogue, format, status, genre, sort) {
-        catalogue.filter { media ->
-            (format == "All" || media.format.equals(format, true)) &&
-            (status == "All" || media.status.equals(status, true)) &&
-            (genre == "All" || media.genres.any { it.equals(genre, true) })
-        }.let { list -> when (sort) {
-            "Score" -> list.sortedByDescending { it.averageScore ?: 0 }
-            "Newest" -> list.sortedByDescending { it.seasonYear ?: 0 }
-            "Title" -> list.sortedBy { it.title.display.lowercase() }
-            else -> list.sortedByDescending { it.averageScore ?: 0 }
-        } }
+
+    val visible = remember(catalogue, sort) {
+        when (sort) {
+            "Score" -> catalogue.sortedByDescending { it.averageScore ?: 0 }
+            "Newest" -> catalogue.sortedByDescending { it.seasonYear ?: 0 }
+            "Title" -> catalogue.sortedBy { it.title.display.lowercase() }
+            else -> catalogue
+        }
     }
+
     Box(Modifier.fillMaxSize()) {
-            LazyColumn(
-                Modifier.fillMaxSize().then(LocalRykoHazeState.current?.takeIf { isActive }?.let { Modifier.hazeSource(it) } ?: Modifier).background(RykoBrand.BackgroundBrush)
-                    .padding(horizontal = 16.dp),
-                // Reserve space for the overlay search surface; list content scrolls beneath it.
-                contentPadding = PaddingValues(top = 84.dp, bottom = 144.dp)
-            ) {
-                item { Text(if (mangaMode) "Explore Manga" else "Explore Anime", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 12.dp)) }
-        if (search.isBlank() && history.isNotEmpty()) item {
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                history.take(3).forEach { term -> FilterChip(selected = false, onClick = { search = term }, label = { Text(term, maxLines = 1) }) }
+        LazyColumn(
+            Modifier.fillMaxSize().then(LocalRykoHazeState.current?.takeIf { isActive }?.let { Modifier.hazeSource(it) } ?: Modifier).background(RykoBrand.BackgroundBrush)
+                .padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(top = 84.dp, bottom = 144.dp)
+        ) {
+            item {
+                Text(if (mangaMode) "Explore Manga" else "Explore Anime", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 12.dp))
             }
-        }
-        item {
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("${visible.size} ${catalogueProvider.label} titles loaded", color = Muted, fontSize = 12.sp)
-                    if (loading) Text("Updating catalogue…", color = Violet, fontSize = 12.sp)
-                }
-                androidx.compose.material3.OutlinedButton(onClick = { filtersExpanded = !filtersExpanded }) {
-                    Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(6.dp)); Text("Filters"); Icon(Icons.Default.KeyboardArrowDown, contentDescription = null)
+            item {
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = catalogueMode, onClick = { catalogueMode = true }, label = { Text("AniList Catalogue") })
+                    FilterChip(selected = !catalogueMode, onClick = { catalogueMode = false }, label = { Text("My Library") })
                 }
             }
-        }
-        if (filtersExpanded) item {
-            Column(Modifier.fillMaxWidth().rykoGlass(16.dp, Color(0xE018181B), 0.22f).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("GENRE", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { genres.forEach { value -> FilterChip(selected = genre == value, onClick = { genre = value }, label = { Text(value) }) } }
-                Text("STATUS", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("All", "RELEASING", "FINISHED", "NOT_YET_RELEASED", "CANCELLED").forEach { value -> FilterChip(selected = status == value, onClick = { status = value }, label = { Text(value.replace("_", " ")) }) } }
-                Text("FORMAT", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("All", "TV", "TV_SHORT", "MOVIE", "OVA", "ONA", "SPECIAL", "MANGA", "NOVEL", "ONE_SHOT").forEach { value -> FilterChip(selected = format == value, onClick = { format = value }, label = { Text(value.replace("_", " ")) }) } }
-                Text("SORT", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("Popular", "Score", "Newest", "Title").forEach { value -> FilterChip(selected = sort == value, onClick = { sort = value }, label = { Text(value) }) } }
+            if (search.isBlank() && history.isNotEmpty() && catalogueMode) item {
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    history.take(3).forEach { term -> FilterChip(selected = false, onClick = { search = term }, label = { Text(term, maxLines = 1) }) }
+                }
             }
-        }
-        error?.let { message -> item { Text(message, color = Color(0xFFFF9C9C), fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp)) } }
-        if (visible.isEmpty() && !loading) item { Text("No titles match these filters.", color = Muted, modifier = Modifier.padding(20.dp).fillMaxWidth().rykoGlass(16.dp).padding(16.dp)) }
-        visible.chunked(3).forEachIndexed { rowIndex, row ->
-            item(key = "catalogue-row-$rowIndex") {
-                Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { media ->
-                        Column(Modifier.weight(1f).clickable { onEntry(media.id, catalogueProvider.label) }) {
-                            Box(Modifier.fillMaxWidth().height(190.dp).rykoGlass(16.dp).clip(RoundedCornerShape(16.dp))) {
-                                AsyncImage(media.coverImage?.imageUrl, media.title.display, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                Text(media.format?.replace("_", " ") ?: "TITLE", Modifier.align(Alignment.TopStart).padding(7.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xE6101012)).padding(horizontal = 8.dp, vertical = 5.dp), color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                                if (media.averageScore != null) Row(Modifier.align(Alignment.TopEnd).padding(7.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xE6101012)).padding(horizontal = 7.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Star, null, tint = Color(0xFFFFD36B), modifier = Modifier.size(12.dp))
-                                    Text(" ${media.averageScore / 10.0}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                            Text(media.title.display, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-                            Text(listOfNotNull(media.seasonYear?.toString(), media.episodes?.let { "$it eps" }, media.chapters?.let { "$it ch" }).joinToString("  ·  "), color = Muted, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(top = 3.dp))
+            item {
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("${visible.size} ${if (catalogueMode) "AniList" else "library"} titles", color = Muted, fontSize = 12.sp)
+                        if (loading) Text("Updating catalogue…", color = Violet, fontSize = 12.sp)
+                    }
+                    androidx.compose.material3.OutlinedButton(onClick = { filtersExpanded = !filtersExpanded }) {
+                        Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(6.dp)); Text("Filters"); Icon(Icons.Default.KeyboardArrowDown, contentDescription = null)
+                    }
+                }
+            }
+            if (filtersExpanded) item {
+                Column(Modifier.fillMaxWidth().rykoGlass(16.dp, Color(0xE018181B), 0.22f).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("GENRE", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        genres.forEach { value -> FilterChip(selected = genre == value, onClick = { genre = value }, label = { Text(value) }) }
+                    }
+                    Text("STATUS", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("All", "RELEASING", "FINISHED", "NOT_YET_RELEASED", "CANCELLED").forEach { value ->
+                            FilterChip(selected = status == value, onClick = { status = value }, label = { Text(value.replace("_", " ")) })
                         }
                     }
-                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                    Text("FORMAT", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("All", "TV", "TV_SHORT", "MOVIE", "OVA", "ONA", "SPECIAL", "MANGA", "NOVEL", "ONE_SHOT").forEach { value ->
+                            FilterChip(selected = format == value, onClick = { format = value }, label = { Text(value.replace("_", " ")) })
+                        }
+                    }
+                    Text("YEAR", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        (listOf("All") + (java.time.Year.now().value downTo java.time.Year.now().value - 9).map { it.toString() }).forEach { value ->
+                            FilterChip(selected = seasonYear == value, onClick = { seasonYear = value }, label = { Text(value) })
+                        }
+                    }
+                    Text("MINIMUM SCORE", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Any", "5", "6", "7", "8", "9").forEach { value ->
+                            FilterChip(selected = minimumScore == value, onClick = { minimumScore = value }, label = { Text(if (value == "Any") value else "$value+") })
+                        }
+                    }
+                    Text("SORT", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Popular", "Score", "Newest", "Title").forEach { value ->
+                            FilterChip(selected = sort == value, onClick = { sort = value }, label = { Text(value) })
+                        }
+                    }
+                    androidx.compose.material3.TextButton(onClick = {
+                        format = "All"; status = "All"; genre = "All"; sort = "Popular"; seasonYear = "All"; minimumScore = "Any"
+                    }) { Text("Clear filters") }
                 }
             }
-        }
+            error?.let { message -> item { Text(message, color = Color(0xFFFF9C9C), fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp)) } }
+            if (visible.isEmpty() && !loading) item {
+                Text(if (catalogueMode) "No titles match these filters." else "No matching titles in your AniList library.", color = Muted, modifier = Modifier.padding(20.dp).fillMaxWidth().rykoGlass(16.dp).padding(16.dp))
             }
-
-            // This is a sibling overlay, not a child of hazeSource: Haze can now sample
-            // the scrolling catalogue beneath it, just like the Home header does.
-            Row(
-                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
-                    .statusBarsPadding().padding(horizontal = 12.dp, vertical = 7.dp)
-                    // Use the same glass and inner spacing as the page's bottom navigation.
-                    .rykoGlass(22.dp, Color(0xF01A1A1D), 0.42f)
-                    .zIndex(30f)
-                    .padding(horizontal = 7.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Default.Search, contentDescription = "Search anime", tint = Violet, modifier = Modifier.size(21.dp))
-                Spacer(Modifier.width(12.dp))
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (search.isEmpty()) Text("Search anime, manga, titles...", color = Muted, fontSize = 14.sp)
-                    BasicTextField(
-                        value = search,
-                        onValueChange = { search = it },
-                        singleLine = true,
-                        textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp),
-                        cursorBrush = androidx.compose.ui.graphics.SolidColor(Violet),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-                if (search.isNotBlank()) {
-                    IconButton(onClick = { search = "" }, modifier = Modifier.size(28.dp)) {
-                        Text("×", color = Color.White, fontSize = 21.sp)
+            visible.chunked(3).forEachIndexed { rowIndex, row ->
+                item(key = "catalogue-row-$rowIndex") {
+                    Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { media ->
+                            Column(Modifier.weight(1f).clickable { onEntry(media.id, "AniList") }) {
+                                Box(Modifier.fillMaxWidth().height(190.dp).rykoGlass(16.dp).clip(RoundedCornerShape(16.dp))) {
+                                    AsyncImage(media.coverImage?.imageUrl, media.title.display, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                    Text(media.format?.replace("_", " ") ?: "TITLE", Modifier.align(Alignment.TopStart).padding(7.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xE6101012)).padding(horizontal = 8.dp, vertical = 5.dp), color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                    if (media.averageScore != null) Row(Modifier.align(Alignment.TopEnd).padding(7.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xE6101012)).padding(horizontal = 7.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.Star, null, tint = Color(0xFFFFD36B), modifier = Modifier.size(12.dp))
+                                        Text(" ${media.averageScore / 10.0}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                Text(media.title.display, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+                                Text(listOfNotNull(media.seasonYear?.toString(), media.episodes?.let { "$it eps" }, media.chapters?.let { "$it ch" }).joinToString("  ·  "), color = Muted, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(top = 3.dp))
+                            }
+                        }
+                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
+            if (catalogueMode && hasMore) item {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = { page += 1 },
+                    enabled = !loading,
+                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
+                ) { Text(if (loading) "Loading…" else "Load more") }
+            }
         }
+
+        Row(
+            modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                .statusBarsPadding().padding(horizontal = 12.dp, vertical = 7.dp)
+                .rykoGlass(22.dp, Color(0xF01A1A1D), 0.42f)
+                .zIndex(30f)
+                .padding(horizontal = 7.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Default.Search, contentDescription = "Search anime", tint = Violet, modifier = Modifier.size(21.dp))
+            Spacer(Modifier.width(12.dp))
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (search.isEmpty()) Text("Search anime, manga, titles...", color = Muted, fontSize = 14.sp)
+                BasicTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(Violet),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (search.isNotBlank()) {
+                IconButton(onClick = { search = "" }, modifier = Modifier.size(28.dp)) {
+                    Text("×", color = Color.White, fontSize = 21.sp)
+                }
+            }
+        }
+    }
 }
+
 @Composable
 private fun EntryDetails(id: Int, mangaMode: Boolean, provider: String, onSignIn: () -> Unit = {}) {
     NativeEntryPage(id, mangaMode, provider, onSignIn)
