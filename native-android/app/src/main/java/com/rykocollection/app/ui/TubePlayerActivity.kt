@@ -1,6 +1,8 @@
 package com.rykocollection.app.ui
 
 import com.rykocollection.app.R
+import com.rykocollection.app.ui.theme.RykoAppearance
+import androidx.compose.ui.graphics.toArgb
 
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -111,17 +113,7 @@ class TubePlayerActivity : ComponentActivity() {
             background = ta.getDrawable(0)
             ta.recycle()
         }
-    private fun appearanceAccentColor(): Int {
-        val name = getSharedPreferences("ryko_appearance", MODE_PRIVATE).getString("accent", "Cyan")
-        return when (name) {
-            "Emerald" -> Color.rgb(0, 214, 155)
-            "Pink" -> Color.rgb(255, 111, 174)
-            "Red" -> Color.rgb(255, 90, 95)
-            "Orange" -> Color.rgb(255, 155, 66)
-            "Purple" -> Color.rgb(173, 130, 255)
-            else -> Color.rgb(0, 217, 245)
-        }
-    }
+    private fun appearanceAccentColor(): Int = RykoAppearance.accent.toArgb()
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
@@ -137,6 +129,7 @@ class TubePlayerActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        RykoAppearance.load(applicationContext)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.navigationBarColor = Color.TRANSPARENT
         window.statusBarColor = Color.TRANSPARENT
