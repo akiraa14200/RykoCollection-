@@ -312,7 +312,7 @@ fun RykoApp(initialMediaId: Int? = null, onNotificationHandled: () -> Unit = {})
                 }
             }
 
-            if (tab != MainTab.VIDEO && tab != MainTab.BROWSE) {
+            if (selectedEntry != null || (tab != MainTab.VIDEO && tab != MainTab.BROWSE)) {
                 CompositionLocalProvider(LocalRykoHazeState provides hazeState) {
                 Row(
                         modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
