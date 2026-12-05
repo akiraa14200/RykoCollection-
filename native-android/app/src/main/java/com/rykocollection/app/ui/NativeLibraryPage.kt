@@ -528,7 +528,7 @@ private fun LibraryGridCard(entry: LibraryEntry, onOpen: () -> Unit, onProgress:
 @Composable
 private fun LibraryCollectionSummary(total: Int, active: Int, completed: Int) {
     Column(
-        Modifier.fillMaxWidth().rykoGlass(15.dp, Color(0xD91B1B1F), 0.32f).padding(horizontal = 9.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().rykoGlass(15.dp, RykoBrand.Surface, 0.32f).padding(horizontal = 9.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -569,7 +569,7 @@ private fun LibraryContinueCard(entry: LibraryEntry, onOpen: () -> Unit, onProgr
     val totalLabel = if (entry.total > 0) " / ${entry.total}" else ""
     val fraction = if (entry.total > 0) (entry.progress.toFloat() / entry.total).coerceIn(0f, 1f) else 0f
     Row(
-        Modifier.fillMaxWidth().rykoGlass(19.dp, Color(0xD91B1B1F), 0.38f)
+        Modifier.fillMaxWidth().rykoGlass(19.dp, RykoBrand.Surface, 0.38f)
             .clickable { onOpen() }.padding(8.dp),
         horizontalArrangement = Arrangement.spacedBy(11.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -621,7 +621,7 @@ private fun LibraryEntryRow(
     val statuses = if (entry.type == "Manga") listOf("Plan to Read", "Reading", "Completed", "On Hold", "Dropped", "Repeating")
         else listOf("Plan to Watch", "Watching", "Completed", "On Hold", "Dropped", "Repeating")
     Row(
-        Modifier.fillMaxWidth().rykoGlass(16.dp, Color(0xD91B1B1F), 0.32f).clickable(enabled = !reorderMode) { onOpen() }.padding(7.dp),
+        Modifier.fillMaxWidth().rykoGlass(16.dp, RykoBrand.Surface, 0.32f).clickable(enabled = !reorderMode) { onOpen() }.padding(7.dp),
         horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.CenterVertically
     ) {
         AsyncImage(entry.cover.takeIf(String::isNotBlank), entry.title,
