@@ -271,7 +271,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .rykoGlass(24.dp, Color(0xF01A1A20), 0.48f)
+                    .rykoGlass(24.dp, RykoBrand.Surface, 0.48f)
                     .padding(17.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -290,7 +290,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .rykoGlass(13.dp, Color(0x661D1D24), 0.28f)
+                            .rykoGlass(13.dp, RykoBrand.SurfaceRaised, 0.28f)
                             .clickable {
                                 showPlatformDialog = false
                                 runCatching {
@@ -319,7 +319,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
         Dialog(onDismissRequest = { if (!savingOpinion) showOpinionDialog = false }) {
             Column(
                 Modifier.fillMaxWidth()
-                    .rykoGlass(26.dp, Color(0xE91B1924), 0.56f)
+                    .rykoGlass(26.dp, RykoBrand.Surface, 0.56f)
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(11.dp)
             ) {
@@ -378,7 +378,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
         Dialog(onDismissRequest = { showAniListConnectPrompt = false }) {
             Column(
                 Modifier.fillMaxWidth()
-                    .rykoGlass(24.dp, Color(0xF01A1A20), 0.48f)
+                    .rykoGlass(24.dp, RykoBrand.Surface, 0.48f)
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -410,7 +410,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
         Dialog(onDismissRequest = { showAniListOnlyPrompt = false }) {
             Column(
                 Modifier.fillMaxWidth()
-                    .rykoGlass(24.dp, Color(0xF01A1A20), 0.48f)
+                    .rykoGlass(24.dp, RykoBrand.Surface, 0.48f)
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -541,7 +541,7 @@ private fun EntryHero(m:AniListDetail,manga:Boolean,providerName:String,saved:Bo
         AsyncImage(m.bannerImage ?: m.coverImage?.imageUrl,m.title.display,Modifier.fillMaxSize().graphicsLayer { val progress = (collapseOffsetPx() / (276.dp.toPx())).coerceIn(0f, 1f); alpha = 1f - progress * 0.72f; scaleX = 1f - progress * 0.06f; scaleY = 1f - progress * 0.06f },contentScale=ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x44000000),RykoBrand.Background))))
         val context=LocalContext.current
-    Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().graphicsLayer { val progress = (collapseOffsetPx() / (276.dp.toPx())).coerceIn(0f, 1f); alpha = 1f - progress; translationY = -progress * 42.dp.toPx(); scaleX = 1f - progress * 0.07f; scaleY = 1f - progress * 0.07f }.padding(12.dp).rykoGlass(18.dp, Color(0xD91B1B1F), 0.28f).padding(7.dp),verticalAlignment=Alignment.Bottom){
+    Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().graphicsLayer { val progress = (collapseOffsetPx() / (276.dp.toPx())).coerceIn(0f, 1f); alpha = 1f - progress; translationY = -progress * 42.dp.toPx(); scaleX = 1f - progress * 0.07f; scaleY = 1f - progress * 0.07f }.padding(12.dp).rykoGlass(18.dp, RykoBrand.Surface, 0.28f).padding(7.dp),verticalAlignment=Alignment.Bottom){
             AsyncImage(m.coverImage?.imageUrl,m.title.display,Modifier.width(105.dp).height(148.dp).clip(RoundedCornerShape(12.dp)),contentScale=ContentScale.Crop)
             Column(Modifier.weight(1f).padding(start=12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
                 Text("${m.format ?: if(manga) "MANGA" else "ANIME"} · ${m.seasonYear ?: m.startDate?.year ?: "YEAR N/A"}",color=EAccent,fontSize = 12.sp,fontWeight=FontWeight.Bold)
@@ -594,7 +594,7 @@ private fun ColumnScope.EntryOverview(m:AniListDetail,manga:Boolean,providerName
     LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(start=16.dp, top=16.dp, end=16.dp, bottom=144.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
         item {
             Text("STORY",color=EAccent,fontSize=12.sp,fontWeight=FontWeight.Bold,letterSpacing=1.5.sp)
-            Text(clean(m.description).ifBlank{"No synopsis has been provided by $providerName."},color=RykoBrand.TextPrimary,fontSize=15.5.sp,lineHeight=23.sp,modifier=Modifier.fillMaxWidth().rykoGlass(16.dp, Color(0xD91B1B1F), 0.20f).padding(14.dp).padding(top=7.dp))
+            Text(clean(m.description).ifBlank{"No synopsis has been provided by $providerName."},color=RykoBrand.TextPrimary,fontSize=15.5.sp,lineHeight=23.sp,modifier=Modifier.fillMaxWidth().rykoGlass(16.dp, RykoBrand.Surface, 0.20f).padding(14.dp).padding(top=7.dp))
         }
         if (providerName.equals("AniList", ignoreCase = true)) {
             item {
@@ -605,7 +605,7 @@ private fun ColumnScope.EntryOverview(m:AniListDetail,manga:Boolean,providerName
             Text("OFFICIAL TRAILER",color=EAccent,fontSize=12.sp,fontWeight=FontWeight.Bold,letterSpacing=1.5.sp)
             val t=m.trailer
             if(!t?.id.isNullOrBlank() && t?.site.equals("youtube",true)){
-                Box(Modifier.fillMaxWidth().padding(top=8.dp).height(194.dp).rykoGlass(16.dp, Color(0xD91B1B1F), 0.24f).clickable{
+                Box(Modifier.fillMaxWidth().padding(top=8.dp).height(194.dp).rykoGlass(16.dp, RykoBrand.Surface, 0.24f).clickable{
                     val intent = Intent(context, TubePlayerActivity::class.java).apply {
                         putExtra(TubePlayerActivity.EXTRA_VIDEO_ID, t!!.id)
                         putExtra(TubePlayerActivity.EXTRA_TITLE, m.title.display + " — Official Trailer")
@@ -849,10 +849,10 @@ private fun EntryEpisodeChapterSection(media: AniListDetail, mangaMode: Boolean)
 private fun CharacterDialog(edge:AniListCharacterEdge,onClose:()->Unit){
     val c=edge.node
     Dialog(onDismissRequest=onClose){
-        Column(Modifier.fillMaxWidth().heightIn(max=580.dp).rykoGlass(22.dp, Color(0xF01A1A1D), 0.42f)){
+        Column(Modifier.fillMaxWidth().heightIn(max=580.dp).rykoGlass(22.dp, RykoBrand.Surface, 0.42f)){
             Box(Modifier.fillMaxWidth().height(205.dp)){
                 AsyncImage(c.image?.large ?: c.image?.medium,c.name.full,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color(0xFF111117)))))
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,RykoBrand.Background))))
                 Text("×",color=Color.White,fontSize=27.sp,modifier=Modifier.align(Alignment.TopEnd).clickable(onClick=onClose).padding(12.dp))
                 Text(c.name.full,color=Color.White,fontSize=21.sp,fontWeight=FontWeight.Bold,modifier=Modifier.align(Alignment.BottomStart).padding(14.dp))
             }
