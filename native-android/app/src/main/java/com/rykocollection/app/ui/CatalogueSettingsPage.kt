@@ -1,6 +1,7 @@
 package com.rykocollection.app.ui
 
 import com.rykocollection.app.ui.theme.RykoBrand
+import com.rykocollection.app.ui.theme.RykoAppearance
 
 import android.content.Intent
 import android.net.Uri
@@ -8,6 +9,7 @@ import android.provider.Settings as AndroidSettings
 import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -56,8 +58,8 @@ import com.rykocollection.app.data.NotificationCenterStore
 import com.rykocollection.app.data.AiringReminderScheduler
 import kotlinx.coroutines.launch
 
-private val SettingsAccent = RykoBrand.Primary
-private val SettingsMuted = Color(0xFFAAA8B5)
+private val SettingsAccent get() = RykoBrand.Primary
+private val SettingsMuted get() = RykoBrand.TextSecondary
 
 private enum class SettingsLegalPage(val title: String) {
     ABOUT("About RykoCollection"),
@@ -137,8 +139,39 @@ fun CatalogueSettingsPage(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text("APP CONTROL CENTER", color = SettingsAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
-            Text("Settings", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Settings", color = RykoBrand.TextPrimary, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
             Text("Manage your catalogue, storage and Android app permissions.", color = SettingsMuted, fontSize = 12.sp, lineHeight = 18.sp)
+        }
+
+        SettingsGroup(title = "APPEARANCE") {
+            Text("ACCENT COLOUR", color = SettingsAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+            listOf("Cyan", "Emerald", "Pink", "Red", "Orange", "Purple").chunked(3).forEach { rowValues ->
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    rowValues.forEach { value ->
+                        FilterChip(
+                            selected = RykoAppearance.accentName == value,
+                            onClick = { RykoAppearance.setAccent(context, value) },
+                            label = { Text(value, fontSize = 11.sp) }
+                        )
+                    }
+                }
+            }
+            Text("APP THEME", color = SettingsAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+            listOf("Black", "Pure Black", "White", "Fade Orange", "Fade Green").chunked(3).forEach { rowValues ->
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    rowValues.forEach { value ->
+                        FilterChip(
+                            selected = RykoAppearance.themeName == value,
+                            onClick = { RykoAppearance.setTheme(context, value) },
+                            label = { Text(value, fontSize = 11.sp) }
+                        )
+                    }
+                }
+            }
+            Text(
+                "Your choices are saved on this device and applied across all app screens, including navigation and Admin.",
+                color = SettingsMuted, fontSize = 10.sp, lineHeight = 15.sp
+            )
         }
 
         SettingsGroup(title = "DISCOVERY") {
@@ -356,10 +389,10 @@ fun CatalogueSettingsPage(
 @Composable
 private fun SettingsGroup(title: String, content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().rykoGlass(20.dp, RykoBrand.Surface, 0.34f).padding(15.dp),
+        Modifier.fillMaxWidth().rykoGlass(20.dp, RykoBrand.Surface, 0.34f).border(1.dp, RykoBrand.Border, RoundedCornerShape(20.dp)).padding(15.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(title, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+        Text(title, color = RykoBrand.TextPrimary, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
         content()
     }
 }
@@ -374,7 +407,8 @@ private fun SettingsAction(
 ) {
     Row(
         Modifier.fillMaxWidth()
-            .background(Color.White.copy(alpha = if (enabled) 0.035f else 0.015f), RoundedCornerShape(14.dp))
+            .background(RykoBrand.SurfaceRaised.copy(alpha = if (enabled) 0.72f else 0.35f), RoundedCornerShape(14.dp))
+            .border(1.dp, RykoBrand.Border, RoundedCornerShape(14.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -382,7 +416,7 @@ private fun SettingsAction(
     ) {
         Icon(icon, contentDescription = null, tint = SettingsAccent, modifier = Modifier.size(21.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(title, color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text(subtitle, color = SettingsMuted, fontSize = 10.sp, lineHeight = 14.sp)
         }
         Text("›", color = SettingsAccent, fontSize = 21.sp, fontWeight = FontWeight.Light)
