@@ -180,7 +180,7 @@ fun AniListAccountSection(isActive: Boolean = true) {
     }
 
     Column(
-        Modifier.fillMaxWidth().rykoGlass(20.dp, Color(0xC51B1925), 0.38f).padding(16.dp),
+        Modifier.fillMaxWidth().rykoGlass(20.dp, RykoBrand.Surface, 0.38f).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
