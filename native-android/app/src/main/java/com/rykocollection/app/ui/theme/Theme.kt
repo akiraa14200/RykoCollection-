@@ -29,15 +29,15 @@ object RykoAppearance {
     private val accentValues = setOf("Cyan", "Emerald", "Pink", "Red", "Orange", "Purple")
     private val themeValues = setOf("Black", "Pure Black", "White", "Fade Orange", "Fade Green")
 
-    var accentName by mutableStateOf("Cyan")
+    var accentName by mutableStateOf("Orange")
         private set
-    var themeName by mutableStateOf("Black")
+    var themeName by mutableStateOf("Pure Black")
         private set
 
     fun load(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        accentName = prefs.getString(ACCENT_KEY, "Cyan")?.takeIf { it in accentValues } ?: "Cyan"
-        themeName = prefs.getString(THEME_KEY, "Black")?.takeIf { it in themeValues } ?: "Black"
+        accentName = prefs.getString(ACCENT_KEY, "Orange")?.takeIf { it in accentValues } ?: "Orange"
+        themeName = prefs.getString(THEME_KEY, "Pure Black")?.takeIf { it in themeValues } ?: "Pure Black"
     }
 
     fun setAccent(context: Context, value: String) {
