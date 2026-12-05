@@ -217,7 +217,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                         value = search, onValueChange = { search = it },
                         modifier = Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 13.dp),
                         singleLine = true,
-                        textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 13.sp),
+                        textStyle = androidx.compose.ui.text.TextStyle(color = RykoBrand.TextPrimary, fontSize = 13.sp),
                         decorationBox = { inner ->
                             if (search.isBlank()) Text("Search your collection…", color = LibraryMuted, fontSize = 13.sp)
                             inner()
@@ -320,7 +320,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(if (mediaType == "Manga") "CONTINUE READING" else "CONTINUE WATCHING",
-                                    color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    color = RykoBrand.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 Text("Pick up where you left off", color = LibraryMuted, fontSize = 12.sp)
                             }
                             Text("${continueEntries.size} ACTIVE", color = LibraryAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -373,7 +373,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                         }
                         Spacer(Modifier.height(15.dp))
                         Text(if (search.isBlank()) "Your collection starts here" else "No matching titles",
-                            color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            color = RykoBrand.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Text(if (search.isBlank()) "Save an anime or manga from its detail page to see it here."
                             else "Try another search or adjust your filters.", color = LibraryMuted, fontSize = 12.sp)
                     }
@@ -432,7 +432,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
         ModalBottomSheet(
             onDismissRequest = { showFilters = false },
             containerColor = RykoBrand.Surface,
-            contentColor = Color.White
+            contentColor = RykoBrand.TextPrimary
         ) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -454,7 +454,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                     Switch(checked = favouritesOnly, onCheckedChange = { favouritesOnly = it })
                 }
                 Button(onClick = { showFilters = false }, modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = LibraryAccent, contentColor = RykoBrand.Background)) {
+                    colors = ButtonDefaults.buttonColors(containerColor = LibraryAccent, contentColor = RykoBrand.OnPrimary)) {
                     Text("Show ${filtered.size} titles")
                 }
             }
@@ -513,7 +513,7 @@ private fun LibraryGridCard(entry: LibraryEntry, onOpen: () -> Unit, onProgress:
                     color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
             }
         }
-        Text(entry.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+        Text(entry.title, color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
         if (entry.total > 0) {
             LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)),
@@ -585,7 +585,7 @@ private fun LibraryContinueCard(entry: LibraryEntry, onOpen: () -> Unit, onProgr
                 if (entry.type == "Manga") "CONTINUE READING" else "CONTINUE WATCHING",
                 color = LibraryAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp
             )
-            Text(entry.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(entry.title, color = RykoBrand.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(progressLabel + totalLabel, color = LibraryMuted, fontSize = 12.sp)
             LinearProgressIndicator(
                 progress = { fraction },
