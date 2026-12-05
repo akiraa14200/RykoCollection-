@@ -1,6 +1,6 @@
 package com.rykocollection.app.ui
 
-import com.rykocollection.app.data.AniListRequestGate
+import com.rykocollection.app.data.AniListHttpClient
 import com.rykocollection.app.ui.theme.RykoBrand
 
 import com.rykocollection.app.BuildConfig
@@ -28,23 +28,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
-import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.engine.android.Android
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.request.header
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
-import io.ktor.http.ContentType
-import io.ktor.http.contentType
-import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 private val AniAccent get() = RykoBrand.Primary
 private val AniMuted get() = RykoBrand.TextSecondary
@@ -99,9 +88,6 @@ object AniListAuthStore {
 }
 
 @Serializable
-private data class AniAccountRequest(val query: String, val variables: JsonObject = buildJsonObject {})
-
-@Serializable
 private data class AniAccountEnvelope(val data: AniAccountData? = null, val errors: List<AniAccountError> = emptyList())
 
 @Serializable
@@ -122,25 +108,11 @@ private data class AniAccountViewer(
 private data class AniAccountAvatar(val large: String? = null, val medium: String? = null)
 
 private suspend fun loadAniListViewer(token: String): AniAccountViewer = withContext(Dispatchers.IO) {
-    val client = HttpClient(Android) {
-        install(ContentNegotiation) {
-            json(Json { ignoreUnknownKeys = true; isLenient = true })
-        }
-    }
-    try {
-        AniListRequestGate.awaitTurn()
-        val httpResponse = client.post("https://graphql.anilist.co") {
-            contentType(ContentType.Application.Json)
-            header("Authorization", "Bearer $token")
-            setBody(AniAccountRequest("query { Viewer { id name siteUrl avatar { large medium } } }"))
-        }
-        AniListRequestGate.check(httpResponse)
-        val response: AniAccountEnvelope = httpResponse.body()
-        response.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
-        response.data?.Viewer ?: throw IllegalStateException("AniList did not return a user profile.")
-    } finally {
-        client.close()
-    }
+    val query = "query { Viewer { id name siteUrl avatar { large medium } } }"
+    val response = AniListHttpClient.postGraphQL(query, token = token)
+    val envelope: AniAccountEnvelope = response.body()
+    envelope.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+    envelope.data?.Viewer ?: throw IllegalStateException("AniList did not return a user profile.")
 }
 
 @Composable
