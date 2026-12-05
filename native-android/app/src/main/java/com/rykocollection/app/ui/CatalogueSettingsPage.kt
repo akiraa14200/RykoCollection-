@@ -268,7 +268,7 @@ fun CatalogueSettingsPage(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Anime airing reminders", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Anime airing reminders", color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     Text(
                         if (airingEnabled) "Reminders are enabled for followed anime." else "Reminders are paused. Existing scheduled reminders are cancelled.",
                         color = SettingsMuted, fontSize = 10.sp, lineHeight = 14.sp
@@ -346,7 +346,7 @@ fun CatalogueSettingsPage(
         }
 
         SettingsGroup(title = "ABOUT & LEGAL") {
-            Text("RykoCollection", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text("RykoCollection", color = RykoBrand.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = SettingsMuted, fontSize = 11.sp)
             SettingsAction(
                 icon = Icons.Outlined.Settings,
@@ -438,7 +438,7 @@ private fun SettingsLegalDocumentPage(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         TextButton(onClick = onBack) { Text("‹ Settings", color = SettingsAccent) }
-        Text(page.title, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+        Text(page.title, color = RykoBrand.TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
         when (page) {
             SettingsLegalPage.ABOUT -> {
                 SettingsGroup("INDEPENDENT PROJECT") {
@@ -604,7 +604,7 @@ private fun LegalLink(
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text(title, color = RykoBrand.TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             Text(subtitle, color = SettingsMuted, fontSize = 10.sp, lineHeight = 14.sp)
         }
         Text("↗", color = SettingsAccent, fontSize = 17.sp)
