@@ -204,7 +204,7 @@ private fun RankRunnerUpCard(row: AniListRankMedia, rank: Int, modifier: Modifie
     Column(modifier.clip(RoundedCornerShape(17.dp)).background(RykoBrand.Card).padding(9.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("#$rank · TOP THREE", color = RankAccent, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
         AsyncImage(model = row.coverImage?.url, contentDescription = row.title.display, modifier = Modifier.fillMaxWidth().height(118.dp).clip(RoundedCornerShape(11.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-        Text(row.title.display, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(row.title.display, color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
         Text(row.averageScore?.let { String.format("%.1f", it / 10f) } ?: "—", color = Color(0xFFFFD77A), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
     }
 }
@@ -222,7 +222,7 @@ private fun MalRankCard(row: AniListRankMedia, rank: Int) {
         }
         AsyncImage(model = row.coverImage?.url, contentDescription = row.title.display, modifier = Modifier.width(57.dp).height(76.dp).clip(RoundedCornerShape(10.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(row.title.display, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(row.title.display, color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(listOfNotNull(row.format?.replace('_', ' '), row.seasonYear?.toString(), row.status?.replace('_', ' ')).joinToString(" · ").ifBlank { "MyAnimeList title" }, color = RankMuted, fontSize = 12.sp, maxLines = 1)
             Text("${row.popularity?.toString() ?: "—"} MAL members", color = RankMuted, fontSize = 12.sp)
         }
