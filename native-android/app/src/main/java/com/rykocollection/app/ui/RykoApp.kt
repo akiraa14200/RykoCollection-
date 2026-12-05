@@ -317,7 +317,7 @@ fun RykoApp(initialMediaId: Int? = null, onNotificationHandled: () -> Unit = {})
                 Row(
                         modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
                             .statusBarsPadding().padding(horizontal = 12.dp, vertical = 7.dp)
-                            .rykoGlass(22.dp, RykoBrand.Surface, 0.42f)
+                            .rykoGlass(22.dp, RykoBrand.Surface, 0.42f, showBorder = false)
                             .zIndex(30f)
                             .padding(horizontal = 8.dp, vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -436,7 +436,7 @@ private fun RykoBottomNavigation(
             .padding(horizontal = 10.dp, vertical = 6.dp)
             .navigationBarsPadding()
             // Match the character detail dialog's exact shared frosted-glass treatment.
-            .rykoGlass(22.dp, Color(0xF01A1A1D), 0.42f)
+            .rykoGlass(22.dp, Color(0xF01A1A1D), 0.42f, showBorder = false)
             .padding(horizontal = 7.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.SpaceAround,
         verticalAlignment = Alignment.CenterVertically
