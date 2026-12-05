@@ -1,5 +1,7 @@
 package com.rykocollection.app.ui
 
+import com.rykocollection.app.ui.theme.RykoBrand
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -73,7 +75,7 @@ fun NotificationCenterPage(onOpenAnime: (Int) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text("YOUR UPDATES", color = Color(0xFFA99BFF), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Text("YOUR UPDATES", color = RykoBrand.Primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Text("Notifications", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
             Text("$unreadCount unread · $upcomingCount scheduled reminders", color = Color(0xFF9999A5), fontSize = 12.sp)
         }
@@ -107,7 +109,7 @@ fun NotificationCenterPage(onOpenAnime: (Int) -> Unit) {
                         }
                     )
                 }
-                Text("REMIND ME BEFORE", color = Color(0xFFA99BFF), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Text("REMIND ME BEFORE", color = RykoBrand.Primary, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     listOf(5, 15, 30, 60).forEach { minutes ->
                         FilterChip(
@@ -129,7 +131,7 @@ fun NotificationCenterPage(onOpenAnime: (Int) -> Unit) {
             TextButton(onClick = {
                 NotificationCenterStore.markAllRead(context)
                 records = NotificationCenterStore.all(context)
-            }, enabled = unreadCount > 0) { Text("Mark all read", color = Color(0xFFA99BFF), fontSize = 11.sp) }
+            }, enabled = unreadCount > 0) { Text("Mark all read", color = RykoBrand.Primary, fontSize = 11.sp) }
             TextButton(onClick = {
                 NotificationCenterStore.clear(context)
                 records = emptyList()
@@ -142,7 +144,7 @@ fun NotificationCenterPage(onOpenAnime: (Int) -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Icon(Icons.Default.Notifications, contentDescription = null, tint = Color(0xFFA99BFF), modifier = Modifier.size(42.dp))
+                Icon(Icons.Default.Notifications, contentDescription = null, tint = RykoBrand.Primary, modifier = Modifier.size(42.dp))
                 Spacer(Modifier.size(10.dp))
                 Text("You're all caught up", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Text("New airing reminders will appear here.", color = Color(0xFF9999A5), fontSize = 12.sp)
@@ -190,7 +192,7 @@ private fun NotificationRecordCard(
             Icon(
                 if (record.isRead) Icons.Default.Check else Icons.Default.Notifications,
                 contentDescription = null,
-                tint = Color(0xFFA99BFF),
+                tint = RykoBrand.Primary,
                 modifier = Modifier.size(21.dp)
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -198,7 +200,7 @@ private fun NotificationRecordCard(
                 Text(record.message, color = Color(0xFFB2B0BB), fontSize = 10.sp)
                 Text(
                     SimpleDateFormat("MMM d · h:mm a", Locale.getDefault()).format(Date(record.createdAt)),
-                    color = Color(0xFF777783), fontSize = 9.sp
+                    color = RykoBrand.TextTertiary, fontSize = 9.sp
                 )
             }
             IconButton(onClick = onDelete) {
