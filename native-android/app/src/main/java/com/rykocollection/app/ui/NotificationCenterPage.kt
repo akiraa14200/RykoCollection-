@@ -90,7 +90,7 @@ fun NotificationCenterPage(onOpenAnime: (Int) -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("Episode reminders", color = RykoBrand.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Text("Get an alert before an episode airs", color = Color(0xFF9999A5), fontSize = 12.sp)
+                        Text("Get an alert before an episode airs", color = RykoBrand.TextSecondary, fontSize = 12.sp)
                     }
                     Switch(
                         checked = airingEnabled,
@@ -123,7 +123,7 @@ fun NotificationCenterPage(onOpenAnime: (Int) -> Unit) {
                         )
                     }
                 }
-                Text("The selected time applies to reminders you schedule from now on.", color = Color(0xFF888894), fontSize = 12.sp)
+                Text("The selected time applies to reminders you schedule from now on.", color = RykoBrand.TextSecondary, fontSize = 12.sp)
             }
         }
 
@@ -136,7 +136,7 @@ fun NotificationCenterPage(onOpenAnime: (Int) -> Unit) {
             TextButton(onClick = {
                 NotificationCenterStore.clear(context)
                 records = emptyList()
-            }, enabled = records.isNotEmpty()) { Text("Clear", color = Color(0xFFB6AFC9), fontSize = 12.sp) }
+            }, enabled = records.isNotEmpty()) { Text("Clear", color = RykoBrand.TextSecondary, fontSize = 12.sp) }
         }
 
         if (records.isEmpty()) {
@@ -148,7 +148,7 @@ fun NotificationCenterPage(onOpenAnime: (Int) -> Unit) {
                 Icon(Icons.Default.Notifications, contentDescription = null, tint = RykoBrand.Primary, modifier = Modifier.size(42.dp))
                 Spacer(Modifier.size(10.dp))
                 Text("You're all caught up", color = RykoBrand.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text("New airing reminders will appear here.", color = Color(0xFF9999A5), fontSize = 12.sp)
+                Text("New airing reminders will appear here.", color = RykoBrand.TextSecondary, fontSize = 12.sp)
             }
         } else {
             LazyColumn(
@@ -198,14 +198,14 @@ private fun NotificationRecordCard(
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(record.title, color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text(record.message, color = Color(0xFFB2B0BB), fontSize = 12.sp)
+                Text(record.message, color = RykoBrand.TextSecondary, fontSize = 12.sp)
                 Text(
                     SimpleDateFormat("MMM d · h:mm a", Locale.getDefault()).format(Date(record.createdAt)),
                     color = RykoBrand.TextTertiary, fontSize = 12.sp
                 )
             }
             IconButton(onClick = onDelete) {
-                Icon(Icons.Default.DeleteOutline, contentDescription = "Delete notification", tint = Color(0xFF9999A5))
+                Icon(Icons.Default.DeleteOutline, contentDescription = "Delete notification", tint = RykoBrand.TextSecondary)
             }
         }
     }
