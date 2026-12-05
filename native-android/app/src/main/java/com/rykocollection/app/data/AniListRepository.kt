@@ -672,12 +672,7 @@ class AniListRepository {
             30L * 24 * 60 * 60 * 1000
         }
         val payload = AppDataCache.getOrFetch(cacheKey, ttl, maxStale) {
-            AniListRequestGate.awaitTurn()
-            val httpResponse = client.post("https://graphql.anilist.co") {
-                contentType(ContentType.Application.Json)
-                setBody(AniListGraphQLRequest(query, variables))
-            }
-            AniListRequestGate.check(httpResponse)
+            val httpResponse = AniListHttpClient.postGraphQL(query, variables)
             val result: AniListEnvelope = httpResponse.body()
 
             if (result.errors.isNotEmpty() && result.data == null) {
