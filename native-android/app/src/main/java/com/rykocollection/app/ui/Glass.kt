@@ -1,6 +1,7 @@
 package com.rykocollection.app.ui
 
 import com.rykocollection.app.ui.theme.RykoBrand
+import com.rykocollection.app.ui.theme.RykoAppearance
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -64,7 +65,7 @@ fun Modifier.rykoGlass(
         .shadow(12.dp, glassShape, clip = false, ambientColor = Color(0x33000000), spotColor = Color(0x44000000))
         .clip(glassShape)
 
-    return if (hazeState != null) {
+    return if (hazeState != null && !RykoAppearance.isLight) {
         val blurStyle = remember(blurRadius) {
             HazeStyle(
                 backgroundColor = Color.Transparent,
@@ -78,7 +79,7 @@ fun Modifier.rykoGlass(
             .background(surfaceTint.copy(alpha = (surfaceTint.alpha * 0.72f).coerceIn(0.06f, 0.22f)), glassShape)
             .border(1.dp, RykoBrand.Border, glassShape)
     } else {
-        base.background(surfaceTint.copy(alpha = 0.16f), glassShape)
+        base.background(surfaceTint.copy(alpha = if (RykoAppearance.isLight) 0.96f else 0.16f), glassShape)
             .border(1.dp, RykoBrand.Border, glassShape)
     }
 }
