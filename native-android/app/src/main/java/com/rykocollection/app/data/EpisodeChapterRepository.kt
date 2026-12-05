@@ -32,6 +32,16 @@ import org.json.JSONObject
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
+/**
+ * Stable cache identity for chapter pages. AniList IDs disambiguate series
+ * with identical or near-identical titles; page and language isolate variants.
+ */
+internal fun mangaChapterCacheKey(mediaId: Int, page: Int, language: String = "en"): String {
+    require(mediaId > 0) { "Media ID must be positive." }
+    require(page >= 0) { "Chapter page must be zero or greater." }
+    return "mangaChapters:anilist:$mediaId:${language.lowercase()}:$page"
+}
+
 data class EpisodeChapterItem(
     val number: String,
     val title: String,
@@ -134,7 +144,7 @@ class EpisodeChapterRepository(context: Context) {
                 return block()
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (t: Throwable) {
+            } catch (t: Exception) {
                 last = t
                 if (attempt < 1) delay(500L)
             }
@@ -183,9 +193,11 @@ class EpisodeChapterRepository(context: Context) {
         page: Int = 0,
         forceRefresh: Boolean = false
     ): EpisodeChapterPage {
+        require(page >= 0) { "Chapter page must be zero or greater." }
         val titles = titleCandidates(media)
-        val normalized = normalizeTitle(titles.firstOrNull().orEmpty()).replace(" ", "_").take(80)
-        val key = "mangaChapters:$normalized:$page"
+        // A title is display/search data, not a stable identity. Different series
+        // can share a normalized title, so key the cache by provider identity.
+        val key = mangaChapterCacheKey(media.id, page)
         cachedPage(key)?.let { if (!forceRefresh && isFresh(key)) return it }
 
         var primaryError: Throwable? = null
