@@ -463,7 +463,7 @@ private fun RykoBottomNavigation(
             Column(
                 Modifier.weight(1f)
                     .clip(RoundedCornerShape(22.dp))
-                    .clickable { onSelect(item) }
+                    .rykoPressable { onSelect(item) }
                     .padding(vertical = 5.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -1435,7 +1435,7 @@ private fun HomeAiringCard(
 @Composable
 private fun HomeQuickAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     Card(
-        modifier = Modifier.width(104.dp).height(72.dp).border(1.dp, RykoBrand.Border, RoundedCornerShape(16.dp)).clickable(onClick = onClick),
+        modifier = Modifier.width(104.dp).height(72.dp).border(1.dp, RykoBrand.Border, RoundedCornerShape(16.dp)).rykoPressable(onClick),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = RykoBrand.Card)
     ) {
@@ -1453,7 +1453,7 @@ private fun HomeQuickAction(label: String, icon: androidx.compose.ui.graphics.ve
 @Composable
 private fun HomeContinueCard(entry: LibraryEntry, onClick: () -> Unit) {
     val fraction = if (entry.total > 0) (entry.progress.toFloat() / entry.total).coerceIn(0f, 1f) else 0f
-    Column(Modifier.width(116.dp).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.width(116.dp).rykoPressable(onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box {
             AsyncImage(model = entry.cover.takeIf { it.isNotBlank() }, contentDescription = entry.title,
                 modifier = Modifier.fillMaxWidth().height(148.dp).clip(RoundedCornerShape(13.dp)).background(RykoBrand.Card).border(1.dp, RykoBrand.Border, RoundedCornerShape(13.dp)),
@@ -1972,7 +1972,7 @@ private fun DetailLine(label: String, value: String?) {
 @Composable
 private fun NativeMediaCard(media: AniListMedia, onClick: () -> Unit) {
     Card(
-        Modifier.width(132.dp).height(270.dp).rykoGlass(16.dp).clickable(onClick = onClick),
+        Modifier.width(132.dp).height(270.dp).rykoGlass(16.dp).rykoPressable(onClick),
         shape = RoundedCornerShape(13.dp),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
