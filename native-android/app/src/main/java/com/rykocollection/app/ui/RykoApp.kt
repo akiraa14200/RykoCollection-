@@ -339,15 +339,15 @@ fun RykoApp(initialMediaId: Int? = null, onNotificationHandled: () -> Unit = {})
                             }
                         }
                         IconButton(onClick = { selectedEntry = null; extraPage = ExtraPage.NOTIFICATIONS }) {
-                            Icon(Icons.Default.Notifications, contentDescription = "Notifications", tint = RykoBrand.TextPrimary
+                            Icon(Icons.Default.Notifications, contentDescription = "Notifications", tint = RykoBrand.TextPrimary)
                         }
                         if (tab != MainTab.LIBRARY) {
                             IconButton(onClick = { selectedEntry = null; tab = MainTab.BROWSE; extraPage = null }) {
-                                Icon(Icons.Default.Search, contentDescription = "Search", tint = RykoBrand.TextPrimary
+                                Icon(Icons.Default.Search, contentDescription = "Search", tint = RykoBrand.TextPrimary)
                             }
                         }
                         Box {
-                            IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.Menu, contentDescription = "Ryko menu", tint = RykoBrand.TextPrimary }
+                            IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.Menu, contentDescription = "Ryko menu", tint = RykoBrand.TextPrimary) }
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, modifier = Modifier.rykoGlass(22.dp, RykoBrand.SurfaceRaised, 0.46f, 30.dp), shape = RoundedCornerShape(22.dp), containerColor = Color.Transparent, tonalElevation = 0.dp, shadowElevation = 0.dp) {
                                 DropdownMenuItem(text = { Text(if (mangaMode) "Switch to Anime" else "Switch to Manga") }, onClick = { mangaMode = !mangaMode; menuOpen = false; selectedEntry = null })
                                 DropdownMenuItem(text = { Text("Ryko Top Trending") }, onClick = { extraPage = ExtraPage.TRENDING; selectedEntry = null; menuOpen = false })
