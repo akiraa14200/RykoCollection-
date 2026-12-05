@@ -468,14 +468,14 @@ private fun LibraryContinuePoster(entry: LibraryEntry, onOpen: () -> Unit, onPro
     Column(Modifier.width(116.dp).clickable { onOpen() }, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Box {
             AsyncImage(entry.cover.takeIf(String::isNotBlank), entry.title,
-                Modifier.fillMaxWidth().height(148.dp).clip(RoundedCornerShape(13.dp)).background(RykoBrand.SurfaceRaised),
+                Modifier.fillMaxWidth().height(148.dp).clip(RoundedCornerShape(13.dp)).background(RykoBrand.Card),
                 contentScale = ContentScale.Crop)
             Text(if (entry.total > 0) "${entry.progress}/${entry.total}" else "${entry.progress}",
                 Modifier.align(Alignment.BottomEnd).padding(6.dp).clip(RoundedCornerShape(6.dp))
                     .background(Color(0xD9000000)).padding(horizontal = 6.dp, vertical = 3.dp),
                 color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
-        Text(entry.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+        Text(entry.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 2, overflow = TextOverflow.Ellipsis, minLines = 2)
         LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)),
             color = LibraryAccent, trackColor = Color(0xFF34343A))
@@ -496,13 +496,13 @@ private fun LibraryGridCard(entry: LibraryEntry, onOpen: () -> Unit, onProgress:
             Text(entry.status.uppercase(), Modifier.align(Alignment.TopStart).padding(5.dp)
                 .clip(RoundedCornerShape(6.dp)).background(Color(0xD9000000))
                 .padding(horizontal = 5.dp, vertical = 3.dp),
-                color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             if (entry.score != null) {
                 Row(Modifier.align(Alignment.TopEnd).padding(5.dp).clip(RoundedCornerShape(6.dp))
                     .background(Color(0xD9000000)).padding(horizontal = 5.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Star, null, tint = Color(0xFFFFC36B), modifier = Modifier.size(9.dp))
-                    Text(" ${entry.score.toInt()}", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    Text(" ${entry.score.toInt()}", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
             }
             if (entry.progress > 0) {
