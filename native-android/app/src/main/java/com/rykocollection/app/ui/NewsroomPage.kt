@@ -128,7 +128,7 @@ fun NativeNewsroomPage() {
         }
         match && (search.isBlank() || text.contains(search.trim(),true))
     }
-    Column(Modifier.fillMaxSize().background(RykoBrand.Background)) {
+    Column(Modifier.fillMaxSize().background(RykoBrand.BackgroundBrush)) {
         LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(start=16.dp, top=16.dp, end=16.dp, bottom=144.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
             item {
                 Row(verticalAlignment=Alignment.CenterVertically) {
