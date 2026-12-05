@@ -19,6 +19,7 @@ import com.rykocollection.app.ui.AniListAuthStore
 import com.rykocollection.app.ui.LibraryStore
 import com.rykocollection.app.ui.RykoApp
 import com.rykocollection.app.ui.theme.RykoTheme
+import com.rykocollection.app.ui.theme.RykoAppearance
 import io.github.jan.supabase.auth.handleDeeplinks
 import kotlinx.coroutines.launch
 
@@ -68,6 +69,8 @@ class MainActivity : ComponentActivity() {
                     com.rykocollection.app.ui.AniListSyncScheduler.syncSoon(applicationContext)
                 }.onFailure { Log.w("RykoAniList", "Could not schedule AniList sync.", it) }
             }
+
+            RykoAppearance.load(applicationContext)
 
             setContent {
                 RykoTheme {
