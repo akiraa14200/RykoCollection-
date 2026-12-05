@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
@@ -646,6 +648,7 @@ private fun NativeHome(
     }
 
     val homeListState = rememberLazyListState()
+    val topTenBringIntoViewRequester = remember { BringIntoViewRequester() }
     var videosRequested by remember(mangaMode, catalogueProvider) { mutableStateOf(false) }
     LaunchedEffect(homeListState, mangaMode, catalogueProvider, isActive) {
         if (!isActive || mangaMode || catalogueProvider != CatalogueProvider.ANILIST) return@LaunchedEffect
@@ -765,9 +768,6 @@ private fun NativeHome(
                 item(key = "quick_continue", contentType = "home-quick-action") {
                     HomeQuickAction("Continue", Icons.Default.PlayCircle) { onLibrary() }
                 }
-                item(key = "quick_my_list", contentType = "home-quick-action") {
-                    HomeQuickAction("My List", Icons.Default.BookmarkBorder) { onLibrary() }
-                }
                 item(key = "quick_schedule", contentType = "home-quick-action") {
                     HomeQuickAction("Schedule", Icons.Default.Tune) {
                         homeScope.launch { homeListState.animateScrollToItem(4 + (if (slides.isNotEmpty() || loading) 1 else 0) + (if (continueEntries.isNotEmpty()) 1 else 0)) }
@@ -775,7 +775,7 @@ private fun NativeHome(
                 }
                 item(key = "quick_top_ten", contentType = "home-quick-action") {
                     HomeQuickAction("Top 10", Icons.Default.EmojiEvents) {
-                        homeScope.launch { homeListState.animateScrollToItem(2 + (if (slides.isNotEmpty() || loading) 1 else 0) + (if (continueEntries.isNotEmpty()) 1 else 0)) }
+                        homeScope.launch { topTenBringIntoViewRequester.bringIntoView() }
                     }
                 }
                 item(key = "quick_random", contentType = "home-quick-action") {
@@ -908,7 +908,10 @@ private fun NativeHome(
         }
 
         item(key = "home_top_ten", contentType = "home-top-ten") {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.bringIntoViewRequester(topTenBringIntoViewRequester),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 HomeSectionTitle("Top 10", "ANILIST COMMUNITY SCORES")
                 if (topTen.isEmpty()) {
                     Text(
