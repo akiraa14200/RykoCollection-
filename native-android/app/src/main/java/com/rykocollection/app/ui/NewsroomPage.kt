@@ -128,7 +128,7 @@ fun NativeNewsroomPage() {
         }
         match && (search.isBlank() || text.contains(search.trim(),true))
     }
-    Column(Modifier.fillMaxSize().background(Color.Black)) {
+    Column(Modifier.fillMaxSize().background(RykoBrand.Background)) {
         LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(start=16.dp, top=16.dp, end=16.dp, bottom=144.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
             item {
                 Row(verticalAlignment=Alignment.CenterVertically) {
@@ -162,7 +162,7 @@ fun NativeNewsroomPage() {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("SPOTLIGHT", color = NewsAccent, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
-                                Text("Stories worth your attention", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                Text("Stories worth your attention", color = RykoBrand.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             }
                             Text("${(carouselState.firstVisibleItemIndex + 1).coerceAtMost(featuredStories.size)} / ${featuredStories.size}", color = NewsMuted, fontSize = 12.sp)
                         }
