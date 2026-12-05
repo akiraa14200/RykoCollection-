@@ -135,14 +135,14 @@ fun NativeNewsroomPage() {
                     Icon(Icons.Default.Newspaper,null,tint=NewsAccent,modifier=Modifier.size(30.dp))
                     Column(Modifier.weight(1f).padding(start=10.dp)) {
                         Text("THE ANIME WORLD, IN ONE PLACE",color=NewsAccent,fontSize = 12.sp,fontWeight=FontWeight.Bold,letterSpacing=1.4.sp)
-                        Text("Ryko Newsroom",color=Color.White,fontSize=25.sp,fontWeight=FontWeight.ExtraBold)
+                        Text("Ryko Newsroom",color=RykoBrand.TextPrimary,fontSize=25.sp,fontWeight=FontWeight.ExtraBold)
                     }
                     IconButton(onClick={scope.launch{refresh(true)}}){Icon(Icons.Default.Refresh,"Refresh",tint=if(refreshing)NewsAccent else Color.White)}
                 }
                 Text("Anime and manga headlines, releases, studio announcements and events.",color=NewsMuted,fontSize=12.sp,modifier=Modifier.padding(top=6.dp))
             }
             item {
-                OutlinedTextField(value=search,onValueChange={search=it},modifier=Modifier.fillMaxWidth().rykoGlass(16.dp, RykoBrand.Surface, 0.22f),singleLine=true,placeholder={Text("Search news, releases, events…",color=NewsMuted)},leadingIcon={Icon(Icons.Default.Search,null,tint=NewsAccent)},colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedBorderColor=NewsAccent,unfocusedBorderColor=RykoBrand.SurfaceRaised,cursorColor=NewsAccent),shape=RoundedCornerShape(15.dp))
+                OutlinedTextField(value=search,onValueChange={search=it},modifier=Modifier.fillMaxWidth().rykoGlass(16.dp, RykoBrand.Surface, 0.22f),singleLine=true,placeholder={Text("Search news, releases, events…",color=NewsMuted)},leadingIcon={Icon(Icons.Default.Search,null,tint=NewsAccent)},colors=OutlinedTextFieldDefaults.colors(focusedTextColor=RykoBrand.TextPrimary,unfocusedTextColor=RykoBrand.TextPrimary,focusedBorderColor=NewsAccent,unfocusedBorderColor=RykoBrand.SurfaceRaised,cursorColor=NewsAccent),shape=RoundedCornerShape(15.dp))
             }
             item { Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).rykoGlass(14.dp, Color(0xB31B1B1F), 0.18f).padding(7.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){categories.forEach{c->FilterChip(selected=category==c,onClick={category=c},label={Text(c,fontSize = 12.sp)})}} }
             if (search.isBlank() && filtered.isNotEmpty()) {
@@ -185,7 +185,7 @@ fun NativeNewsroomPage() {
             }
             item {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)){Text(if (category == "All") "Latest updates" else "$category updates",color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Bold);Text(if(loading)"Collecting headlines…" else filtered.size.toString()+" stories",color=NewsMuted,fontSize = 12.sp)}
+                    Column(Modifier.weight(1f)){Text(if (category == "All") "Latest updates" else "$category updates",color=RykoBrand.TextPrimary,fontSize=19.sp,fontWeight=FontWeight.Bold);Text(if(loading)"Collecting headlines…" else filtered.size.toString()+" stories",color=NewsMuted,fontSize = 12.sp)}
                     Text(if(refreshing)"Refreshing…" else "Refresh",color=NewsAccent,modifier=Modifier.clickable{kotlinx.coroutines.MainScope().launch{refresh(true)}}.padding(8.dp),fontSize=12.sp)
                 }
             }
@@ -200,7 +200,7 @@ fun NativeNewsroomPage() {
             } else if(filtered.isEmpty()) item {
                 Column(Modifier.fillMaxWidth().padding(vertical=42.dp),horizontalAlignment=Alignment.CenterHorizontally){
                     Icon(Icons.Default.Newspaper,null,tint=NewsMuted,modifier=Modifier.size(36.dp))
-                    Text(error ?: "No stories match this filter.",color=Color.White,fontWeight=FontWeight.SemiBold)
+                    Text(error ?: "No stories match this filter.",color=RykoBrand.TextPrimary,fontWeight=FontWeight.SemiBold)
                     Text("Try another category or refresh.",color=NewsMuted,fontSize=12.sp)
                     Text("Try again",color=NewsAccent,modifier=Modifier.clickable{kotlinx.coroutines.MainScope().launch{refresh(true)}}.padding(10.dp))
                 }
@@ -230,7 +230,7 @@ private fun FeaturedNewsCard(story: NewsStory, modifier: Modifier = Modifier.fil
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0000000)))))
             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(story.source.ifBlank { "Ryko News" }.uppercase(), color = NewsAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text(story.title, color = Color.White, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.ExtraBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(story.title, color = RykoBrand.TextPrimary, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.ExtraBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Text(formatNewsDate(story.time) + "  ·  Read story  ↗", color = RykoBrand.TextSecondary, fontSize = 12.sp)
             }
         }
@@ -251,7 +251,7 @@ private fun NewsCard(story:NewsStory,onOpen:()->Unit) {
                     Icon(Icons.Default.AccessTime,null,tint=NewsMuted,modifier=Modifier.size(12.dp))
                     Text(formatNewsDate(story.time),color=NewsMuted,fontSize = 12.sp,modifier=Modifier.padding(start=4.dp))
                 }
-                Text(story.title,color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Bold,lineHeight=21.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
+                Text(story.title,color=RykoBrand.TextPrimary,fontSize=16.sp,fontWeight=FontWeight.Bold,lineHeight=21.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
                 if(story.description.isNotBlank())Text(story.description,color=NewsMuted,fontSize=12.sp,lineHeight=18.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
                 Row(verticalAlignment=Alignment.CenterVertically){Text("Read full story",color=NewsAccent,fontSize = 12.sp,fontWeight=FontWeight.SemiBold);Icon(Icons.Default.OpenInNew,null,tint=NewsAccent,modifier=Modifier.padding(start=5.dp).size(13.dp))}
             }
