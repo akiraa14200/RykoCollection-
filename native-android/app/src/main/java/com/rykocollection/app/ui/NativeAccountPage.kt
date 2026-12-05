@@ -14,7 +14,7 @@ import com.rykocollection.app.ui.theme.RykoBrand
 @Composable
 fun NativeAccountPage(isActive: Boolean = true, onEntry: (Int, Boolean) -> Unit) {
     Column(
-        Modifier.fillMaxSize().background(RykoBrand.Background)
+        Modifier.fillMaxSize().background(RykoBrand.BackgroundBrush)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
