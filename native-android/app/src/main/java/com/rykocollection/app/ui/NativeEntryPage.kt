@@ -140,7 +140,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
         finally { api.close(); loading = false }
     }
     if(loading && media==null) {
-        Box(Modifier.fillMaxSize().background(RykoBrand.Background),contentAlignment=Alignment.Center){CircularProgressIndicator(color=EAccent)}
+        Box(Modifier.fillMaxSize().background(RykoBrand.BackgroundBrush),contentAlignment=Alignment.Center){CircularProgressIndicator(color=EAccent)}
         return
     }
     val item=media
@@ -159,7 +159,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
         }
     }
 
-    Column(Modifier.fillMaxSize().background(RykoBrand.Background).nestedScroll(entryNestedScroll)) {
+    Column(Modifier.fillMaxSize().background(RykoBrand.BackgroundBrush).nestedScroll(entryNestedScroll)) {
         EntryHero(item, mangaMode, providerName, saved = isSaved, hasOpinion = hasOpinion, collapseOffsetPx = { heroCollapsePx }, onReadWatch = {
             val choices = officialPlatformLinks(item, mangaMode)
             if (choices.size > 1) {
