@@ -121,7 +121,7 @@ object RykoBrand {
 private fun rykoColorScheme() = if (RykoAppearance.isLight) {
     lightColorScheme(
         primary = RykoBrand.Primary,
-        onPrimary = Color(0xFFFFFFFF),
+        onPrimary = RykoBrand.OnPrimary,
         primaryContainer = RykoBrand.Primary.copy(alpha = 0.14f),
         onPrimaryContainer = Color(0xFF172027),
         secondary = RykoBrand.Secondary,
