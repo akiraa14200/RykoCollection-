@@ -409,7 +409,7 @@ fun NativeRykoTube(isActive: Boolean = true) {
                                 }
                                 if (search.trim().length >= 2) {
                                     item(key = "tube-anilist-results") {
-                                        Column(Modifier.fillMaxWidth().rykoGlass(18.dp, Color(0x7718181B), 0.18f).padding(vertical = 8.dp)) {
+                                        Column(Modifier.fillMaxWidth().rykoGlass(18.dp, RykoBrand.Surface, 0.18f).padding(vertical = 8.dp)) {
                                             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 Text("ANIME & MANGA ON ANILIST", color = RykoBrand.Primary, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                                                 if (catalogueLoading) CircularProgressIndicator(color = RykoBrand.Primary, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -440,7 +440,7 @@ fun NativeRykoTube(isActive: Boolean = true) {
                                 if (search.trim().length >= 2) {
                                     item(key = "tube-newpipe-search-results") {
                                         Column(
-                                            Modifier.fillMaxWidth().rykoGlass(18.dp, Color(0x7718181B), 0.18f).padding(vertical = 8.dp),
+                                            Modifier.fillMaxWidth().rykoGlass(18.dp, RykoBrand.Surface, 0.18f).padding(vertical = 8.dp),
                                             verticalArrangement = Arrangement.spacedBy(7.dp)
                                         ) {
                                             Row(
@@ -567,7 +567,7 @@ fun NativeRykoTube(isActive: Boolean = true) {
                 .background(Color.Transparent)
         ) {
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp).rykoGlass(22.dp, Color(0x221B1B1F), 0.52f, 42.dp).padding(horizontal = 5.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp).rykoGlass(22.dp, RykoBrand.Surface, 0.52f, 42.dp).padding(horizontal = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
