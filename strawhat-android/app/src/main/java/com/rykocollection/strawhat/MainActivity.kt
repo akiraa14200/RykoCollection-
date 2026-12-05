@@ -30,10 +30,10 @@ class MainActivity : Activity() {
     companion object {
         private const val ADMIN_URL = "https://rykocollection.vercel.app/admin"
         private const val FILE_CHOOSER_REQUEST = 4102
-        private const val BG = Color.rgb(8, 10, 15)
-        private const val PANEL = Color.rgb(18, 22, 31)
-        private const val TEXT = Color.rgb(245, 247, 252)
-        private const val ACCENT = Color.rgb(165, 153, 255)
+        private val BG = Color.rgb(8, 10, 15)
+        private val PANEL = Color.rgb(18, 22, 31)
+        private val TEXT = Color.rgb(245, 247, 252)
+        private val ACCENT = Color.rgb(165, 153, 255)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
