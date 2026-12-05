@@ -317,7 +317,7 @@ internal fun NativeAdminWorkspacePage(
 
     LaunchedEffect(tab) { loadAll() }
 
-    Column(Modifier.fillMaxSize().background(AdminBg)) {
+    Column(Modifier.fillMaxSize().background(RykoBrand.BackgroundBrush)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
                 Icon(Icons.Outlined.ArrowBack, null, tint = AdminAccent, modifier = Modifier.size(18.dp))
