@@ -210,20 +210,21 @@ object LibraryStore {
         persistenceScope.launch {
             runCatching {
                 val database = LibraryDatabase.get(appContext)
-                // Keep a durable tombstone before deleting the local row. AniList
-                // removals are sent only during a later authenticated sync.
-                if (removed != null && removed.provider.equals("AniList", true)) {
-                    database.aniListDeletionDao().enqueue(
-                        AniListDeletionEntity(
-                            mediaType = type,
-                            provider = removed.provider,
-                            providerId = removed.providerId,
-                            anilistEntryId = removed.anilistEntryId,
-                            queuedAt = System.currentTimeMillis()
+                database.withTransaction {
+                    database.syncOutboxDao().completeForEntry("$type:${provider.lowercase()}:$providerId")
+                    if (removed != null && removed.provider.equals("AniList", true)) {
+                        database.aniListDeletionDao().enqueue(
+                            AniListDeletionEntity(
+                                mediaType = type,
+                                provider = removed.provider,
+                                providerId = removed.providerId,
+                                anilistEntryId = removed.anilistEntryId,
+                                queuedAt = System.currentTimeMillis()
+                            )
                         )
-                    )
+                    }
+                    database.libraryEntryDao().delete(type, provider, providerId)
                 }
-                database.libraryEntryDao().delete(type, provider, providerId)
             }.onFailure { Log.e(TAG, "Could not persist a library deletion.", it) }
         }
     }
@@ -267,7 +268,7 @@ object LibraryStore {
         val appContext = context.applicationContext
         val entity = updated.toEntity()
         val entryKey = "${updated.type}:${updated.provider.lowercase()}:${updated.providerId}"
-        val operation = SyncOperationEntity(
+        val operation = if (updated.provider.equals("AniList", true)) SyncOperationEntity(
             operationId = java.util.UUID.randomUUID().toString(),
             entryKey = entryKey,
             mediaType = updated.type,
@@ -276,13 +277,16 @@ object LibraryStore {
             operationType = "UPDATE",
             payloadJson = Json.encodeToString(updated),
             createdAt = now
-        )
+        ) else null
         persistenceScope.launch {
             runCatching {
                 val database = LibraryDatabase.get(appContext)
                 database.withTransaction {
                     database.libraryEntryDao().upsert(entity)
-                    database.syncOutboxDao().enqueue(operation)
+                    operation?.let {
+                        database.syncOutboxDao().completeForEntry(entryKey)
+                        database.syncOutboxDao().enqueue(it)
+                    }
                 }
             }.onFailure { Log.e(TAG, "Could not atomically persist the library edit and sync operation.", it) }
         }
@@ -296,7 +300,13 @@ object LibraryStore {
         val entity = entry.toEntity()
         persistenceScope.launch {
             runCatching {
-                LibraryDatabase.get(appContext).libraryEntryDao().upsert(entity)
+                val database = LibraryDatabase.get(appContext)
+                database.withTransaction {
+                    if (entry.provider.equals("AniList", true)) {
+                        database.aniListDeletionDao().cancelForEntry(entry.type, entry.provider, entry.providerId)
+                    }
+                    database.libraryEntryDao().upsert(entity)
+                }
             }.onFailure { Log.e(TAG, "Could not save a library entry to Room.", it) }
         }
     }
