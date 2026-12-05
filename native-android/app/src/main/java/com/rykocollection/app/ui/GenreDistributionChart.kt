@@ -159,12 +159,19 @@ fun GenreDistributionChart(
                                 detectTapGestures { point ->
                                     val cx = size.width / 2f
                                     val cy = size.height / 2f
-                                    val angle = ((atan2(point.y - cy, point.x - cx) * 180.0 / PI + 90.0) + 360.0) % 360.0
-                                    var cursor = 0.0
-                                    profile.distribution.forEachIndexed { index, item ->
-                                        val next = cursor + item.percentage * 3.6
-                                        if (angle >= cursor && angle < next) selectedIndex = index
-                                        cursor = next
+                                    val dx = point.x - cx
+                                    val dy = point.y - cy
+                                    val distance = kotlin.math.hypot(dx, dy)
+                                    val ringRadius = (size.minDimension - 19.dp.toPx()) / 2f
+                                    val hitSlop = 19.dp.toPx() * 1.25f
+                                    if (kotlin.math.abs(distance - ringRadius) <= hitSlop) {
+                                        val angle = ((atan2(dy, dx) * 180.0 / PI + 90.0) + 360.0) % 360.0
+                                        var cursor = 0.0
+                                        profile.distribution.forEachIndexed { index, item ->
+                                            val next = cursor + item.percentage * 3.6
+                                            if (angle >= cursor && angle < next) selectedIndex = index
+                                            cursor = next
+                                        }
                                     }
                                 }
                             }
