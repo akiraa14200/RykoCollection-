@@ -89,7 +89,7 @@ fun NotificationCenterPage(onOpenAnime: (Int) -> Unit) {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("Episode reminders", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("Episode reminders", color = RykoBrand.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Text("Get an alert before an episode airs", color = Color(0xFF9999A5), fontSize = 12.sp)
                     }
                     Switch(
@@ -128,7 +128,7 @@ fun NotificationCenterPage(onOpenAnime: (Int) -> Unit) {
         }
 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Recent activity", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("Recent activity", color = RykoBrand.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             TextButton(onClick = {
                 NotificationCenterStore.markAllRead(context)
                 records = NotificationCenterStore.all(context)
@@ -147,7 +147,7 @@ fun NotificationCenterPage(onOpenAnime: (Int) -> Unit) {
             ) {
                 Icon(Icons.Default.Notifications, contentDescription = null, tint = RykoBrand.Primary, modifier = Modifier.size(42.dp))
                 Spacer(Modifier.size(10.dp))
-                Text("You're all caught up", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("You're all caught up", color = RykoBrand.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Text("New airing reminders will appear here.", color = Color(0xFF9999A5), fontSize = 12.sp)
             }
         } else {
@@ -197,7 +197,7 @@ private fun NotificationRecordCard(
                 modifier = Modifier.size(21.dp)
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(record.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(record.title, color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text(record.message, color = Color(0xFFB2B0BB), fontSize = 12.sp)
                 Text(
                     SimpleDateFormat("MMM d · h:mm a", Locale.getDefault()).format(Date(record.createdAt)),
