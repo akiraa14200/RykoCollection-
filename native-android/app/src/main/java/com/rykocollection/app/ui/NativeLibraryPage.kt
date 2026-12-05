@@ -245,7 +245,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                                 }.padding(vertical = 9.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(label, color = if (selectedType == index) Color.White else LibraryMuted,
+                            Text(label, color = if (selectedType == index) RykoBrand.TextPrimary else LibraryMuted,
                                 fontSize = 12.sp, fontWeight = if (selectedType == index) FontWeight.Bold else FontWeight.Medium)
                         }
                     }
@@ -257,7 +257,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                             onClick = { selectedStatus = status },
                             label = { Text("$status  ${if (status == "All") allEntries.size else counts[status] ?: 0}", fontSize = 12.sp) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = RykoBrand.Border, selectedLabelColor = Color.White,
+                                selectedContainerColor = RykoBrand.Border, selectedLabelColor = RykoBrand.TextPrimary,
                                 containerColor = RykoBrand.Surface, labelColor = LibraryMuted
                             )
                         )
@@ -269,7 +269,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                             Icon(Icons.Default.Favorite, null, modifier = Modifier.size(12.dp))
                             Spacer(Modifier.width(4.dp)); Text("Favourites", fontSize = 12.sp)
                         } },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = RykoBrand.Border, selectedLabelColor = Color.White)
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = RykoBrand.Border, selectedLabelColor = RykoBrand.TextPrimary)
                     )
                 }
             }
@@ -474,7 +474,7 @@ private fun LibraryContinuePoster(entry: LibraryEntry, onOpen: () -> Unit, onPro
             Text(if (entry.total > 0) "${entry.progress}/${entry.total}" else "${entry.progress}",
                 Modifier.align(Alignment.BottomEnd).padding(6.dp).clip(RoundedCornerShape(6.dp))
                     .background(Color(0xD9000000)).padding(horizontal = 6.dp, vertical = 3.dp),
-                color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
         Text(entry.title, color = RykoBrand.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 2, overflow = TextOverflow.Ellipsis, minLines = 2)
@@ -628,7 +628,7 @@ private fun LibraryEntryRow(
             Modifier.width(64.dp).height(88.dp).clip(RoundedCornerShape(11.dp)).background(RykoBrand.Card).border(1.dp, RykoBrand.Border, RoundedCornerShape(11.dp)),
             contentScale = ContentScale.Crop)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(entry.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(entry.title, color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(listOf(entry.format, entry.type).filter(String::isNotBlank).joinToString(" · "), color = LibraryMuted, fontSize = 12.sp)
             Text("Source · ${entry.provider}", color = LibraryMuted, fontSize = 12.sp)
             Text(entry.status, color = LibraryAccent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
