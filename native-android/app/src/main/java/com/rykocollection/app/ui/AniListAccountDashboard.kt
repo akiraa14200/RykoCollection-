@@ -1,6 +1,7 @@
 package com.rykocollection.app.ui
 
 import com.rykocollection.app.data.AniListRequestGate
+import com.rykocollection.app.ui.theme.RykoBrand
 
 import android.content.Context
 import com.rykocollection.app.data.AniListSyncConflictEntity
@@ -55,13 +56,13 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-private val AccountInk = Color(0xFF10141D)
-private val AccountPanel = Color(0xFF191F2B)
-private val AccountPanelAlt = Color(0xFF222B3A)
-private val AccountPaper = Color(0xFFF0F2F7)
-private val AccountSubtle = Color(0xFFB4BDCC)
-private val AccountAccent = Color(0xFF9EB4E8)
-private val AccountMint = Color(0xFF9BD7B0)
+private val AccountInk get() = RykoBrand.OnPrimary
+private val AccountPanel get() = RykoBrand.Surface
+private val AccountPanelAlt get() = RykoBrand.SurfaceRaised
+private val AccountPaper get() = RykoBrand.TextPrimary
+private val AccountSubtle get() = RykoBrand.TextSecondary
+private val AccountAccent get() = RykoBrand.Primary
+private val AccountMint get() = RykoBrand.Success
 
 @Serializable
 private data class AccountGraphRequest(val query: String)
