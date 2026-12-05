@@ -277,7 +277,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
             ) {
                 Text(
                     if (mangaMode) "Read on" else "Watch on",
-                    color = Color.White,
+                    color = RykoBrand.TextPrimary,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -510,7 +510,7 @@ private fun EntryProgressCounter(
         }
         Text(
             if (total > 0) "$progress / $total" else "$progress / —",
-            color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1
+            color = RykoBrand.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1
         )
         IconButton(onClick = { onChange(1) }, enabled = !saving && (total <= 0 || progress < total), modifier = Modifier.size(30.dp)) {
             Icon(Icons.Default.Add, contentDescription = "Increase progress", tint = if (!saving && (total <= 0 || progress < total)) EAccent else EMuted, modifier = Modifier.size(17.dp))
@@ -550,9 +550,9 @@ private fun EntryHero(m:AniListDetail,manga:Boolean,providerName:String,saved:Bo
                 Text(listOfNotNull(m.averageScore?.let{"★ ${it/10.0}/10"},m.status?.replace('_',' '),m.popularity?.let{"Popularity $it"}).joinToString(" · "),color=RykoBrand.TextPrimary,fontSize = 12.sp,fontWeight=FontWeight.Medium,maxLines=2)
                 Text(m.genres.take(3).joinToString(" • "),color=EMuted,fontSize = 12.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                 Row(verticalAlignment=Alignment.CenterVertically){
-                    IconButton(onClick=onSave,modifier=Modifier.size(34.dp)){Icon(if(saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, if(saved) "In Library" else "Add to Library",tint=if(saved) EAccent else Color.White)}
+                    IconButton(onClick=onSave,modifier=Modifier.size(34.dp)){Icon(if(saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, if(saved) "In Library" else "Add to Library",tint=if(saved) EAccent else RykoBrand.TextPrimary)}
                     if (providerName == "AniList") { IconButton(onClick=onOpinion,modifier=Modifier.size(34.dp)){Icon(if(hasOpinion) Icons.Default.Favorite else Icons.Default.FavoriteBorder,if(hasOpinion) "Opinion saved" else "Share your opinion",tint=if(hasOpinion) RykoBrand.Primary else RykoBrand.Primary)} }
-                    IconButton(onClick=onShare,modifier=Modifier.size(34.dp)){Icon(Icons.Default.Share,"Share",tint=Color.White)}
+                    IconButton(onClick=onShare,modifier=Modifier.size(34.dp)){Icon(Icons.Default.Share,"Share",tint=RykoBrand.TextPrimary)}
                     TextButton(onClick={
                         val base = when (providerName) {
                             "Jikan" -> "https://myanimelist.net/"
@@ -560,7 +560,7 @@ private fun EntryHero(m:AniListDetail,manga:Boolean,providerName:String,saved:Bo
                             else -> "https://anilist.co/"
                         }
                         context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(base + (if(manga) "manga" else "anime") + "/" + m.id)))
-                    }){Text("$providerName ↗",color=Color.White,fontSize = 12.sp)}
+                    }){Text("$providerName ↗",color=RykoBrand.TextPrimary,fontSize = 12.sp)}
                     TextButton(onClick=onReadWatch, contentPadding=PaddingValues(horizontal=3.dp, vertical=0.dp)) {
                         Text(if (manga) "READ ↗" else "WATCH ↗", color=EAccent, fontSize = 12.sp, fontWeight=FontWeight.Bold)
                     }
@@ -615,7 +615,7 @@ private fun ColumnScope.EntryOverview(m:AniListDetail,manga:Boolean,providerName
                     context.startActivity(intent)
                 }){
                     AsyncImage(t?.thumbnail ?: m.coverImage?.imageUrl,"Official trailer",Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
-                    Icon(Icons.Default.PlayCircle,null,tint=Color.White,modifier=Modifier.align(Alignment.Center).size(56.dp))
+                    Icon(Icons.Default.PlayCircle,null,tint=RykoBrand.TextPrimary,modifier=Modifier.align(Alignment.Center).size(56.dp))
                 }
                 Text("Trailer supplied by AniList · YouTube",color=EMuted,fontSize = 12.sp)
             } else EEmpty(if (providerName == "AniList") "No official trailer is listed on AniList." else "Trailer information is not supplied by $providerName.")
@@ -760,7 +760,7 @@ private fun EntryEpisodeChapterSection(media: AniListDetail, mangaMode: Boolean)
                 Text(if (mangaMode) "CHAPTER LIST" else "EPISODE LIST", color = EAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text(
                     if (mangaMode) "$total chapters" else "$total episodes",
-                    color = Color.White,
+                    color = RykoBrand.TextPrimary,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
                 )
