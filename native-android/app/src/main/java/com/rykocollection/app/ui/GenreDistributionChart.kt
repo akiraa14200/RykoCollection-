@@ -117,13 +117,11 @@ fun GenreDistributionChart(
                     ChartModeButton(
                         label = "◉",
                         selected = !showBarChart,
-                        description = "Donut chart",
                         onClick = { showBarChart = false }
                     )
                     ChartModeButton(
                         label = "▤",
                         selected = showBarChart,
-                        description = "Bar chart",
                         onClick = { showBarChart = true }
                     )
                 }
@@ -297,7 +295,6 @@ fun GenreDistributionChart(
 private fun ChartModeButton(
     label: String,
     selected: Boolean,
-    description: String,
     onClick: () -> Unit
 ) {
     Surface(
