@@ -65,6 +65,7 @@ object RykoAppearance {
 
 object RykoBrand {
     val Primary: Color get() = RykoAppearance.accent
+    val OnPrimary: Color get() = if (RykoAppearance.isLight) Color(0xFFFFFFFF) else Color(0xFF071114)
     val Secondary: Color get() = when (RykoAppearance.accentName) {
         "Emerald" -> Color(0xFF73E7BF)
         "Pink" -> Color(0xFFFFA6CA)
