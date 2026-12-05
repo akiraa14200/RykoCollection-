@@ -186,14 +186,14 @@ private fun RankSpotlightCard(row: AniListRankMedia, rank: Int) {
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("MAL #$rank", color = Color(0xFF17130B), fontSize = 12.sp, fontWeight = FontWeight.Black, modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFFFFD77A)).padding(horizontal = 10.dp, vertical = 5.dp))
-                Text("TOP RATED", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                Text("TOP RATED", color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
             }
             Text(row.title.display, color = RykoBrand.TextPrimary, fontSize = 23.sp, lineHeight = 27.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(row.averageScore?.let { String.format("%.1f", it / 10f) } ?: "—", color = Color(0xFFFFD77A), fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                Text(" / 10", color = Color.White, fontSize = 12.sp)
+                Text(" / 10", color = RykoBrand.TextPrimary, fontSize = 12.sp)
                 Spacer(Modifier.width(12.dp))
-                Text("${row.popularity?.toString() ?: "—"} MAL members", color = Color(0xFFE3E0E8), fontSize = 12.sp)
+                Text("${row.popularity?.toString() ?: "—"} MAL members", color = RykoBrand.TextSecondary, fontSize = 12.sp)
             }
         }
     }
