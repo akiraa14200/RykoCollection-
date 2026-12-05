@@ -47,9 +47,9 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
 
-private val LibraryBg = RykoBrand.Background
-private val LibraryAccent = RykoBrand.Primary
-private val LibraryMuted = RykoBrand.TextSecondary
+private val LibraryBg get() = RykoBrand.Background
+private val LibraryAccent get() = RykoBrand.Primary
+private val LibraryMuted get() = RykoBrand.TextSecondary
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
