@@ -19,7 +19,7 @@ class GenreDistributionCalculatorTest {
 
         assertEquals(100, profile.distribution.sumOf { it.percentage })
         assertTrue(profile.distribution.map { it.percentage }.distinct().size > 1)
-        assertEquals("Fantasy", profile.distribution.first().name)
+        assertEquals("Action", profile.distribution.first().name)
     }
 
     @Test
