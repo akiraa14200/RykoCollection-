@@ -738,7 +738,7 @@ private fun NativeHome(
                                     color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 17.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text(listOfNotNull(media.format?.replace("_", " "), media.seasonYear?.toString(), media.averageScore?.let { "★ ${"%.1f".format(it / 10.0)}" }).joinToString("  ·  "),
-                                        color = Color(0xFFC5F36A), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        color = RykoBrand.Primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     Text(media.title.display, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 27.sp)
                                     Text(media.description?.replace(Regex("<[^>]*>"), "")?.replace("&mdash;", "—").orEmpty().ifBlank { "A standout story selected for your next watch or read." },
                                         color = Color(0xFFE0E7EA), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp)
@@ -750,7 +750,7 @@ private fun NativeHome(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                         repeat(slides.size) { index ->
                             Box(Modifier.padding(horizontal = 3.dp).size(if (pagerState.currentPage == index) 20.dp else 6.dp, 6.dp)
-                                .clip(RoundedCornerShape(50)).background(if (pagerState.currentPage == index) Color(0xFFC5F36A) else RykoBrand.Border))
+                                .clip(RoundedCornerShape(50)).background(if (pagerState.currentPage == index) RykoBrand.Primary else RykoBrand.Border))
                         }
                     }
                 }
@@ -1357,7 +1357,7 @@ private fun HomeAiringCard(
                     Text("EP ${airing.episode}", color = RykoBrand.Primary, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                 }
                 Box(Modifier.clip(RoundedCornerShape(7.dp)).background(if (timeUntil <= 0) Color(0xFF29313A) else Color(0xFF26351F)).padding(horizontal = 6.dp, vertical = 4.dp)) {
-                    Text(status, color = if (timeUntil <= 0) Color(0xFFB3BEC8) else Color(0xFFD5F89A), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(status, color = if (timeUntil <= 0) Color(0xFFB3BEC8) else RykoBrand.Primary, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1388,7 +1388,7 @@ private fun HomeAiringCard(
                         when {
                             timeUntil <= 0 -> Color(0xFF252D35)
                             reminderSet -> Color(0xFF26391F)
-                            else -> Color(0xFFD1F27A)
+                            else -> RykoBrand.Primary
                         }
                     )
                     .border(
@@ -1396,7 +1396,7 @@ private fun HomeAiringCard(
                         when {
                             timeUntil <= 0 -> Color(0xFF39434E)
                             reminderSet -> Color(0xFF8DBB50)
-                            else -> Color(0xFFD1F27A)
+                            else -> RykoBrand.Primary
                         },
                         RoundedCornerShape(11.dp)
                     )
@@ -1481,7 +1481,7 @@ private fun HomeRankingRow(rank: Int, media: AniListMedia, onClick: () -> Unit) 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(11.dp)
     ) {
-        Text(rank.toString().padStart(2, '0'), color = Color(0xFFC5F36A), fontSize = 17.sp, fontWeight = FontWeight.Black)
+        Text(rank.toString().padStart(2, '0'), color = RykoBrand.Primary, fontSize = 17.sp, fontWeight = FontWeight.Black)
         AsyncImage(
             model = media.coverImage?.imageUrl,
             contentDescription = media.title.display,
@@ -2052,7 +2052,7 @@ private fun NativePlaceholder(title: String, subtitle: String) {
                 }
             }
             "Account" -> Column(Modifier.fillMaxWidth().rykoGlass(22.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(64.dp).clip(CircleShape).background(Color(0x22A99BFF)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(64.dp).clip(CircleShape).background(RykoBrand.Primary.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.Person, contentDescription = null, tint = Violet, modifier = Modifier.size(30.dp))
                 }
                 Text("PROFILE NAME", color = Violet, fontSize = 12.sp, fontWeight = FontWeight.Bold)
