@@ -75,7 +75,7 @@ fun NotificationCenterPage(onOpenAnime: (Int) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text("YOUR UPDATES", color = RykoBrand.Primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Text("YOUR UPDATES", color = RykoBrand.Primary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Text("Notifications", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
             Text("$unreadCount unread · $upcomingCount scheduled reminders", color = Color(0xFF9999A5), fontSize = 12.sp)
         }
@@ -89,7 +89,7 @@ fun NotificationCenterPage(onOpenAnime: (Int) -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("Episode reminders", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Text("Get an alert before an episode airs", color = Color(0xFF9999A5), fontSize = 11.sp)
+                        Text("Get an alert before an episode airs", color = Color(0xFF9999A5), fontSize = 12.sp)
                     }
                     Switch(
                         checked = airingEnabled,
@@ -109,7 +109,7 @@ fun NotificationCenterPage(onOpenAnime: (Int) -> Unit) {
                         }
                     )
                 }
-                Text("REMIND ME BEFORE", color = RykoBrand.Primary, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Text("REMIND ME BEFORE", color = RykoBrand.Primary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     listOf(5, 15, 30, 60).forEach { minutes ->
                         FilterChip(
@@ -118,11 +118,11 @@ fun NotificationCenterPage(onOpenAnime: (Int) -> Unit) {
                                 leadMinutes = minutes
                                 NotificationCenterStore.setLeadMinutes(context, minutes)
                             },
-                            label = { Text("$minutes min", fontSize = 10.sp) }
+                            label = { Text("$minutes min", fontSize = 12.sp) }
                         )
                     }
                 }
-                Text("The selected time applies to reminders you schedule from now on.", color = Color(0xFF888894), fontSize = 10.sp)
+                Text("The selected time applies to reminders you schedule from now on.", color = Color(0xFF888894), fontSize = 12.sp)
             }
         }
 
@@ -131,11 +131,11 @@ fun NotificationCenterPage(onOpenAnime: (Int) -> Unit) {
             TextButton(onClick = {
                 NotificationCenterStore.markAllRead(context)
                 records = NotificationCenterStore.all(context)
-            }, enabled = unreadCount > 0) { Text("Mark all read", color = RykoBrand.Primary, fontSize = 11.sp) }
+            }, enabled = unreadCount > 0) { Text("Mark all read", color = RykoBrand.Primary, fontSize = 12.sp) }
             TextButton(onClick = {
                 NotificationCenterStore.clear(context)
                 records = emptyList()
-            }, enabled = records.isNotEmpty()) { Text("Clear", color = Color(0xFFB6AFC9), fontSize = 11.sp) }
+            }, enabled = records.isNotEmpty()) { Text("Clear", color = Color(0xFFB6AFC9), fontSize = 12.sp) }
         }
 
         if (records.isEmpty()) {
@@ -197,10 +197,10 @@ private fun NotificationRecordCard(
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(record.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text(record.message, color = Color(0xFFB2B0BB), fontSize = 10.sp)
+                Text(record.message, color = Color(0xFFB2B0BB), fontSize = 12.sp)
                 Text(
                     SimpleDateFormat("MMM d · h:mm a", Locale.getDefault()).format(Date(record.createdAt)),
-                    color = RykoBrand.TextTertiary, fontSize = 9.sp
+                    color = RykoBrand.TextTertiary, fontSize = 12.sp
                 )
             }
             IconButton(onClick = onDelete) {
