@@ -27,6 +27,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rykocollection.app.ui.theme.RykoBrand
 import com.rykocollection.app.data.AniListMediaTag
 import com.rykocollection.app.data.GenreDistributionCalculator
 import com.rykocollection.app.data.GenreDistributionItem
@@ -80,7 +81,7 @@ fun GenreDistributionChart(
             )
             .border(
                 1.dp,
-                Brush.linearGradient(listOf(Color(0x55A99BFF), Color(0x224CCED0), Color(0x22FFFFFF))),
+                Brush.linearGradient(listOf(RykoBrand.Primary.copy(alpha = 0.22f), RykoBrand.Secondary.copy(alpha = 0.10f), Color.Transparent)),
                 RoundedCornerShape(20.dp)
             )
             .padding(15.dp),
@@ -309,8 +310,8 @@ private fun ChartModeButton(
             .size(width = 34.dp, height = 32.dp)
             .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick),
-        color = if (selected) Color(0xFF6553A0) else Color.Transparent,
-        contentColor = if (selected) Color.White else Color(0xFF9FA2B2),
+        color = if (selected) RykoBrand.Primary else Color.Transparent,
+        contentColor = if (selected) RykoBrand.OnPrimary else RykoBrand.TextSecondary,
         shape = RoundedCornerShape(8.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -330,7 +331,7 @@ private fun GenreBarRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) Color(0x332B2A3B) else Color.Transparent)
+            .background(if (selected) RykoBrand.Primary.copy(alpha = 0.14f) else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 9.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -341,7 +342,7 @@ private fun GenreBarRow(
             Text(
                 item.name,
                 modifier = Modifier.weight(1f),
-                color = if (selected) Color.White else Color(0xFFD0CED9),
+                color = if (selected) RykoBrand.TextPrimary else RykoBrand.TextSecondary,
                 fontSize = 14.sp,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold
             )
@@ -392,7 +393,7 @@ private fun GenreLegendRow(
             Text(
                 item.name,
                 modifier = Modifier.weight(1f),
-                color = if (selected) Color.White else Color(0xFFCAC8D3),
+                color = if (selected) RykoBrand.TextPrimary else RykoBrand.TextSecondary,
                 fontSize = 13.sp,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1
