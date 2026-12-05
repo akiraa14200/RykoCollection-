@@ -1,5 +1,7 @@
 package com.rykocollection.app.ui
 
+import com.rykocollection.app.ui.theme.RykoBrand
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -36,16 +38,16 @@ fun LibraryStatusDialog(
         Column(Modifier.fillMaxWidth().rykoGlass(24.dp, Color(0xF01A1A20), 0.48f).padding(17.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-            Text(subtitle, color = Color(0xFFAAA8B5), fontSize = 11.sp)
+            Text(subtitle, color = RykoBrand.TextSecondary, fontSize = 11.sp)
             statuses.forEach { status ->
                 val active = status == selectedStatus
                 Row(Modifier.fillMaxWidth().rykoGlass(13.dp,
-                    if (active) Color(0x554F466B) else Color(0x661D1D24),
+                    if (active) RykoBrand.Primary.copy(alpha = 0.16f) else RykoBrand.SurfaceRaised.copy(alpha = 0.35f),
                     if (active) 0.52f else 0.28f).clickable(enabled = !saving) { onSelect(status) }.padding(horizontal = 13.dp, vertical = 13.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(status, color = if (active) Color.White else Color(0xFFE5E3EC), fontSize = 13.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
-                    if (active) Icon(Icons.Default.CheckCircle, null, tint = Color(0xFFA99BFF), modifier = Modifier.size(18.dp))
+                    if (active) Icon(Icons.Default.CheckCircle, null, tint = RykoBrand.Primary, modifier = Modifier.size(18.dp))
                 }
             }
             if (saving) {
