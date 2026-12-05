@@ -30,12 +30,12 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
 
 // Egress optimization: keep each admin tab's data requests isolated to that section.
-private val AdminBg = RykoBrand.Background
-private val AdminPanel = RykoBrand.Background
-private val AdminCard = RykoBrand.Surface
-private val AdminMuted = Color(0xFFA1A1AA)
-private val AdminAccent = RykoBrand.Primary
-private val AdminLine = Color(0x30FFFFFF)
+private val AdminBg get() = RykoBrand.Background
+private val AdminPanel get() = RykoBrand.Background
+private val AdminCard get() = RykoBrand.Surface
+private val AdminMuted get() = RykoBrand.TextSecondary
+private val AdminAccent get() = RykoBrand.Primary
+private val AdminLine get() = RykoBrand.Border.copy(alpha = 0.7f)
 private val AdminDanger = Color(0xFFFF8D9A)
 
 private data class AdminTab(val id: String, val label: String)
