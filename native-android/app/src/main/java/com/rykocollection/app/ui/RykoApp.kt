@@ -1814,6 +1814,7 @@ private fun BrowsePage(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
     var catalogue by remember(mangaMode, catalogueProvider) { mutableStateOf<List<AniListMedia>>(emptyList()) }
     var loading by remember(mangaMode, catalogueProvider) { mutableStateOf(true) }
     var error by remember(mangaMode, catalogueProvider) { mutableStateOf<String?>(null) }
+    var loadedRequestKey by remember(mangaMode, catalogueProvider) { mutableStateOf<String?>(null) }
     var filtersExpanded by remember { mutableStateOf(false) }
     var format by remember(mangaMode) { mutableStateOf("All") }
     var status by remember(mangaMode) { mutableStateOf("All") }
@@ -1821,11 +1822,13 @@ private fun BrowsePage(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
     var sort by remember(mangaMode) { mutableStateOf("Popular") }
     val history = remember(mangaMode) { readSearchHistory(context, historyKey) }
     val genres = listOf("All", "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural")
-    LaunchedEffect(mangaMode, search, catalogueProvider) {
+    LaunchedEffect(mangaMode, search, catalogueProvider, isActive) {
+        if (!isActive) return@LaunchedEffect
+        val term = search.trim()
+        if (loadedRequestKey == term) return@LaunchedEffect
         catalogue = emptyList()
         loading = true
         error = null
-        val term = search.trim()
         if (term.length >= 2) kotlinx.coroutines.delay(400)
         val repository = CatalogueProviderRepository(catalogueProvider)
         try {
@@ -1838,6 +1841,7 @@ private fun BrowsePage(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
                 val popular = repository.popularRecommendations(mangaMode)
                 (trending + popular).distinctBy { it.id }.take(50)
             }
+            loadedRequestKey = term
         } catch (t: Throwable) {
             if (t is kotlinx.coroutines.CancellationException) throw t
             error = t.message ?: if (term.length >= 2) "Search failed." else "Catalogue could not be loaded."
