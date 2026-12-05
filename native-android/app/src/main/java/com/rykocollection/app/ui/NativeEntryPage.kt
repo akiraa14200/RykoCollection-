@@ -331,7 +331,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                     val active = selectedOpinion == value
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
-                            .background(if (active) Color(0x66A99BFF) else Color(0x38FFFFFF))
+                            .background(if (active) RykoBrand.Primary.copy(alpha = 0.4f) else Color(0x38FFFFFF))
                             .clickable { selectedOpinion = value }
                             .padding(horizontal = 13.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -364,9 +364,9 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                             }
                         },
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = EAccent, contentColor = Color(0xFF17151F))
+                        colors = ButtonDefaults.buttonColors(containerColor = EAccent, contentColor = RykoBrand.Surface)
                     ) {
-                        if (savingOpinion) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Color(0xFF17151F))
+                        if (savingOpinion) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = RykoBrand.Surface)
                         else Text(if (hasOpinion) "Update rating" else "Save rating", fontWeight = FontWeight.Bold)
                     }
                 }
@@ -394,7 +394,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                         onSignIn()
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = EAccent, contentColor = Color(0xFF17151F))
+                    colors = ButtonDefaults.buttonColors(containerColor = EAccent, contentColor = RykoBrand.Surface)
                 ) {
                     Text("Go to AniList connection", fontWeight = FontWeight.Bold)
                 }
