@@ -111,7 +111,7 @@ fun GenreDistributionChart(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(11.dp))
-                        .background(Color(0xFF20212D))
+                        .background(RykoBrand.Surface)
                         .padding(3.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -358,7 +358,7 @@ private fun GenreBarRow(
                 .fillMaxWidth()
                 .height(7.dp)
                 .clip(CircleShape)
-                .background(Color(0xFF343541))
+                .background(RykoBrand.Border)
         ) {
             Box(
                 Modifier
@@ -382,7 +382,7 @@ private fun GenreLegendRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(9.dp))
-            .background(if (selected) Color(0x332B2A3B) else Color.Transparent)
+            .background(if (selected) RykoBrand.Primary.copy(alpha = 0.14f) else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 7.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -410,7 +410,7 @@ private fun GenreLegendRow(
                 .fillMaxWidth()
                 .height(4.dp)
                 .clip(CircleShape)
-                .background(Color(0xFF363541))
+                .background(RykoBrand.Border)
         ) {
             Box(
                 Modifier
