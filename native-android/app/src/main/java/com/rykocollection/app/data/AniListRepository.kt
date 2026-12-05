@@ -116,6 +116,7 @@ data class AniListDetail(
     val duration: Int? = null,
     val status: String? = null,
     val genres: List<String> = emptyList(),
+    val tags: List<AniListMediaTag> = emptyList(),
     val countryOfOrigin: String? = null,
     val source: String? = null,
     val studios: AniListStudios? = null,
