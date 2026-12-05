@@ -537,6 +537,11 @@ private fun ColumnScope.EntryOverview(m:AniListDetail,manga:Boolean,providerName
             Text("STORY",color=EAccent,fontSize=12.sp,fontWeight=FontWeight.Bold,letterSpacing=1.5.sp)
             Text(clean(m.description).ifBlank{"No synopsis has been provided by $providerName."},color=Color(0xFFE0E0E0),fontSize=15.5.sp,lineHeight=23.sp,modifier=Modifier.fillMaxWidth().rykoGlass(16.dp, Color(0xD91B1B1F), 0.20f).padding(14.dp).padding(top=7.dp))
         }
+        if (providerName.equals("AniList", ignoreCase = true)) {
+            item {
+                GenreDistributionChart(genres = m.genres, tags = m.tags)
+            }
+        }
         item {
             Text("OFFICIAL TRAILER",color=EAccent,fontSize=12.sp,fontWeight=FontWeight.Bold,letterSpacing=1.5.sp)
             val t=m.trailer
