@@ -524,10 +524,10 @@ private fun AccountHero(
             horizontalArrangement = Arrangement.End
         ) {
             IconButton(onClick = onRefresh, enabled = !refreshing) {
-                Icon(Icons.Default.Refresh, contentDescription = "Sync AniList library", tint = Color.White)
+                Icon(Icons.Default.Refresh, contentDescription = "Sync AniList library", tint = RykoBrand.TextPrimary)
             }
             IconButton(onClick = onSettings) {
-                Icon(Icons.Default.Settings, contentDescription = "Account page settings", tint = Color.White)
+                Icon(Icons.Default.Settings, contentDescription = "Account page settings", tint = RykoBrand.TextPrimary)
             }
         }
         Row(
@@ -551,7 +551,7 @@ private fun AccountHero(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("YOUR ANIME UNIVERSE", color = AccountAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                 Text(profile.name, color = RykoBrand.TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("ANILIST MEMBER  #${profile.id}", color = Color(0xFFD3D9E5), fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                Text("ANILIST MEMBER  #${profile.id}", color = RykoBrand.TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.Medium)
                 if (!profile.siteUrl.isNullOrBlank()) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Connected profile", color = AccountMint, fontSize = 10.sp)
