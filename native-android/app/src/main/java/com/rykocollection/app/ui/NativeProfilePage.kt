@@ -126,7 +126,7 @@ internal fun NativeProfilePage(
     }
 
     Column(
-        Modifier.fillMaxSize().background(ProfileBackground).verticalScroll(rememberScrollState())
+        Modifier.fillMaxSize().background(RykoBrand.BackgroundBrush).verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
