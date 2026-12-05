@@ -891,7 +891,7 @@ private fun AdminActionButton(label: String, icon: androidx.compose.ui.graphics.
 
 @Composable
 private fun AdminNotice(message: String, isError: Boolean, onDismiss: (() -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().background(if (isError) Color(0xFF241317) else Color(0xFF151327), RoundedCornerShape(10.dp)).padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().background(if (isError) Color(0xFF241317) else RykoBrand.SurfaceRaised, RoundedCornerShape(10.dp)).padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(message, color = if (isError) AdminDanger else AdminAccent, fontSize = 12.sp, lineHeight = 15.sp, modifier = Modifier.weight(1f))
         if (onDismiss != null) TextButton(onClick = onDismiss) { Text("×", color = AdminMuted) }
     }
