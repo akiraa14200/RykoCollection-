@@ -1,6 +1,6 @@
 package com.rykocollection.app.ui
 
-import com.rykocollection.app.data.AniListRequestGate
+import com.rykocollection.app.data.AniListHttpClient
 import com.rykocollection.app.ui.theme.RykoBrand
 
 import android.content.Context
@@ -36,21 +36,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
-import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.engine.android.Android
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.request.header
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
-import io.ktor.http.ContentType
-import io.ktor.http.contentType
-import io.ktor.serialization.kotlinx.json.json
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -174,32 +162,15 @@ private data class AccountActivity(
     val media: AccountFavoriteMedia? = null
 )
 
-private suspend fun fetchAccountDashboard(token: String): AccountViewer = withContext(Dispatchers.IO) {
-    val client = HttpClient(Android) {
-        install(ContentNegotiation) {
-            json(Json { ignoreUnknownKeys = true; isLenient = true })
-        }
-    }
-
+private suspend fun fetchAccountDashboard(token: String): AccountViewer {
     suspend fun request(query: String): AccountGraphEnvelope {
-        AniListRequestGate.awaitTurn()
-        val httpResponse = client.post("https://graphql.anilist.co") {
-            contentType(ContentType.Application.Json)
-            header("Authorization", "Bearer $token")
-            setBody(AccountGraphRequest(query))
-        }
-        AniListRequestGate.check(httpResponse)
-        return httpResponse.body()
+        val response = AniListHttpClient.postGraphQL(query, token = token)
+        return response.body()
     }
-
     val profileQuery = """
         query {
           Viewer {
-            id
-            name
-            siteUrl
-            avatar { large medium }
-            bannerImage
+            id name siteUrl avatar { large medium } bannerImage
             statistics {
               anime { count episodesWatched minutesWatched meanScore statuses { status count } }
               manga { count chaptersRead meanScore statuses { status count } }
@@ -212,41 +183,27 @@ private suspend fun fetchAccountDashboard(token: String): AccountViewer = withCo
           }
         }
     """.trimIndent()
-
-    try {
-        val profileResponse = request(profileQuery)
-        profileResponse.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
-        val profile = profileResponse.data?.Viewer
-            ?: throw IllegalStateException("AniList did not return your profile.")
-
-        // AniList exposes activities on the top-level Page query, not on User.
-        // Keep profile loading independent so an activity-feed issue cannot hide the account.
-        val activityQuery = """
-            query {
-              Page(page: 1, perPage: 30) {
-                activities(userId: ${profile.id}, sort: ID_DESC) {
-                  ... on ListActivity {
-                    id
-                    status
-                    progress
-                    createdAt
-                    media { id title { userPreferred } coverImage { large } }
-                  }
-                }
+    val profileResponse = request(profileQuery)
+    profileResponse.errors.firstOrNull()?.let { throw IllegalStateException(it.message) }
+    val profile = profileResponse.data?.Viewer
+        ?: throw IllegalStateException("AniList did not return your profile.")
+    val activityQuery = """
+        query {
+          Page(page: 1, perPage: 30) {
+            activities(userId: ${profile.id}, sort: ID_DESC) {
+              ... on ListActivity {
+                id status progress createdAt
+                media { id title { userPreferred } coverImage { large } }
               }
             }
-        """.trimIndent()
-
-        val activities = runCatching {
-            val activityResponse = request(activityQuery)
-            if (activityResponse.errors.isNotEmpty()) emptyList()
-            else activityResponse.data?.Page?.activities.orEmpty()
-        }.getOrDefault(emptyList())
-
-        profile.copy(activities = activities)
-    } finally {
-        client.close()
-    }
+          }
+        }
+    """.trimIndent()
+    val activities = runCatching {
+        val response = request(activityQuery)
+        if (response.errors.isNotEmpty()) emptyList() else response.data?.Page?.activities.orEmpty()
+    }.getOrDefault(emptyList())
+    return profile.copy(activities = activities)
 }
 
 @Composable
@@ -257,10 +214,8 @@ fun AniListAccountDashboard(isActive: Boolean = true, onEntry: (Int, Boolean) ->
     var viewer by remember { mutableStateOf<AccountViewer?>(null) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var refresh by remember { mutableIntStateOf(0) }
     var syncing by remember { mutableStateOf(false) }
     var syncMessage by remember { mutableStateOf<String?>(null) }
-    var importMessage by remember { mutableStateOf<String?>(null) }
     var pendingConflicts by remember { mutableStateOf<List<AniListSyncConflictEntity>>(emptyList()) }
     val scope = rememberCoroutineScope()
     var showSettings by remember { mutableStateOf(false) }
@@ -280,36 +235,21 @@ fun AniListAccountDashboard(isActive: Boolean = true, onEntry: (Int, Boolean) ->
     DisposableEffect(lifecycleOwner, isActive) {
         val observer = if (isActive) LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                token = AniListAuthStore.token(context)
-                refresh++
+                val latestToken = AniListAuthStore.token(context)
+                if (latestToken != token) token = latestToken
             }
         } else null
         observer?.let(lifecycleOwner.lifecycle::addObserver)
         onDispose { observer?.let(lifecycleOwner.lifecycle::removeObserver) }
     }
 
-    LaunchedEffect(token, refresh) {
+    LaunchedEffect(token) {
         viewer = null
         error = null
         val activeToken = token ?: return@LaunchedEffect
         loading = true
         try {
             viewer = fetchAccountDashboard(activeToken)
-            // Import the signed-in user's AniList My List into the app Library.
-            // Keep profile loading independent, but never hide an import failure:
-            // a connected profile does not mean the user's list reached Room.
-            try {
-                val imported = AniListSyncRepository(context).importMyList()
-                LibraryStore.awaitPendingWrites()
-                importMessage = if (imported > 0) {
-                    "AniList Library import complete · $imported entries added or updated."
-                } else {
-                    "AniList list checked · no new entries needed importing."
-                }
-            } catch (importError: Throwable) {
-                if (importError is kotlinx.coroutines.CancellationException) throw importError
-                importMessage = "AniList list import failed · ${importError.message ?: "Unknown error"}"
-            }
             pendingConflicts = runCatching { AniListSyncRepository(context).pendingConflicts() }.getOrDefault(emptyList())
         } catch (t: Throwable) {
             error = t.message ?: "Couldn't load your AniList dashboard."
@@ -391,7 +331,6 @@ fun AniListAccountDashboard(isActive: Boolean = true, onEntry: (Int, Boolean) ->
                             if (result.conflicts > 0) syncMessage += " · ${result.conflicts} newer remote entries kept"
                             if (result.failedDeletions > 0) syncMessage += " · ${result.failedDeletions} deletions queued for retry"
                             pendingConflicts = AniListSyncRepository(context).pendingConflicts()
-                            refresh++
                         } catch (t: Throwable) {
                             syncMessage = t.message ?: "AniList sync failed. Please try again."
                         } finally {
@@ -401,9 +340,6 @@ fun AniListAccountDashboard(isActive: Boolean = true, onEntry: (Int, Boolean) ->
                 },
                 refreshing = loading || syncing
             )
-        }
-        if (importMessage != null) item {
-            Text(importMessage.orEmpty(), color = if (importMessage!!.contains("failed", true)) Color(0xFFFFA6AE) else AccountSubtle, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 4.dp))
         }
         if (syncMessage != null) item {
             Text(syncMessage.orEmpty(), color = AccountSubtle, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 4.dp))
