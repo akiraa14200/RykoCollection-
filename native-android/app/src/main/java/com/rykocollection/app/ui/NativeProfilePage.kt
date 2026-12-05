@@ -137,7 +137,7 @@ internal fun NativeProfilePage(
         } else if (profile != null) {
             val current = profile!!
             Column(
-                Modifier.fillMaxWidth().rykoGlass(24.dp, Color(0xC51B1925), 0.42f).padding(20.dp),
+                Modifier.fillMaxWidth().rykoGlass(24.dp, RykoBrand.Surface, 0.42f).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
@@ -206,7 +206,7 @@ internal fun NativeProfilePage(
             }
 
             Column(
-                Modifier.fillMaxWidth().rykoGlass(18.dp, Color(0xB51B1A22), 0.34f).padding(16.dp),
+                Modifier.fillMaxWidth().rykoGlass(18.dp, RykoBrand.Surface, 0.34f).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 Text("Your Ryko activity", color = RykoBrand.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -282,7 +282,7 @@ internal fun NativeProfilePage(
 @Composable
 private fun ProfileStatCard(label: String, value: Int, modifier: Modifier = Modifier) {
     Column(
-        modifier.rykoGlass(15.dp, Color(0xB51B1A22), 0.30f).padding(vertical = 14.dp, horizontal = 8.dp),
+        modifier.rykoGlass(15.dp, RykoBrand.Surface, 0.30f).padding(vertical = 14.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
@@ -329,7 +329,7 @@ private fun ProfileEditCard(
             value = avatarUrl, onValueChange = onAvatarUrlChange,
             modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Avatar image URL") }
         )
-        HorizontalDivider(color = Color(0xFF34313D))
+        HorizontalDivider(color = RykoBrand.Border)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Public profile", color = RykoBrand.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
