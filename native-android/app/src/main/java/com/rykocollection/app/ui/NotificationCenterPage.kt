@@ -72,7 +72,7 @@ fun NotificationCenterPage(onOpenAnime: (Int) -> Unit) {
     val unreadCount = records.count { !it.isRead }
 
     Column(
-        Modifier.fillMaxSize().background(RykoBrand.Background).padding(horizontal = 18.dp, vertical = 20.dp),
+        Modifier.fillMaxSize().background(RykoBrand.BackgroundBrush).padding(horizontal = 18.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
