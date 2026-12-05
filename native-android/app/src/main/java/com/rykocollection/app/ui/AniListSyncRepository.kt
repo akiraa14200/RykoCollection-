@@ -247,7 +247,7 @@ class AniListSyncRepository(private val context: Context) {
             }
             return importedOrUpdated
         } finally {
-            client.close()
+            kotlin.Unit
         }
     }
 
@@ -454,7 +454,7 @@ class AniListSyncRepository(private val context: Context) {
             conflicts = conflictDao.pending().size
             return AniListSyncResult(imported, uploaded, conflicts, failedDeletions)
         } finally {
-            client.close()
+            kotlin.Unit
         }
     }
 
