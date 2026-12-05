@@ -27,10 +27,10 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.Instant
 
-private val ProfileAccent = RykoBrand.Primary
-private val ProfileBackground = RykoBrand.Background
-private val ProfileSurface = RykoBrand.Surface
-private val ProfileMuted = RykoBrand.TextSecondary
+private val ProfileAccent get() = RykoBrand.Primary
+private val ProfileBackground get() = RykoBrand.Background
+private val ProfileSurface get() = RykoBrand.Surface
+private val ProfileMuted get() = RykoBrand.TextSecondary
 
 @Serializable
 private data class RykoProfileRecord(
