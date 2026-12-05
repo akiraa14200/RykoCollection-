@@ -1456,7 +1456,7 @@ private fun HomeContinueCard(entry: LibraryEntry, onClick: () -> Unit) {
     Column(Modifier.width(116.dp).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box {
             AsyncImage(model = entry.cover.takeIf { it.isNotBlank() }, contentDescription = entry.title,
-                modifier = Modifier.fillMaxWidth().height(148.dp).clip(RoundedCornerShape(13.dp)).background(RykoBrand.Card),
+                modifier = Modifier.fillMaxWidth().height(148.dp).clip(RoundedCornerShape(13.dp)).background(RykoBrand.Card).border(1.dp, RykoBrand.Border, RoundedCornerShape(13.dp)),
                 contentScale = ContentScale.Crop)
             Text(if (entry.total > 0) "${entry.progress}/${entry.total}" else "${entry.progress}",
                 Modifier.align(Alignment.BottomEnd).padding(6.dp).clip(RoundedCornerShape(6.dp))
