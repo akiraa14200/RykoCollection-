@@ -249,6 +249,7 @@ object LibraryStore {
                 if (previous == null || previous.progress != entry.progress) add("progress")
                 if (previous == null || previous.status != entry.status) add("status")
                 if (previous == null || previous.score != entry.score) add("score")
+                if (previous == null || previous.advancedScores != entry.advancedScores) add("advancedScores")
                 if (previous == null || previous.notes != entry.notes) add("notes")
                 if (previous == null || previous.customLists != entry.customLists) add("customLists")
                 if (previous == null || previous.progressVolumes != entry.progressVolumes) add("progressVolumes")
