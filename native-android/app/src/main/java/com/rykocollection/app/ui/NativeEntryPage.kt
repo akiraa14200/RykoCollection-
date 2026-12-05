@@ -250,7 +250,9 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                                     page++
                                     hasMore=next.size>=18
                                 }
-                            } catch(_:Throwable) { } finally { api.close(); loadingMore=false }
+                            } catch (failure: Throwable) {
+                                if (failure is kotlinx.coroutines.CancellationException) throw failure
+                            } finally { api.close(); loadingMore=false }
                         }
                     },modifier=Modifier.fillMaxWidth(),enabled=!loadingMore,colors=ButtonDefaults.buttonColors(containerColor=ESurface,contentColor=EAccent)){
                         if(loadingMore) CircularProgressIndicator(Modifier.size(16.dp),strokeWidth=2.dp) else Text("Load more characters")
@@ -356,6 +358,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                                     opinionMessage = "Saved on this device only."
                                     showOpinionDialog = false
                                 } catch (t: Throwable) {
+                                    if (t is kotlinx.coroutines.CancellationException) throw t
                                     opinionMessage = t.message ?: "Your opinion could not be saved. Please try again."
                                 } finally { savingOpinion = false }
                             }
@@ -730,6 +733,7 @@ private fun EntryEpisodeChapterSection(media: AniListDetail, mangaMode: Boolean)
                     }
                 } else null
             } catch (t: Throwable) {
+                if (t is kotlinx.coroutines.CancellationException) throw t
                 message = if (rows.isNotEmpty()) {
                     "Showing saved metadata. The latest refresh failed; try again when your connection is stable."
                 } else {
