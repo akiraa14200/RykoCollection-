@@ -391,7 +391,7 @@ fun NativeRykoTube(isActive: Boolean = true) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(RykoBrand.Background)) {
+    Box(Modifier.fillMaxSize().background(RykoBrand.BackgroundBrush)) {
         if (selected != null) {
             TubePlayer(selected!!, rankRelatedVideos(selected!!, filtered, context), filtered.filter { it.short }) { selected = null }
         } else {
@@ -651,7 +651,7 @@ private fun TubeVideoCard(video: TubeVideo, onImpression: (() -> Unit)? = null, 
     val isShortCard = video.short
     Column(
         (if (isShortCard) Modifier.width(170.dp) else Modifier.fillMaxWidth())
-            .then(if (isShortCard) Modifier.clip(RoundedCornerShape(18.dp)).background(RykoBrand.Background) else Modifier)
+            .then(if (isShortCard) Modifier.clip(RoundedCornerShape(18.dp)).background(RykoBrand.BackgroundBrush) else Modifier)
     ) {
         Box(
             Modifier.fillMaxWidth()
