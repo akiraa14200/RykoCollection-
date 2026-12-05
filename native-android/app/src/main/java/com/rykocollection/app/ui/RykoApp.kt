@@ -875,7 +875,7 @@ private fun NativeHome(
                     item(key = "section_${category}_empty", contentType = "home-empty-state") {
                         Text("No titles are available in this category.",
                             color = Color(0xFF9DAAB5), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 18.dp).fillMaxWidth()
-                                .background(Color(0xFF172027), RoundedCornerShape(16.dp)).padding(16.dp))
+                                .background(RykoBrand.Card, RoundedCornerShape(16.dp)).padding(16.dp))
                     }
                 }
             }
@@ -1003,7 +1003,7 @@ private fun NativeHome(
                     item(key = "section_${category}_empty", contentType = "home-empty-state") {
                         Text("No titles are available in this category.",
                             color = Color(0xFF9DAAB5), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 18.dp).fillMaxWidth()
-                                .background(Color(0xFF172027), RoundedCornerShape(16.dp)).padding(16.dp))
+                                .background(RykoBrand.Card, RoundedCornerShape(16.dp)).padding(16.dp))
                     }
                 }
             }
@@ -1128,7 +1128,7 @@ private fun AiringScheduleSection(
                 else "Live episode schedules currently use AniList. Switch the catalogue provider to AniList to view this calendar.",
                 color = Color(0xFF9DAAB5), fontSize = 12.sp,
                 modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp)).background(Color(0xFF121A20)).padding(14.dp)
+                    .clip(RoundedCornerShape(14.dp)).background(RykoBrand.Card).padding(14.dp)
             )
             return@Column
         }
@@ -1142,7 +1142,7 @@ private fun AiringScheduleSection(
                 val count = schedule.count { Instant.ofEpochSecond(it.airingAt).atZone(zone).toLocalDate() == date }
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(13.dp))
-                        .background(if (selected) RykoBrand.Primary else Color(0xFF172027))
+                        .background(if (selected) RykoBrand.Primary else RykoBrand.Card)
                         .clickable { selectedDate = date }
                         .padding(vertical = 9.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -1203,7 +1203,7 @@ private fun AiringScheduleSection(
                     colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
                         selectedContainerColor = RykoBrand.Primary,
                         selectedLabelColor = Color(0xFF0B1518),
-                        containerColor = Color(0xFF172027),
+                        containerColor = RykoBrand.Card,
                         labelColor = Color(0xFFD9E2E6)
                     )
                 )
@@ -1228,7 +1228,7 @@ private fun AiringScheduleSection(
             }
             Text(message, color = Color(0xFF9DAAB5), fontSize = 12.sp,
                 modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp)).background(Color(0xFF121A20)).padding(16.dp))
+                    .clip(RoundedCornerShape(14.dp)).background(RykoBrand.Card).padding(16.dp))
         } else {
             androidx.compose.animation.AnimatedContent(
                 targetState = selectedDate to filter,
@@ -1324,14 +1324,14 @@ private fun HomeAiringCard(
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp)
             .clip(cardShape)
-            .background(Color(0xFF151C25))
+            .background(RykoBrand.Card)
             .border(1.dp, Color(0xFF293342), cardShape)
             .clickable(onClick = onOpen)
             .padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.width(72.dp).height(96.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF222D3A))) {
+        Box(Modifier.width(72.dp).height(96.dp).clip(RoundedCornerShape(12.dp)).background(RykoBrand.Card)) {
             AsyncImage(
                 model = airing.media.coverImage?.imageUrl,
                 contentDescription = airing.media.title.display,
@@ -1437,7 +1437,7 @@ private fun HomeQuickAction(label: String, icon: androidx.compose.ui.graphics.ve
     Card(
         modifier = Modifier.width(104.dp).height(72.dp).clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF172027))
+        colors = CardDefaults.cardColors(containerColor = RykoBrand.Card)
     ) {
         Column(
             Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 9.dp),
@@ -1445,7 +1445,7 @@ private fun HomeQuickAction(label: String, icon: androidx.compose.ui.graphics.ve
             horizontalAlignment = Alignment.Start
         ) {
             Icon(icon, contentDescription = null, tint = RykoBrand.Primary, modifier = Modifier.size(20.dp))
-            Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
@@ -1456,14 +1456,14 @@ private fun HomeContinueCard(entry: LibraryEntry, onClick: () -> Unit) {
     Column(Modifier.width(116.dp).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box {
             AsyncImage(model = entry.cover.takeIf { it.isNotBlank() }, contentDescription = entry.title,
-                modifier = Modifier.fillMaxWidth().height(148.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF202832)),
+                modifier = Modifier.fillMaxWidth().height(148.dp).clip(RoundedCornerShape(13.dp)).background(RykoBrand.Card),
                 contentScale = ContentScale.Crop)
             Text(if (entry.total > 0) "${entry.progress}/${entry.total}" else "${entry.progress}",
                 Modifier.align(Alignment.BottomEnd).padding(6.dp).clip(RoundedCornerShape(6.dp))
                     .background(Color(0xD9000000)).padding(horizontal = 6.dp, vertical = 3.dp),
                 color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
-        Text(entry.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+        Text(entry.title, color = RykoBrand.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
         Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)).background(Color(0xFF343E46))) {
             Box(Modifier.fillMaxWidth(fraction).height(3.dp).clip(RoundedCornerShape(50)).background(RykoBrand.Primary))
@@ -1477,7 +1477,7 @@ private fun HomeContinueCard(entry: LibraryEntry, onClick: () -> Unit) {
 private fun HomeRankingRow(rank: Int, media: AniListMedia, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF121A20)).clickable(onClick = onClick).padding(9.dp),
+            .background(RykoBrand.Card).clickable(onClick = onClick).padding(9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(11.dp)
     ) {
@@ -1504,7 +1504,7 @@ private fun HomePortraitCard(media: AniListMedia, modifier: Modifier = Modifier,
     val cardShape = RoundedCornerShape(16.dp)
     Column(
         modifier.clip(cardShape)
-            .background(Color(0xFF101820))
+            .background(RykoBrand.Card)
             .border(1.dp, Color.White.copy(alpha = 0.07f), cardShape)
             .clickable(onClick = onClick)
             .padding(7.dp),
@@ -1513,7 +1513,7 @@ private fun HomePortraitCard(media: AniListMedia, modifier: Modifier = Modifier,
         Box(
             Modifier.fillMaxWidth().aspectRatio(3f / 4f)
                 .clip(RoundedCornerShape(11.dp))
-                .background(Color(0xFF24313A)),
+                .background(RykoBrand.Card),
             contentAlignment = Alignment.Center
         ) {
             if (!imageUrl.isNullOrBlank()) {
@@ -1545,7 +1545,7 @@ private fun HomePortraitCard(media: AniListMedia, modifier: Modifier = Modifier,
             ) {
                 Text(
                     media.format?.replace("_", " ") ?: "TITLE",
-                    color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                    color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
@@ -1565,8 +1565,8 @@ private fun HomePortraitCard(media: AniListMedia, modifier: Modifier = Modifier,
         ) {
             Text(
                 media.title.display,
-                color = Color.White, fontSize = 12.sp, lineHeight = 14.sp,
-                fontWeight = FontWeight.Bold, maxLines = 2, minLines = 2,
+                color = RykoBrand.TextPrimary, fontSize = 13.sp, lineHeight = 17.sp,
+                fontWeight = FontWeight.SemiBold, maxLines = 2, minLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
@@ -1689,7 +1689,7 @@ private fun HomeInitialSkeleton(progress: State<Float>) {
 private fun HomeSkeletonCard(progress: State<Float>) {
     Column(
         Modifier.width(142.dp).height(244.dp).clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF101820)).padding(7.dp),
+            .background(RykoBrand.Card).padding(7.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         HomeSkeletonBlock(
