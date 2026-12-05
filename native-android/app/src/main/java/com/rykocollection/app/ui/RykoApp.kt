@@ -317,22 +317,22 @@ fun RykoApp(initialMediaId: Int? = null, onNotificationHandled: () -> Unit = {})
                 Row(
                         modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
                             .statusBarsPadding().padding(horizontal = 12.dp, vertical = 7.dp)
-                            .rykoGlass(22.dp, Color(0xF01A1A1D), 0.42f)
+                            .rykoGlass(22.dp, RykoBrand.Surface, 0.42f)
                             .zIndex(30f)
                             .padding(horizontal = 8.dp, vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (selectedEntry != null) {
                             IconButton(onClick = { selectedEntry = null }) {
-                                Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
+                                Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = RykoBrand.TextPrimary)
                             }
                         }
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                             if (tab == MainTab.LIBRARY && selectedEntry == null && extraPage == null) {
-                                Text("Library", color = Color(0xFFF7F7FB), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                Text("Library", color = RykoBrand.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             } else {
                                 Box(Modifier.size(29.dp).clip(RoundedCornerShape(9.dp)).background(RykoBrand.Primary), contentAlignment = Alignment.Center) {
-                                    Text("リ", color = Color(0xFF171426), fontWeight = FontWeight.Black, fontSize = 18.sp)
+                                    Text("リ", color = RykoBrand.OnPrimary, fontWeight = FontWeight.Black, fontSize = 18.sp)
                                 }
                                 Spacer(Modifier.width(9.dp))
                                 Text("RYKOCOLLECTION", color = Color(0xFFF7F7FB), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.7.sp)
@@ -348,7 +348,7 @@ fun RykoApp(initialMediaId: Int? = null, onNotificationHandled: () -> Unit = {})
                         }
                         Box {
                             IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.Menu, contentDescription = "Ryko menu", tint = Color.White) }
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, modifier = Modifier.rykoGlass(22.dp, Color(0xDD17171B), 0.46f, 30.dp), shape = RoundedCornerShape(22.dp), containerColor = Color.Transparent, tonalElevation = 0.dp, shadowElevation = 0.dp) {
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, modifier = Modifier.rykoGlass(22.dp, RykoBrand.SurfaceRaised, 0.46f, 30.dp), shape = RoundedCornerShape(22.dp), containerColor = Color.Transparent, tonalElevation = 0.dp, shadowElevation = 0.dp) {
                                 DropdownMenuItem(text = { Text(if (mangaMode) "Switch to Anime" else "Switch to Manga") }, onClick = { mangaMode = !mangaMode; menuOpen = false; selectedEntry = null })
                                 DropdownMenuItem(text = { Text("Ryko Top Trending") }, onClick = { extraPage = ExtraPage.TRENDING; selectedEntry = null; menuOpen = false })
                                 DropdownMenuItem(text = { Text("Newsroom") }, onClick = { extraPage = ExtraPage.NEWS; selectedEntry = null; menuOpen = false })
@@ -451,7 +451,7 @@ private fun RykoBottomNavigation(
             }
             val selected = selectedTab == item
             val indicatorColor by animateColorAsState(
-                targetValue = if (selected) Color(0x32FFFFFF) else Color.Transparent,
+                targetValue = if (selected) RykoBrand.Primary.copy(alpha = 0.16f) else Color.Transparent,
                 animationSpec = tween(190, easing = FastOutSlowInEasing),
                 label = "tabIndicatorColor"
             )
