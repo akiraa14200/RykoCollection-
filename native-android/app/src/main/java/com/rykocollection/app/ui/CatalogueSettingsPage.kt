@@ -463,7 +463,7 @@ private fun SettingsAction(
         Modifier.fillMaxWidth()
             .background(RykoBrand.SurfaceRaised.copy(alpha = if (enabled) 0.72f else 0.35f), RoundedCornerShape(14.dp))
             .border(1.dp, RykoBrand.Border, RoundedCornerShape(14.dp))
-            .clickable(enabled = enabled, onClick = onClick)
+            .then(if (enabled) Modifier.rykoPressable(onClick) else Modifier)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(11.dp)
