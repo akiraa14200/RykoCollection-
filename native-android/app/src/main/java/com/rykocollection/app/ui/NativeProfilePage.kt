@@ -166,7 +166,7 @@ internal fun NativeProfilePage(
                     Text(current.bio, color = Color(0xFFE0DDE8), fontSize = 12.sp, lineHeight = 18.sp)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(if (current.isPublic) "Public profile" else "Private profile", color = ProfileAccent, fontSize = 11.sp)
+                    Text(if (current.isPublic) "Public profile" else "Private profile", color = ProfileAccent, fontSize = 12.sp)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
@@ -213,7 +213,7 @@ internal fun NativeProfilePage(
                 Text(
                     "Your ratings, reviews and saved titles will appear here. Profile visibility controls what other readers can see.",
                     color = ProfileMuted,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     lineHeight = 17.sp
                 )
             }
@@ -268,12 +268,12 @@ internal fun NativeProfilePage(
             }
         }
 
-        error?.let { Text(it, color = Color(0xFFFFA6AE), fontSize = 11.sp, lineHeight = 16.sp) }
-        notice?.let { Text(it, color = ProfileAccent, fontSize = 11.sp) }
+        error?.let { Text(it, color = Color(0xFFFFA6AE), fontSize = 12.sp, lineHeight = 16.sp) }
+        notice?.let { Text(it, color = ProfileAccent, fontSize = 12.sp) }
         Text(
             "Your email and sign-in details are never displayed on your public profile.",
             color = ProfileMuted,
-            fontSize = 10.sp,
+            fontSize = 12.sp,
             lineHeight = 15.sp
         )
     }
@@ -287,7 +287,7 @@ private fun ProfileStatCard(label: String, value: Int, modifier: Modifier = Modi
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Text(value.toString(), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-        Text(label, color = ProfileMuted, fontSize = 10.sp)
+        Text(label, color = ProfileMuted, fontSize = 12.sp)
     }
 }
 
@@ -337,7 +337,7 @@ private fun ProfileEditCard(
                     if (isPublic) "Other readers can see your profile and activity."
                     else "Only you can see your profile and activity.",
                     color = ProfileMuted,
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     lineHeight = 14.sp
                 )
             }
