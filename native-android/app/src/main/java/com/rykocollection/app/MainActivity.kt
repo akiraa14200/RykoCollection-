@@ -70,6 +70,8 @@ class MainActivity : ComponentActivity() {
             } else {
                 runCatching {
                     com.rykocollection.app.ui.AniListSyncScheduler.schedule(applicationContext)
+                    // Flush any durable offline edits; the worker makes no API calls when the queue is empty.
+                    com.rykocollection.app.ui.AniListSyncScheduler.syncSoon(applicationContext)
                     if (isAniListCallback && aniListCallbackError == null &&
                         !AniListAuthStore.token(this@MainActivity).isNullOrBlank()
                     ) {
