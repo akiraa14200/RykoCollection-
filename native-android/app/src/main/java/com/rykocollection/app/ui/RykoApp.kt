@@ -729,7 +729,7 @@ private fun NativeHome(
                                 Row(Modifier.align(Alignment.TopStart).padding(13.dp).clip(RoundedCornerShape(30.dp)).background(Color(0xD9142025))
                                     .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(30.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFC5F36A)))
+                                    Box(Modifier.size(6.dp).clip(CircleShape).background(RykoBrand.Primary))
                                     Spacer(Modifier.width(6.dp))
                                     Text("RYKO SPOTLIGHT", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
                                 }
@@ -750,7 +750,7 @@ private fun NativeHome(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                         repeat(slides.size) { index ->
                             Box(Modifier.padding(horizontal = 3.dp).size(if (pagerState.currentPage == index) 20.dp else 6.dp, 6.dp)
-                                .clip(RoundedCornerShape(50)).background(if (pagerState.currentPage == index) Color(0xFFC5F36A) else Color(0xFF48545D)))
+                                .clip(RoundedCornerShape(50)).background(if (pagerState.currentPage == index) Color(0xFFC5F36A) else RykoBrand.Border))
                         }
                     }
                 }
@@ -1150,7 +1150,7 @@ private fun AiringScheduleSection(
                 ) {
                     Text(
                         if (date == today) "TODAY" else date.dayOfWeek.name.take(3),
-                        color = if (selected) Color(0xFF0B1518) else Color(0xFF9DAAB5),
+                        color = if (selected) RykoBrand.OnPrimary else Color(0xFF9DAAB5),
                         fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1
                     )
                     Text(
@@ -1353,8 +1353,8 @@ private fun HomeAiringCard(
                 fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis
             )
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.clip(RoundedCornerShape(7.dp)).background(Color(0xFF2B2545)).padding(horizontal = 6.dp, vertical = 4.dp)) {
-                    Text("EP ${airing.episode}", color = Color(0xFFC7BCFF), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                Box(Modifier.clip(RoundedCornerShape(7.dp)).background(RykoBrand.Primary.copy(alpha = 0.18f)).padding(horizontal = 6.dp, vertical = 4.dp)) {
+                    Text("EP ${airing.episode}", color = RykoBrand.Primary, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                 }
                 Box(Modifier.clip(RoundedCornerShape(7.dp)).background(if (timeUntil <= 0) Color(0xFF29313A) else Color(0xFF26351F)).padding(horizontal = 6.dp, vertical = 4.dp)) {
                     Text(status, color = if (timeUntil <= 0) Color(0xFFB3BEC8) else Color(0xFFD5F89A), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -1371,14 +1371,14 @@ private fun HomeAiringCard(
         Column(Modifier.width(94.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Box(
                 Modifier.fillMaxWidth().height(41.dp).clip(RoundedCornerShape(11.dp))
-                    .background(if (followed) Color(0xFF332B54) else RykoBrand.Primary)
-                    .border(1.dp, if (followed) Color(0xFF9B8BEF) else RykoBrand.Primary, RoundedCornerShape(11.dp))
+                    .background(if (followed) RykoBrand.Primary.copy(alpha = 0.18f) else RykoBrand.Primary)
+                    .border(1.dp, if (followed) RykoBrand.Primary else RykoBrand.Primary, RoundedCornerShape(11.dp))
                     .clickable(onClick = onFollow),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     if (followed) "✓ FOLLOWING" else "+ FOLLOW",
-                    color = if (followed) Color(0xFFD8D0FF) else Color(0xFF171322),
+                    color = if (followed) RykoBrand.Primary else RykoBrand.OnPrimary,
                     fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.1.sp, maxLines = 1
                 )
             }
@@ -1435,7 +1435,7 @@ private fun HomeAiringCard(
 @Composable
 private fun HomeQuickAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     Card(
-        modifier = Modifier.width(104.dp).height(72.dp).clickable(onClick = onClick),
+        modifier = Modifier.width(104.dp).height(72.dp).border(1.dp, RykoBrand.Border, RoundedCornerShape(16.dp)).clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = RykoBrand.Card)
     ) {
@@ -1477,7 +1477,7 @@ private fun HomeContinueCard(entry: LibraryEntry, onClick: () -> Unit) {
 private fun HomeRankingRow(rank: Int, media: AniListMedia, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(14.dp))
-            .background(RykoBrand.Card).clickable(onClick = onClick).padding(9.dp),
+            .background(RykoBrand.Card).border(1.dp, RykoBrand.Border, RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(11.dp)
     ) {
@@ -1505,7 +1505,7 @@ private fun HomePortraitCard(media: AniListMedia, modifier: Modifier = Modifier,
     Column(
         modifier.clip(cardShape)
             .background(RykoBrand.Card)
-            .border(1.dp, Color.White.copy(alpha = 0.07f), cardShape)
+            .border(1.dp, RykoBrand.Border, cardShape)
             .clickable(onClick = onClick)
             .padding(7.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -2081,6 +2081,6 @@ private fun NativePlaceholder(title: String, subtitle: String) {
         }
     }
 }
-private val Violet = RykoBrand.Primary
-private val Muted = Color(0xFF9999A5)
+private val Violet get() = RykoBrand.Primary
+private val Muted get() = RykoBrand.TextSecondary
 private val Surface = Color(0xFF111111)
