@@ -391,7 +391,7 @@ fun NativeRykoTube(isActive: Boolean = true) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(Modifier.fillMaxSize().background(RykoBrand.Background)) {
         if (selected != null) {
             TubePlayer(selected!!, rankRelatedVideos(selected!!, filtered, context), filtered.filter { it.short }) { selected = null }
         } else {
@@ -427,7 +427,7 @@ fun NativeRykoTube(isActive: Boolean = true) {
                                                             AsyncImage(media.coverImage?.imageUrl, media.title.display, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                                             if (!media.trailer?.id.isNullOrBlank() && media.trailer?.site.equals("youtube", true)) Icon(Icons.Default.PlayArrow, "Play trailer", Modifier.align(Alignment.Center).size(34.dp), tint = Color.White)
                                                         }
-                                                        Text(media.title.display, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, modifier = Modifier.padding(7.dp), overflow = TextOverflow.Ellipsis)
+                                                        Text(media.title.display, color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, modifier = Modifier.padding(7.dp), overflow = TextOverflow.Ellipsis)
                                                         Text(if (media.trailer?.id.isNullOrBlank()) "No trailer" else "Watch trailer", color = RykoBrand.Primary, fontSize = 12.sp, modifier = Modifier.padding(start = 7.dp, bottom = 7.dp))
                                                     }
                                                 }
@@ -519,7 +519,7 @@ fun NativeRykoTube(isActive: Boolean = true) {
                                             while (regularIndex < regular.size) {
                                                 val batch = regular.drop(regularIndex).take(10)
                                                 item(key = "regular-heading-$regularIndex") {
-                                                    Text(if (regularIndex == 0) "Recommended videos" else "More videos", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                                    Text(if (regularIndex == 0) "Recommended videos" else "More videos", color = RykoBrand.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                                 }
                                                 items(batch, key = { it.id }) { video -> TubeVideoCard(video, onImpression = { markTubeImpression(context, video.id) }, isActive = isActive) { selected = video } }
                                                 regularIndex += batch.size
@@ -592,7 +592,7 @@ fun NativeRykoTube(isActive: Boolean = true) {
                                 }
                             }
                             Spacer(Modifier.width(8.dp))
-                            Text("RykoTube", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                            Text("RykoTube", color = RykoBrand.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                         }
                         OutlinedTextField(
                             value = search, onValueChange = { search = it },
@@ -604,7 +604,7 @@ fun NativeRykoTube(isActive: Boolean = true) {
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                                focusedTextColor = RykoBrand.TextPrimary, unfocusedTextColor = RykoBrand.TextPrimary,
                                 focusedBorderColor = RykoBrand.Primary, unfocusedBorderColor = Color.Transparent,
                                 focusedPlaceholderColor = Color.Gray, unfocusedPlaceholderColor = Color.Gray,
                                 cursorColor = RykoBrand.Primary
@@ -704,7 +704,7 @@ private fun TubeVideoCard(video: TubeVideo, onImpression: (() -> Unit)? = null, 
                 Modifier.weight(1f).padding(start = 11.dp, end = 5.dp).clickable(onClick = onClick),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text(video.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 21.sp)
+                Text(video.title, color = RykoBrand.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 21.sp)
                 val channelMeta = listOfNotNull(
                     video.creator.ifBlank { null },
                     video.platform.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() }
@@ -891,7 +891,7 @@ fun NativeLibraryVideos(
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             Icon(Icons.Default.BookmarkBorder, null, tint = RykoBrand.Primary, modifier = Modifier.size(38.dp))
-            Text("No saved videos yet", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text("No saved videos yet", color = RykoBrand.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Text(error ?: "Save videos or Shorts from RykoTube and they will appear here.", color = RykoBrand.TextSecondary, fontSize = 12.sp)
         }
     } else {
@@ -902,7 +902,7 @@ fun NativeLibraryVideos(
         ) {
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Saved videos", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Saved videos", color = RykoBrand.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text("${visibleVideos.size} shown · ${videos.size} saved", color = RykoBrand.TextSecondary, fontSize = 12.sp)
                 }
             }
