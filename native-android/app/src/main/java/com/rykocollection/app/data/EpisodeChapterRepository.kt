@@ -175,7 +175,7 @@ class EpisodeChapterRepository(context: Context) {
             )
         }.sortedWith(compareBy<EpisodeChapterItem> { it.number.toDoubleOrNull() ?: Double.MAX_VALUE }.thenBy { it.number })
         val total = root.int("episodeCount")?.takeIf { it > 0 } ?: episodes.size
-        return EpisodeChapterPage(items, total, false, "Episode metadata").also { save(key, it) }
+        return EpisodeChapterPage(items, total, false, "ani.zip").also { save(key, it) }
     }
 
     suspend fun mangaChapters(
