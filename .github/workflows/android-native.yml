@@ -47,7 +47,7 @@ jobs:
           for attempt in 1 2 3; do
             echo "Android build attempt ${attempt}/3"
             set +e
-            gradle -p native-android :app:assembleDebug --no-daemon --stacktrace --info 2>&1 | tee "build-attempt-${attempt}.log"
+            gradle -p native-android :app:testDebugUnitTest :app:assembleDebug --no-daemon --stacktrace --info 2>&1 | tee "build-attempt-${attempt}.log"
             status=${PIPESTATUS[0]}
             set -e
             if [ "${status}" -eq 0 ]; then
