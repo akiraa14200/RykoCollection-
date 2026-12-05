@@ -3,6 +3,7 @@ package com.rykocollection.app.ui
 import com.rykocollection.app.ui.theme.RykoBrand
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -468,7 +469,7 @@ private fun LibraryContinuePoster(entry: LibraryEntry, onOpen: () -> Unit, onPro
     Column(Modifier.width(116.dp).clickable { onOpen() }, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Box {
             AsyncImage(entry.cover.takeIf(String::isNotBlank), entry.title,
-                Modifier.fillMaxWidth().height(148.dp).clip(RoundedCornerShape(13.dp)).background(RykoBrand.Card),
+                Modifier.fillMaxWidth().height(148.dp).clip(RoundedCornerShape(13.dp)).background(RykoBrand.Card).border(1.dp, RykoBrand.Border, RoundedCornerShape(13.dp)),
                 contentScale = ContentScale.Crop)
             Text(if (entry.total > 0) "${entry.progress}/${entry.total}" else "${entry.progress}",
                 Modifier.align(Alignment.BottomEnd).padding(6.dp).clip(RoundedCornerShape(6.dp))
@@ -491,7 +492,7 @@ private fun LibraryGridCard(entry: LibraryEntry, onOpen: () -> Unit, onProgress:
     Column(Modifier.fillMaxWidth().clickable { onOpen() }, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Box {
             AsyncImage(entry.cover.takeIf(String::isNotBlank), entry.title,
-                Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(RoundedCornerShape(13.dp)).background(RykoBrand.SurfaceRaised),
+                Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(RoundedCornerShape(13.dp)).background(RykoBrand.Card).border(1.dp, RykoBrand.Border, RoundedCornerShape(13.dp)),
                 contentScale = ContentScale.Crop)
             Text(entry.status.uppercase(), Modifier.align(Alignment.TopStart).padding(5.dp)
                 .clip(RoundedCornerShape(6.dp)).background(Color(0xD9000000))
@@ -576,7 +577,7 @@ private fun LibraryContinueCard(entry: LibraryEntry, onOpen: () -> Unit, onProgr
         AsyncImage(
             entry.cover.takeIf(String::isNotBlank),
             entry.title,
-            Modifier.width(42.dp).height(57.dp).clip(RoundedCornerShape(10.dp)).background(RykoBrand.SurfaceRaised),
+            Modifier.width(42.dp).height(57.dp).clip(RoundedCornerShape(10.dp)).background(RykoBrand.Card).border(1.dp, RykoBrand.Border, RoundedCornerShape(10.dp)),
             contentScale = ContentScale.Crop
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -624,7 +625,7 @@ private fun LibraryEntryRow(
         horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.CenterVertically
     ) {
         AsyncImage(entry.cover.takeIf(String::isNotBlank), entry.title,
-            Modifier.width(64.dp).height(88.dp).clip(RoundedCornerShape(11.dp)).background(RykoBrand.SurfaceRaised),
+            Modifier.width(64.dp).height(88.dp).clip(RoundedCornerShape(11.dp)).background(RykoBrand.Card).border(1.dp, RykoBrand.Border, RoundedCornerShape(11.dp)),
             contentScale = ContentScale.Crop)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(entry.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
