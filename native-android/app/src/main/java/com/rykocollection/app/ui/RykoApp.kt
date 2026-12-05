@@ -226,9 +226,9 @@ fun RykoApp(initialMediaId: Int? = null, onNotificationHandled: () -> Unit = {})
         modifier = Modifier,
         contentWindowInsets = WindowInsets(0),
         topBar = {},
-        containerColor = Color.Black
+        containerColor = RykoBrand.Background
     ) { inner ->
-        Box(Modifier.padding(inner).fillMaxSize().background(Color.Black)) {
+        Box(Modifier.padding(inner).fillMaxSize().background(RykoBrand.Background)) {
 
 
             // Keep visited tabs composed while hidden so their data and scroll state survive tab changes.
