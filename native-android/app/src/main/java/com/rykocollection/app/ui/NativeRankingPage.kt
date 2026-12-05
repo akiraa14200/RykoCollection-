@@ -26,8 +26,8 @@ import coil.compose.AsyncImage
 import com.rykocollection.app.data.TenraiRankingRepository
 import com.rykocollection.app.data.AniListRankMedia
 
-private val RankAccent = RykoBrand.Primary
-private val RankMuted = RykoBrand.TextSecondary
+private val RankAccent get() = RykoBrand.Primary
+private val RankMuted get() = RykoBrand.TextSecondary
 
 @Composable
 fun NativeRankingPage() {
