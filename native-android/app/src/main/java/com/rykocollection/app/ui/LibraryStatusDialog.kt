@@ -35,7 +35,7 @@ fun LibraryStatusDialog(
 ) {
     var score by remember(title) { mutableFloatStateOf(selectedScore?.toFloat() ?: 0f) }
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().rykoGlass(24.dp, Color(0xF01A1A20), 0.48f).padding(17.dp),
+        Column(Modifier.fillMaxWidth().rykoGlass(24.dp, RykoBrand.Surface, 0.48f).padding(17.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2)
             Text(subtitle, color = RykoBrand.TextSecondary, fontSize = 11.sp)
