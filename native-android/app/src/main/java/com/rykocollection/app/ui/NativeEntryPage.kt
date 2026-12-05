@@ -146,7 +146,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
     val item=media
     if(item==null) {
         Column(Modifier.fillMaxSize().background(EBg).padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
-            Text("Entry unavailable",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
+            Text("Entry unavailable",color=RykoBrand.TextPrimary,fontSize=22.sp,fontWeight=FontWeight.Bold)
             Text(error ?: "No entry data was returned.",color=EMuted,modifier=Modifier.padding(top=8.dp))
         }
         return
@@ -218,7 +218,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
             1 -> LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(start=14.dp, top=14.dp, end=14.dp, bottom=144.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
                 item {
                     Row(verticalAlignment=Alignment.CenterVertically){
-                        Column(Modifier.weight(1f)){Text("Characters",color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold);Text("Character information from $providerName",color=EMuted,fontSize = 12.sp)}
+                        Column(Modifier.weight(1f)){Text("Characters",color=RykoBrand.TextPrimary,fontSize=20.sp,fontWeight=FontWeight.Bold);Text("Character information from $providerName",color=EMuted,fontSize = 12.sp)}
                         Text("${chars.size} loaded",color=EAccent,fontSize = 12.sp)
                     }
                 }
@@ -229,7 +229,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                             group.forEach { edge ->
                                 Column(Modifier.weight(1f).rykoGlass(13.dp).clickable{selected=edge}.padding(7.dp)){
                                     AsyncImage(edge.node.image?.large ?: edge.node.image?.medium,edge.node.name.full,Modifier.fillMaxWidth().height(126.dp).clip(RoundedCornerShape(9.dp)),contentScale=ContentScale.Crop)
-                                    Text(edge.node.name.full,color=Color.White,fontSize = 12.sp,fontWeight=FontWeight.SemiBold,maxLines=2,minLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(top=6.dp))
+                                    Text(edge.node.name.full,color=RykoBrand.TextPrimary,fontSize = 12.sp,fontWeight=FontWeight.SemiBold,maxLines=2,minLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(top=6.dp))
                                     Text(edge.role.lowercase().replaceFirstChar{it.uppercase()},color=EAccent,fontSize = 12.sp)
                                 }
                             }
@@ -545,9 +545,9 @@ private fun EntryHero(m:AniListDetail,manga:Boolean,providerName:String,saved:Bo
             AsyncImage(m.coverImage?.imageUrl,m.title.display,Modifier.width(105.dp).height(148.dp).clip(RoundedCornerShape(12.dp)),contentScale=ContentScale.Crop)
             Column(Modifier.weight(1f).padding(start=12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
                 Text("${m.format ?: if(manga) "MANGA" else "ANIME"} · ${m.seasonYear ?: m.startDate?.year ?: "YEAR N/A"}",color=EAccent,fontSize = 12.sp,fontWeight=FontWeight.Bold)
-                Text(m.title.display,color=Color.White,fontSize=25.sp,fontWeight=FontWeight.ExtraBold,maxLines=3,overflow=TextOverflow.Ellipsis,lineHeight=29.sp)
+                Text(m.title.display,color=RykoBrand.TextPrimary,fontSize=25.sp,fontWeight=FontWeight.ExtraBold,maxLines=3,overflow=TextOverflow.Ellipsis,lineHeight=29.sp)
                 m.title.native?.takeIf{it.isNotBlank() && it!=m.title.display}?.let{Text(it,color=EMuted,fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis)}
-                Text(listOfNotNull(m.averageScore?.let{"★ ${it/10.0}/10"},m.status?.replace('_',' '),m.popularity?.let{"Popularity $it"}).joinToString(" · "),color=Color.White,fontSize = 12.sp,fontWeight=FontWeight.Medium,maxLines=2)
+                Text(listOfNotNull(m.averageScore?.let{"★ ${it/10.0}/10"},m.status?.replace('_',' '),m.popularity?.let{"Popularity $it"}).joinToString(" · "),color=RykoBrand.TextPrimary,fontSize = 12.sp,fontWeight=FontWeight.Medium,maxLines=2)
                 Text(m.genres.take(3).joinToString(" • "),color=EMuted,fontSize = 12.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                 Row(verticalAlignment=Alignment.CenterVertically){
                     IconButton(onClick=onSave,modifier=Modifier.size(34.dp)){Icon(if(saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, if(saved) "In Library" else "Add to Library",tint=if(saved) EAccent else Color.White)}
@@ -652,14 +652,14 @@ private fun ColumnScope.EntryMetadata(m:AniListDetail,manga:Boolean,providerName
         if(staff.isNotEmpty()) item {
             Column(Modifier.fillMaxWidth().rykoGlass(12.dp).padding(12.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
                 Text("STAFF & CREATORS",color=EAccent,fontSize = 12.sp,fontWeight=FontWeight.Bold)
-                staff.take(15).forEach{Text("${it.node.name.full} · ${it.role}",color=Color.White,fontSize=12.sp)}
+                staff.take(15).forEach{Text("${it.node.name.full} · ${it.role}",color=RykoBrand.TextPrimary,fontSize=12.sp)}
             }
         }
         val titles=(listOfNotNull(m.title.english,m.title.romaji,m.title.native)+m.synonyms).filter{it.isNotBlank()}.distinct()
         if(titles.isNotEmpty()) item {
             Column(Modifier.fillMaxWidth().rykoGlass(12.dp).padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 Text("ALTERNATIVE TITLES",color=EAccent,fontSize = 12.sp,fontWeight=FontWeight.Bold)
-                titles.forEach{Text(it,color=Color.White,fontSize=12.sp)}
+                titles.forEach{Text(it,color=RykoBrand.TextPrimary,fontSize=12.sp)}
             }
         }
         val links=m.externalLinks.distinctBy{it.url}.filter{it.url.startsWith("https://")}
@@ -669,7 +669,7 @@ private fun ColumnScope.EntryMetadata(m:AniListDetail,manga:Boolean,providerName
                 val context=LocalContext.current
                 links.forEach{link->Row(Modifier.fillMaxWidth().clickable {
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(link.url))) }
-                }.padding(vertical=4.dp)){Text(link.site,color=Color.White,fontSize=12.sp)}}
+                }.padding(vertical=4.dp)){Text(link.site,color=RykoBrand.TextPrimary,fontSize=12.sp)}}
             }
         }
         item{Text("Metadata provided by $providerName. Missing fields are not estimated.",color=EMuted,fontSize = 12.sp)}
@@ -872,13 +872,13 @@ private fun CharacterDialog(edge:AniListCharacterEdge,onClose:()->Unit){
 
 @Composable private fun EMetric(label:String,value:String,modifier:Modifier=Modifier){
     Column(modifier.rykoGlass(12.dp).padding(9.dp)){
-        Text(label,color=EMuted,fontSize=8.sp,maxLines=1);Text(value,color=Color.White,fontSize=13.sp,fontWeight=FontWeight.Bold,maxLines=1)
+        Text(label,color=EMuted,fontSize=8.sp,maxLines=1);Text(value,color=RykoBrand.TextPrimary,fontSize=13.sp,fontWeight=FontWeight.Bold,maxLines=1)
     }
 }
 @Composable private fun EInfo(label:String,value:String?){
     Row(Modifier.fillMaxWidth().rykoGlass(10.dp).padding(11.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.Top){
         Text(label,color=EMuted,fontSize = 12.sp,modifier=Modifier.weight(.9f))
-        Text(value?.takeIf{it.isNotBlank()} ?: "—",color=Color.White,fontSize = 12.sp,modifier=Modifier.weight(1.1f),textAlign=androidx.compose.ui.text.style.TextAlign.End)
+        Text(value?.takeIf{it.isNotBlank()} ?: "—",color=RykoBrand.TextPrimary,fontSize = 12.sp,modifier=Modifier.weight(1.1f),textAlign=androidx.compose.ui.text.style.TextAlign.End)
     }
 }
 @Composable private fun EEmpty(text:String){Text(text,color=EMuted,fontSize=12.sp,modifier=Modifier.fillMaxWidth().rykoGlass(12.dp).padding(14.dp))}
