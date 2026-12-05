@@ -231,7 +231,7 @@ private fun FeaturedNewsCard(story: NewsStory, modifier: Modifier = Modifier.fil
             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(story.source.ifBlank { "Ryko News" }.uppercase(), color = NewsAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text(story.title, color = Color.White, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.ExtraBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                Text(formatNewsDate(story.time) + "  ·  Read story  ↗", color = Color(0xFFE1DFE8), fontSize = 12.sp)
+                Text(formatNewsDate(story.time) + "  ·  Read story  ↗", color = RykoBrand.TextSecondary, fontSize = 12.sp)
             }
         }
     }
