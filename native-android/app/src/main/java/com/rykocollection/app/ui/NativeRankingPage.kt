@@ -1,5 +1,7 @@
 package com.rykocollection.app.ui
 
+import com.rykocollection.app.ui.theme.RykoBrand
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -24,8 +26,8 @@ import coil.compose.AsyncImage
 import com.rykocollection.app.data.TenraiRankingRepository
 import com.rykocollection.app.data.AniListRankMedia
 
-private val RankAccent = Color(0xFFA99BFF)
-private val RankMuted = Color(0xFFAAA8B5)
+private val RankAccent = RykoBrand.Primary
+private val RankMuted = RykoBrand.TextSecondary
 
 @Composable
 fun NativeRankingPage() {
@@ -55,7 +57,7 @@ private fun TenraiRankingContent() {
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(Color(0xFF08080C)),
+        modifier = Modifier.fillMaxSize().background(RykoBrand.Background),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 140.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -199,7 +201,7 @@ private fun RankSpotlightCard(row: AniListRankMedia, rank: Int) {
 
 @Composable
 private fun RankRunnerUpCard(row: AniListRankMedia, rank: Int, modifier: Modifier = Modifier) {
-    Column(modifier.clip(RoundedCornerShape(17.dp)).background(Color(0xFF191820)).padding(9.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier.clip(RoundedCornerShape(17.dp)).background(RykoBrand.Surface).padding(9.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("#$rank · TOP THREE", color = RankAccent, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
         AsyncImage(model = row.coverImage?.url, contentDescription = row.title.display, modifier = Modifier.fillMaxWidth().height(118.dp).clip(RoundedCornerShape(11.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         Text(row.title.display, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
