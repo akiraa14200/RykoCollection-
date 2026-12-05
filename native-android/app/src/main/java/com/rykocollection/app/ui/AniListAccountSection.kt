@@ -186,9 +186,9 @@ fun AniListAccountSection(isActive: Boolean = true) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("ANILIST CONNECTION", color = AniAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("Connect your AniList profile", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("Connect your AniList profile", color = RykoBrand.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
-            Text("AniList", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+            Text("AniList", color = RykoBrand.TextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
         }
 
         when {
@@ -203,11 +203,11 @@ fun AniListAccountSection(isActive: Boolean = true) {
                         AsyncImage(model = avatar, contentDescription = "AniList avatar", modifier = Modifier.size(46.dp).clip(CircleShape))
                     } else {
                         Box(Modifier.size(46.dp).clip(CircleShape).background(RykoBrand.SurfaceRaised), contentAlignment = Alignment.Center) {
-                            Text(viewer?.name?.take(1).orEmpty(), color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(viewer?.name?.take(1).orEmpty(), color = RykoBrand.TextPrimary, fontWeight = FontWeight.Bold)
                         }
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(viewer?.name.orEmpty(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(viewer?.name.orEmpty(), color = RykoBrand.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Text("AniList account connected", color = Color(0xFF8DDBA4), fontSize = 10.sp)
                     }
                     TextButton(onClick = {
@@ -234,7 +234,7 @@ fun AniListAccountSection(isActive: Boolean = true) {
                         // registered developer application; do not send a token-exchange request.
                         val url = "https://anilist.co/api/v2/oauth/authorize?client_id=${Uri.encode(BuildConfig.ANILIST_CLIENT_ID)}&response_type=token"
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                    }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AniAccent, contentColor = Color(0xFF17151F))) {
+                    }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AniAccent, contentColor = RykoBrand.OnPrimary)) {
                         Text("Connect AniList", fontWeight = FontWeight.Bold)
                     }
                 }
