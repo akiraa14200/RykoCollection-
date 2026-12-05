@@ -741,7 +741,7 @@ private fun NativeHome(
                                         color = RykoBrand.Primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     Text(media.title.display, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 27.sp)
                                     Text(media.description?.replace(Regex("<[^>]*>"), "")?.replace("&mdash;", "—").orEmpty().ifBlank { "A standout story selected for your next watch or read." },
-                                        color = Color(0xFFE0E7EA), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp)
+                                        color = RykoBrand.TextPrimary, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp)
                                     Text("EXPLORE TITLE  →", color = RykoBrand.Primary, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
                                 }
                             }
@@ -874,7 +874,7 @@ private fun NativeHome(
                 } else {
                     item(key = "section_${category}_empty", contentType = "home-empty-state") {
                         Text("No titles are available in this category.",
-                            color = Color(0xFF9DAAB5), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 18.dp).fillMaxWidth()
+                            color = RykoBrand.TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 18.dp).fillMaxWidth()
                                 .background(RykoBrand.Card, RoundedCornerShape(16.dp)).padding(16.dp))
                     }
                 }
@@ -913,7 +913,7 @@ private fun NativeHome(
                 if (topTen.isEmpty()) {
                     Text(
                         if (secondaryLoading) "Loading AniList rankings…" else "Rankings are unavailable right now.",
-                        color = Color(0xFF9DAAB5), fontSize = 12.sp,
+                        color = RykoBrand.TextSecondary, fontSize = 12.sp,
                         modifier = Modifier.padding(horizontal = 18.dp)
                     )
                 } else {
@@ -1002,7 +1002,7 @@ private fun NativeHome(
                 } else {
                     item(key = "section_${category}_empty", contentType = "home-empty-state") {
                         Text("No titles are available in this category.",
-                            color = Color(0xFF9DAAB5), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 18.dp).fillMaxWidth()
+                            color = RykoBrand.TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 18.dp).fillMaxWidth()
                                 .background(RykoBrand.Card, RoundedCornerShape(16.dp)).padding(16.dp))
                     }
                 }
@@ -1110,7 +1110,7 @@ private fun AiringScheduleSection(
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("Weekly Releases", color = RykoBrand.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text("7-DAY ANIME AIRING SCHEDULE", color = Color(0xFF9DAAB5), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("7-DAY ANIME AIRING SCHEDULE", color = RykoBrand.TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             }
             if (selectedDate != today) {
                 TextButton(onClick = { selectedDate = today }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 4.dp)) {
@@ -1126,7 +1126,7 @@ private fun AiringScheduleSection(
             Text(
                 if (mangaMode) "AniList doesn't provide reliable chapter airing times. Manga updates remain available in the manga catalogue."
                 else "Live episode schedules currently use AniList. Switch the catalogue provider to AniList to view this calendar.",
-                color = Color(0xFF9DAAB5), fontSize = 12.sp,
+                color = RykoBrand.TextSecondary, fontSize = 12.sp,
                 modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp)).background(RykoBrand.Card).padding(14.dp)
             )
@@ -1150,7 +1150,7 @@ private fun AiringScheduleSection(
                 ) {
                     Text(
                         if (date == today) "TODAY" else date.dayOfWeek.name.take(3),
-                        color = if (selected) RykoBrand.OnPrimary else Color(0xFF9DAAB5),
+                        color = if (selected) RykoBrand.OnPrimary else RykoBrand.TextSecondary,
                         fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1
                     )
                     Text(
@@ -1181,7 +1181,7 @@ private fun AiringScheduleSection(
                     color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold
                 )
                 Text("${dayEpisodes.size} scheduled ${if (dayEpisodes.size == 1) "episode" else "episodes"}",
-                    color = Color(0xFF9DAAB5), fontSize = 12.sp)
+                    color = RykoBrand.TextSecondary, fontSize = 12.sp)
             }
             if (nextAiring != null) {
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1204,7 +1204,7 @@ private fun AiringScheduleSection(
                         selectedContainerColor = RykoBrand.Primary,
                         selectedLabelColor = Color(0xFF0B1518),
                         containerColor = RykoBrand.Card,
-                        labelColor = Color(0xFFD9E2E6)
+                        labelColor = RykoBrand.TextSecondary
                     )
                 )
             }
@@ -1214,7 +1214,7 @@ private fun AiringScheduleSection(
             Row(Modifier.fillMaxWidth().padding(22.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(modifier = Modifier.size(18.dp), color = RykoBrand.Primary, strokeWidth = 2.dp)
                 Spacer(Modifier.width(10.dp))
-                Text("Loading this week's airing schedule…", color = Color(0xFF9DAAB5), fontSize = 12.sp)
+                Text("Loading this week's airing schedule…", color = RykoBrand.TextSecondary, fontSize = 12.sp)
             }
         } else if (error != null && schedule.isEmpty()) {
             Text(error, color = Color(0xFFFFA1A1), fontSize = 12.sp,
@@ -1226,7 +1226,7 @@ private fun AiringScheduleSection(
                 filter == "Airing soon" -> "No episodes are scheduled in the next 24 hours for this day."
                 else -> "No episodes are scheduled for this day."
             }
-            Text(message, color = Color(0xFF9DAAB5), fontSize = 12.sp,
+            Text(message, color = RykoBrand.TextSecondary, fontSize = 12.sp,
                 modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp)).background(RykoBrand.Card).padding(16.dp))
         } else {
@@ -1254,9 +1254,9 @@ private fun AiringScheduleSection(
                                 ) {
                                     Text(period.uppercase(), color = RykoBrand.Primary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                                     Spacer(Modifier.width(7.dp))
-                                    Text("${itemsForPeriod.size} episodes", color = Color(0xFF9DAAB5), fontSize = 12.sp)
+                                    Text("${itemsForPeriod.size} episodes", color = RykoBrand.TextSecondary, fontSize = 12.sp)
                                     Spacer(Modifier.weight(1f))
-                                    Text(if (expanded) "−" else "+", color = Color(0xFF9DAAB5), fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                                    Text(if (expanded) "−" else "+", color = RykoBrand.TextSecondary, fontSize = 18.sp, fontWeight = FontWeight.Medium)
                                 }
                                 if (expanded) {
                                     displayedItems.forEach { airing ->
@@ -1364,7 +1364,7 @@ private fun HomeAiringCard(
                 Text("◷", color = RykoBrand.Primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text(localTime, color = Color(0xFFD5DCE5), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 if (timeUntil > 0) {
-                    Text("· ${countdownLabel(timeUntil)}", color = Color(0xFF9DAAB5), fontSize = 12.sp, maxLines = 1)
+                    Text("· ${countdownLabel(timeUntil)}", color = RykoBrand.TextSecondary, fontSize = 12.sp, maxLines = 1)
                 }
             }
         }
@@ -1469,7 +1469,7 @@ private fun HomeContinueCard(entry: LibraryEntry, onClick: () -> Unit) {
             Box(Modifier.fillMaxWidth(fraction).height(3.dp).clip(RoundedCornerShape(50)).background(RykoBrand.Primary))
         }
         Text(if (entry.type == "Manga") "Chapter ${entry.progress}" else "Episode ${entry.progress}",
-            color = Color(0xFF9DAAB5), fontSize = 12.sp)
+            color = RykoBrand.TextSecondary, fontSize = 12.sp)
     }
 }
 
@@ -1490,7 +1490,7 @@ private fun HomeRankingRow(rank: Int, media: AniListMedia, onClick: () -> Unit) 
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(media.title.display, color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(listOfNotNull(media.format?.replace("_", " "), media.seasonYear?.toString()).joinToString(" · ").ifBlank { "Anime / Manga" }, color = Color(0xFF9DAAB5), fontSize = 12.sp, maxLines = 1)
+            Text(listOfNotNull(media.format?.replace("_", " "), media.seasonYear?.toString()).joinToString(" · ").ifBlank { "Anime / Manga" }, color = RykoBrand.TextSecondary, fontSize = 12.sp, maxLines = 1)
         }
         Text("★ ${"%.1f".format((media.averageScore ?: 0) / 10.0)}", color = Color(0xFFFFD36B), fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
@@ -1536,7 +1536,7 @@ private fun HomePortraitCard(media: AniListMedia, modifier: Modifier = Modifier,
                 )
             }
             if (imageFailed) {
-                Text("NO COVER", color = Color(0xFF9DAAB5), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("NO COVER", color = RykoBrand.TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
             Box(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth()
@@ -1572,7 +1572,7 @@ private fun HomePortraitCard(media: AniListMedia, modifier: Modifier = Modifier,
             Text(
                 listOfNotNull(media.format?.replace("_", " "), media.seasonYear?.toString())
                     .joinToString(" · ").ifBlank { "Details unavailable" },
-                color = Color(0xFF9DAAB5), fontSize = 12.sp,
+                color = RykoBrand.TextSecondary, fontSize = 12.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }
@@ -1733,7 +1733,7 @@ private fun HomeInfoTile(
         Icon(icon, contentDescription = null, tint = RykoBrand.Primary, modifier = Modifier.size(19.dp))
         Text(eyebrow, color = RykoBrand.Primary, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
         Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(subtitle, color = Color(0xFF9DAAB5), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(subtitle, color = RykoBrand.TextSecondary, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -1908,7 +1908,7 @@ private fun BrowsePage(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
                         Column(Modifier.weight(1f).clickable { onEntry(media.id, catalogueProvider.label) }) {
                             Box(Modifier.fillMaxWidth().height(190.dp).rykoGlass(16.dp).clip(RoundedCornerShape(16.dp))) {
                                 AsyncImage(media.coverImage?.imageUrl, media.title.display, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                Text(media.format?.replace("_", " ") ?: "TITLE", Modifier.align(Alignment.TopStart).padding(7.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xE6101012)).padding(horizontal = 8.dp, vertical = 5.dp), color = Color(0xFFE0E0E0), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text(media.format?.replace("_", " ") ?: "TITLE", Modifier.align(Alignment.TopStart).padding(7.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xE6101012)).padding(horizontal = 8.dp, vertical = 5.dp), color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                 if (media.averageScore != null) Row(Modifier.align(Alignment.TopEnd).padding(7.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xE6101012)).padding(horizontal = 7.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Default.Star, null, tint = Color(0xFFFFD36B), modifier = Modifier.size(12.dp))
                                     Text(" ${media.averageScore / 10.0}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
