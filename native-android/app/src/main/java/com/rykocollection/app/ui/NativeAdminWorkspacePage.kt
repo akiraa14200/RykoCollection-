@@ -321,11 +321,11 @@ internal fun NativeAdminWorkspacePage(
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
                 Icon(Icons.Outlined.ArrowBack, null, tint = AdminAccent, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(7.dp)); Text("Account", color = Color.White, fontSize = 12.sp)
+                Spacer(Modifier.width(7.dp)); Text("Account", color = RykoBrand.TextPrimary, fontSize = 12.sp)
             }
             Spacer(Modifier.weight(1f))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("RYKO", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                Text("RYKO", color = RykoBrand.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
                 Text("ADMIN CONSOLE", color = AdminAccent, fontSize = 7.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
             }
             Spacer(Modifier.weight(1f))
@@ -341,7 +341,7 @@ internal fun NativeAdminWorkspacePage(
                     Box(Modifier.size(7.dp).background(AdminAccent, RoundedCornerShape(50)))
                     Text("RYKOCOLLECTION  /  CONTROL CENTER", color = AdminAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
                 }
-                Text("Your workspace.", color = Color.White, fontSize = 29.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.1).sp)
+                Text("Your workspace.", color = RykoBrand.TextPrimary, fontSize = 29.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.1).sp)
                 Text("Manage every part of your catalogue and community from one place.", color = AdminMuted, fontSize = 12.sp, lineHeight = 17.sp)
                 Row(Modifier.fillMaxWidth().padding(top = 5.dp).background(RykoBrand.Background, RoundedCornerShape(14.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(38.dp).background(RykoBrand.SurfaceRaised, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
@@ -350,7 +350,7 @@ internal fun NativeAdminWorkspacePage(
                     Spacer(Modifier.width(11.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("SIGNED IN · ADMINISTRATOR", color = AdminMuted, fontSize = 8.sp, letterSpacing = 1.sp)
-                        Text(email.ifBlank { "Administrator" }, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(email.ifBlank { "Administrator" }, color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                     Box(Modifier.background(RykoBrand.SurfaceRaised, RoundedCornerShape(30.dp)).padding(horizontal = 10.dp, vertical = 6.dp)) {
                         Text("VERIFIED", color = AdminAccent, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .5.sp)
@@ -359,7 +359,7 @@ internal fun NativeAdminWorkspacePage(
             }
             Column(Modifier.fillMaxWidth().background(AdminPanel, RoundedCornerShape(18.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("WORKSPACE", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                    Text("WORKSPACE", color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = { scope.launch { loadAll() } }, enabled = !loading, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
                         if (loading) CircularProgressIndicator(Modifier.size(12.dp), color = AdminAccent, strokeWidth = 2.dp)
@@ -481,7 +481,7 @@ internal fun NativeAdminWorkspacePage(
                                     }
                                 },
                                 enabled = !saving,
-                                colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = RykoBrand.Surface)
+                                colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = RykoBrand.OnPrimary)
                             ) { Text(if (saving) "Saving…" else if (editingTitleId == null) "Publish entry" else "Save changes", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                             if (editingTitleId != null) TextButton(onClick = { editingTitleId = null; titleName = ""; titleCover = ""; titleSynopsis = "" }) { Text("Cancel", color = AdminMuted) }
                         }
@@ -511,7 +511,7 @@ internal fun NativeAdminWorkspacePage(
                     }
                     aniSyncProgress?.let { Text("Sync checkpoint: " + it.toString(), color = AdminMuted, fontSize = 12.sp) }
                     if (aniSyncBusy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = AdminAccent)
-                    Text("Published entries · ${titles.size}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Published entries · ${titles.size}", color = RykoBrand.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     titles.filter { it.str("name").contains(search, true) }.take(150).forEach { item ->
                         AdminRecord(item.str("name"), "${item.str("media_type")} · ${item.str("status")} · ${item.str("release_year", "Year unknown")}") {
                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -559,7 +559,7 @@ internal fun NativeAdminWorkspacePage(
         }
                                 finally { saving = false }
                             }
-                        }, enabled = !saving, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = RykoBrand.Surface)) { Text("Add character", fontSize = 12.sp) }
+                        }, enabled = !saving, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = RykoBrand.OnPrimary)) { Text("Add character", fontSize = 12.sp) }
                     }
                     characters.filter { it.str("name").contains(characterSearch, true) }.forEach { item ->
                         AdminRecord(item.str("name"), "${titles.firstOrNull { t -> t.str("id") == item.str("title_id") }?.str("name") ?: "Unknown title"} · ${item.str("role")}") {
@@ -600,7 +600,7 @@ internal fun NativeAdminWorkspacePage(
         }
                                 finally { saving = false }
                             }
-                        }, enabled = !saving, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = RykoBrand.Surface)) { Text("Add to Shorts", fontSize = 12.sp) }
+                        }, enabled = !saving, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = RykoBrand.OnPrimary)) { Text("Add to Shorts", fontSize = 12.sp) }
                     }
                     AdminSectionHeading("CURATED YOUTUBE LIBRARY", "Trusted sources", "Collect channel and playlist uploads, then approve videos before publication.")
                     AdminPanelCard("Add discovery source") {
@@ -626,7 +626,7 @@ internal fun NativeAdminWorkspacePage(
         }
                                 finally { discoveryBusy = false }
                             }
-                        }, enabled = !discoveryBusy, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = RykoBrand.Surface)) { Text("Add source", fontSize = 12.sp) }
+                        }, enabled = !discoveryBusy, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = RykoBrand.OnPrimary)) { Text("Add source", fontSize = 12.sp) }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(onClick = { sourceType = "channel"; sourceKey = "@museindiachannel"; sourceLabel = "Muse India" }) { Text("Muse India", color = AdminAccent, fontSize = 12.sp) }
                             TextButton(onClick = { sourceType = "channel"; sourceKey = "@MuseAsia"; sourceLabel = "Muse Asia" }) { Text("Muse Asia", color = AdminAccent, fontSize = 12.sp) }
@@ -681,7 +681,7 @@ internal fun NativeAdminWorkspacePage(
         }
                                 finally { saving = false }
                             }
-                        }, enabled = !saving, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = RykoBrand.Surface)) { Text("Add related video", fontSize = 12.sp) }
+                        }, enabled = !saving, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = RykoBrand.OnPrimary)) { Text("Add related video", fontSize = 12.sp) }
                     }
                     videos.filter { it.str("video_title", it.str("video_url")).contains(videoSearch, true) }.forEach { item ->
                         AdminRecord(item.str("video_title", item.str("video_url")), "${item.str("platform")} · ${item.str("creator_name", "Creator not set")}") {
@@ -697,10 +697,10 @@ internal fun NativeAdminWorkspacePage(
                     if (pending.isEmpty() && entryPending.isEmpty()) AdminEmpty("No pending comments right now.")
                     pending.forEach { item ->
                         AdminPanelCard(item.str("kind", "Community post")) {
-                            Text(item.str("body", "[Image / GIF attachment]"), color = Color.White, fontSize = 12.sp, lineHeight = 18.sp)
+                            Text(item.str("body", "[Image / GIF attachment]"), color = RykoBrand.TextPrimary, fontSize = 12.sp, lineHeight = 18.sp)
                             Text(item.str("created_at"), color = AdminMuted, fontSize = 12.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { scope.launch { moderateComment(client, item.str("id"), "approved", { error = it }, { loadAll() }) } }, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = RykoBrand.Surface)) { Text("Approve", fontSize = 12.sp) }
+                                Button(onClick = { scope.launch { moderateComment(client, item.str("id"), "approved", { error = it }, { loadAll() }) } }, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = RykoBrand.OnPrimary)) { Text("Approve", fontSize = 12.sp) }
                                 OutlinedButton(onClick = { scope.launch { moderateComment(client, item.str("id"), "rejected", { error = it }, { loadAll() }) } }) { Text("Reject", color = AdminDanger, fontSize = 12.sp) }
                             }
                         }
@@ -709,14 +709,14 @@ internal fun NativeAdminWorkspacePage(
                         AdminSectionHeading("ANIME & MANGA", "Entry comments (" + entryPending.size + ")", "Review comments attached to AniList entries.")
                         entryPending.forEach { item ->
                             AdminPanelCard("AniList entry #" + item.str("anilist_id")) {
-                                Text(item.str("body"), color = Color.White, fontSize = 12.sp, lineHeight = 18.sp)
+                                Text(item.str("body"), color = RykoBrand.TextPrimary, fontSize = 12.sp, lineHeight = 18.sp)
                                 if (item.str("spoiler") == "true") Text("Marked as spoiler", color = AdminAccent, fontSize = 12.sp)
                                 Text(item.str("created_at"), color = AdminMuted, fontSize = 12.sp)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(onClick = { scope.launch { runCatching {
                                         client.postgrest["anime_entry_comments"].update(buildJsonObject { put("moderation_status", "approved"); put("moderation_reason", JsonNull) }) { filter { eq("id", item.str("id")) } }
                                         loadAll(); notice = "Entry comment approved."
-                                    }.onFailure { error = it.message } } }, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = RykoBrand.Surface)) { Text("Approve", fontSize = 12.sp) }
+                                    }.onFailure { error = it.message } } }, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = RykoBrand.OnPrimary)) { Text("Approve", fontSize = 12.sp) }
                                     OutlinedButton(onClick = { scope.launch { runCatching {
                                         client.postgrest["anime_entry_comments"].update(buildJsonObject { put("moderation_status", "rejected"); put("moderation_reason", "Did not meet Community Guidelines") }) { filter { eq("id", item.str("id")) } }
                                         loadAll(); notice = "Entry comment rejected."
@@ -778,7 +778,7 @@ internal fun NativeAdminWorkspacePage(
         }
                                 finally { saving = false }
                             }
-                        }, enabled = !saving, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = RykoBrand.Surface)) { Text("Save live website links", fontSize = 12.sp) }
+                        }, enabled = !saving, colors = ButtonDefaults.buttonColors(containerColor = AdminAccent, contentColor = RykoBrand.OnPrimary)) { Text("Save live website links", fontSize = 12.sp) }
                     }
                 }
                 "storage" -> {
@@ -812,7 +812,7 @@ private suspend fun moderateComment(client: SupabaseClient, id: String, status: 
 private fun AdminSectionHeading(kicker: String, title: String, description: String) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp, bottom = 2.dp)) {
         Text(kicker, color = AdminAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp)
+        Text(title, color = RykoBrand.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp)
         Text(description, color = AdminMuted, fontSize = 12.sp, lineHeight = 16.sp)
     }
 }
@@ -821,14 +821,14 @@ private fun AdminSectionHeading(kicker: String, title: String, description: Stri
 private fun AdminStat(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier.background(AdminCard, RoundedCornerShape(16.dp)).padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, color = AdminMuted, fontSize = 12.sp, lineHeight = 14.sp)
-        Text(value, color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.7).sp)
+        Text(value, color = RykoBrand.TextPrimary, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.7).sp)
     }
 }
 
 @Composable
 private fun AdminPanelCard(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().background(AdminPanel, RoundedCornerShape(18.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(title, color = RykoBrand.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         content()
     }
 }
@@ -860,7 +860,7 @@ private fun AdminSelectPairs(label: String, value: String, options: List<Pair<St
         Text(label, color = AdminMuted, fontSize = 12.sp)
         Box {
             OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp), border = androidx.compose.foundation.BorderStroke(1.dp, AdminLine)) {
-                Text(options.firstOrNull { it.first == value }?.second ?: value.ifBlank { "Select" }, color = Color.White, fontSize = 12.sp, maxLines = 1)
+                Text(options.firstOrNull { it.first == value }?.second ?: value.ifBlank { "Select" }, color = RykoBrand.TextPrimary, fontSize = 12.sp, maxLines = 1)
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 options.forEach { option -> DropdownMenuItem(text = { Text(option.second) }, onClick = { onSelect(option.first); expanded = false }) }
@@ -873,7 +873,7 @@ private fun AdminSelectPairs(label: String, value: String, options: List<Pair<St
 private fun AdminRecord(title: String, subtitle: String, actions: @Composable RowScope.() -> Unit) {
     Row(Modifier.fillMaxWidth().background(AdminCard, RoundedCornerShape(11.dp)).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+            Text(title, color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
             Text(subtitle, color = AdminMuted, fontSize = 12.sp, maxLines = 2)
         }
         Row(content = actions)
