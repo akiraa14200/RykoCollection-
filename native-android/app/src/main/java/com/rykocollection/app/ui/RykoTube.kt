@@ -651,7 +651,7 @@ private fun TubeVideoCard(video: TubeVideo, onImpression: (() -> Unit)? = null, 
     val isShortCard = video.short
     Column(
         (if (isShortCard) Modifier.width(170.dp) else Modifier.fillMaxWidth())
-            .then(if (isShortCard) Modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFF101012)) else Modifier)
+            .then(if (isShortCard) Modifier.clip(RoundedCornerShape(18.dp)).background(RykoBrand.Background) else Modifier)
     ) {
         Box(
             Modifier.fillMaxWidth()
@@ -667,7 +667,7 @@ private fun TubeVideoCard(video: TubeVideo, onImpression: (() -> Unit)? = null, 
                     contentScale = ContentScale.Crop
                 )
             } else {
-                Box(Modifier.fillMaxSize().background(Color(0xFF252529)))
+                Box(Modifier.fillMaxSize().background(RykoBrand.SurfaceRaised))
             }
             Box(Modifier.align(Alignment.Center).size(54.dp).clip(RoundedCornerShape(50)).background(Color(0x55000000)), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.PlayArrow, "Play video", Modifier.size(38.dp), tint = Color.White)
@@ -694,7 +694,7 @@ private fun TubeVideoCard(video: TubeVideo, onImpression: (() -> Unit)? = null, 
                 )
             } else {
                 Box(
-                    Modifier.size(if (isShortCard) 44.dp else 48.dp).clip(RoundedCornerShape(50)).background(Color(0xFF3A3A3D)),
+                    Modifier.size(if (isShortCard) 44.dp else 48.dp).clip(RoundedCornerShape(50)).background(RykoBrand.SurfaceRaised),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(video.creator.firstOrNull()?.uppercase() ?: "R", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
