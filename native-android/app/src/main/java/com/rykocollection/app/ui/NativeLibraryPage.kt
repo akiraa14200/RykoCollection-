@@ -208,7 +208,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                     }
                 }
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF191A22)).padding(horizontal = 12.dp, vertical = 2.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(RykoBrand.Surface).padding(horizontal = 12.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(Icons.Default.Search, null, tint = LibraryMuted, modifier = Modifier.size(19.dp))
@@ -230,13 +230,13 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                     }
                 }
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF171820)).padding(4.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(RykoBrand.Surface).padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     types.forEachIndexed { index, label ->
                         Box(
                             Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
-                                .background(if (selectedType == index) Color(0xFF34313F) else Color.Transparent)
+                                .background(if (selectedType == index) RykoBrand.Border else Color.Transparent)
                                 .clickable {
                                     selectedType = index
                                     selectedStatus = "All"
@@ -256,8 +256,8 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                             onClick = { selectedStatus = status },
                             label = { Text("$status  ${if (status == "All") allEntries.size else counts[status] ?: 0}", fontSize = 12.sp) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Color(0xFF34313F), selectedLabelColor = Color.White,
-                                containerColor = Color(0xFF171820), labelColor = LibraryMuted
+                                selectedContainerColor = RykoBrand.Border, selectedLabelColor = Color.White,
+                                containerColor = RykoBrand.Surface, labelColor = LibraryMuted
                             )
                         )
                     }
@@ -268,7 +268,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                             Icon(Icons.Default.Favorite, null, modifier = Modifier.size(12.dp))
                             Spacer(Modifier.width(4.dp)); Text("Favourites", fontSize = 12.sp)
                         } },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF34313F), selectedLabelColor = Color.White)
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = RykoBrand.Border, selectedLabelColor = Color.White)
                     )
                 }
             }
@@ -367,7 +367,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Box(Modifier.size(74.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF1B1B25)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(74.dp).clip(RoundedCornerShape(24.dp)).background(RykoBrand.Surface), contentAlignment = Alignment.Center) {
                             Icon(Icons.Default.BookmarkBorder, null, tint = LibraryAccent, modifier = Modifier.size(34.dp))
                         }
                         Spacer(Modifier.height(15.dp))
@@ -430,7 +430,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
     if (showFilters) {
         ModalBottomSheet(
             onDismissRequest = { showFilters = false },
-            containerColor = Color(0xFF171820),
+            containerColor = RykoBrand.Surface,
             contentColor = Color.White
         ) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
@@ -453,7 +453,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                     Switch(checked = favouritesOnly, onCheckedChange = { favouritesOnly = it })
                 }
                 Button(onClick = { showFilters = false }, modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = LibraryAccent, contentColor = Color(0xFF11111A))) {
+                    colors = ButtonDefaults.buttonColors(containerColor = LibraryAccent, contentColor = RykoBrand.Background)) {
                     Text("Show ${filtered.size} titles")
                 }
             }
@@ -468,7 +468,7 @@ private fun LibraryContinuePoster(entry: LibraryEntry, onOpen: () -> Unit, onPro
     Column(Modifier.width(116.dp).clickable { onOpen() }, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Box {
             AsyncImage(entry.cover.takeIf(String::isNotBlank), entry.title,
-                Modifier.fillMaxWidth().height(148.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF24242C)),
+                Modifier.fillMaxWidth().height(148.dp).clip(RoundedCornerShape(13.dp)).background(RykoBrand.SurfaceRaised),
                 contentScale = ContentScale.Crop)
             Text(if (entry.total > 0) "${entry.progress}/${entry.total}" else "${entry.progress}",
                 Modifier.align(Alignment.BottomEnd).padding(6.dp).clip(RoundedCornerShape(6.dp))
@@ -491,7 +491,7 @@ private fun LibraryGridCard(entry: LibraryEntry, onOpen: () -> Unit, onProgress:
     Column(Modifier.fillMaxWidth().clickable { onOpen() }, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Box {
             AsyncImage(entry.cover.takeIf(String::isNotBlank), entry.title,
-                Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(RoundedCornerShape(13.dp)).background(Color(0xFF24242C)),
+                Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(RoundedCornerShape(13.dp)).background(RykoBrand.SurfaceRaised),
                 contentScale = ContentScale.Crop)
             Text(entry.status.uppercase(), Modifier.align(Alignment.TopStart).padding(5.dp)
                 .clip(RoundedCornerShape(6.dp)).background(Color(0xD9000000))
@@ -576,7 +576,7 @@ private fun LibraryContinueCard(entry: LibraryEntry, onOpen: () -> Unit, onProgr
         AsyncImage(
             entry.cover.takeIf(String::isNotBlank),
             entry.title,
-            Modifier.width(42.dp).height(57.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF29292F)),
+            Modifier.width(42.dp).height(57.dp).clip(RoundedCornerShape(10.dp)).background(RykoBrand.SurfaceRaised),
             contentScale = ContentScale.Crop
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -624,7 +624,7 @@ private fun LibraryEntryRow(
         horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.CenterVertically
     ) {
         AsyncImage(entry.cover.takeIf(String::isNotBlank), entry.title,
-            Modifier.width(64.dp).height(88.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFF29292F)),
+            Modifier.width(64.dp).height(88.dp).clip(RoundedCornerShape(11.dp)).background(RykoBrand.SurfaceRaised),
             contentScale = ContentScale.Crop)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(entry.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
