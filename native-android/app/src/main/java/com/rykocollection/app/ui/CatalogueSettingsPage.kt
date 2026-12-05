@@ -9,6 +9,9 @@ import android.provider.Settings as AndroidSettings
 import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -60,6 +63,23 @@ import kotlinx.coroutines.launch
 
 private val SettingsAccent get() = RykoBrand.Primary
 private val SettingsMuted get() = RykoBrand.TextSecondary
+
+private fun appearanceAccentPreview(value: String): Color = when (value) {
+    "Emerald" -> Color(0xFF00D69B)
+    "Pink" -> Color(0xFFFF6FAE)
+    "Red" -> Color(0xFFFF5A5F)
+    "Orange" -> Color(0xFFFF9B42)
+    "Purple" -> Color(0xFFAD82FF)
+    else -> Color(0xFF00D9F5)
+}
+
+private fun appearanceThemePreview(value: String): Color = when (value) {
+    "Pure Black" -> Color(0xFF000000)
+    "White" -> Color(0xFFF5F7F8)
+    "Fade Orange" -> Color(0xFF9B5B2D)
+    "Fade Green" -> Color(0xFF3B8057)
+    else -> Color(0xFF0B0F12)
+}
 
 private enum class SettingsLegalPage(val title: String) {
     ABOUT("About RykoCollection"),
@@ -151,7 +171,8 @@ fun CatalogueSettingsPage(
                         FilterChip(
                             selected = RykoAppearance.accentName == value,
                             onClick = { RykoAppearance.setAccent(context, value) },
-                            label = { Text(value, fontSize = 11.sp) }
+                            label = { Text(value, fontSize = 11.sp) },
+                            leadingIcon = { Box(Modifier.size(10.dp).clip(CircleShape).background(appearanceAccentPreview(value))) }
                         )
                     }
                 }
@@ -163,7 +184,8 @@ fun CatalogueSettingsPage(
                         FilterChip(
                             selected = RykoAppearance.themeName == value,
                             onClick = { RykoAppearance.setTheme(context, value) },
-                            label = { Text(value, fontSize = 11.sp) }
+                            label = { Text(value, fontSize = 11.sp) },
+                            leadingIcon = { Box(Modifier.size(10.dp).clip(CircleShape).background(appearanceThemePreview(value))) }
                         )
                     }
                 }
