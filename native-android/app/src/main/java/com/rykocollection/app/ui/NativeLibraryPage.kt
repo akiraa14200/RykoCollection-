@@ -198,13 +198,13 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("YOUR SPACE", color = LibraryAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                        Text("YOUR SPACE", color = LibraryAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
                         Text("My Library", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
                         Text("Your anime and manga, all in one place.", color = LibraryMuted, fontSize = 12.sp)
                     }
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text("${allEntries.size}", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("TITLES", color = LibraryMuted, fontSize = 9.sp, letterSpacing = 1.sp)
+                        Text("TITLES", color = LibraryMuted, fontSize = 12.sp, letterSpacing = 1.sp)
                     }
                 }
                 Row(
@@ -254,7 +254,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                         FilterChip(
                             selected = selectedStatus == status,
                             onClick = { selectedStatus = status },
-                            label = { Text("$status  ${if (status == "All") allEntries.size else counts[status] ?: 0}", fontSize = 11.sp) },
+                            label = { Text("$status  ${if (status == "All") allEntries.size else counts[status] ?: 0}", fontSize = 12.sp) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = Color(0xFF34313F), selectedLabelColor = Color.White,
                                 containerColor = Color(0xFF171820), labelColor = LibraryMuted
@@ -266,7 +266,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                         onClick = { favouritesOnly = !favouritesOnly },
                         label = { Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Favorite, null, modifier = Modifier.size(12.dp))
-                            Spacer(Modifier.width(4.dp)); Text("Favourites", fontSize = 11.sp)
+                            Spacer(Modifier.width(4.dp)); Text("Favourites", fontSize = 12.sp)
                         } },
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF34313F), selectedLabelColor = Color.White)
                     )
@@ -279,11 +279,11 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp)) {
                     aniListImportNotice?.let { notice ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(notice, color = if (notice.contains("failed", true)) Color(0xFFFFA6AE) else LibraryMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                            Text(notice, color = if (notice.contains("failed", true)) Color(0xFFFFA6AE) else LibraryMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
                             undoProgressEntry?.let { previous ->
                                 TextButton(onClick = { persistEntry(previous); undoProgressEntry = null; aniListImportNotice = "Progress change undone" },
                                     contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)) {
-                                    Text("Undo", color = LibraryAccent, fontSize = 10.sp)
+                                    Text("Undo", color = LibraryAccent, fontSize = 12.sp)
                                 }
                             }
                         }
@@ -294,10 +294,10 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                                 if (AniListAuthStore.token(context).isNullOrBlank()) "Offline · $pendingOutboxCount changes waiting"
                                 else "$pendingOutboxCount changes waiting for AniList",
                                 color = if (pendingOutboxCount > 0) Color(0xFFFFC36B) else LibraryMuted,
-                                fontSize = 10.sp, modifier = Modifier.weight(1f)
+                                fontSize = 12.sp, modifier = Modifier.weight(1f)
                             )
                             if (!AniListAuthStore.token(context).isNullOrBlank() && pendingOutboxCount > 0) {
-                                TextButton(onClick = { AniListSyncScheduler.syncSoon(context) }) { Text("Sync now", color = LibraryAccent, fontSize = 10.sp) }
+                                TextButton(onClick = { AniListSyncScheduler.syncSoon(context) }) { Text("Sync now", color = LibraryAccent, fontSize = 12.sp) }
                             }
                         }
                     }
@@ -320,9 +320,9 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                             Column(Modifier.weight(1f)) {
                                 Text(if (mediaType == "Manga") "CONTINUE READING" else "CONTINUE WATCHING",
                                     color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                Text("Pick up where you left off", color = LibraryMuted, fontSize = 10.sp)
+                                Text("Pick up where you left off", color = LibraryMuted, fontSize = 12.sp)
                             }
-                            Text("${continueEntries.size} ACTIVE", color = LibraryAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text("${continueEntries.size} ACTIVE", color = LibraryAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             items(continueEntries, key = { "continue-${it.type}-${it.providerId}" }) { entry ->
@@ -340,7 +340,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text("${filtered.size} TITLES", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
-                        Text(sortMode, color = LibraryMuted, fontSize = 10.sp)
+                        Text(sortMode, color = LibraryMuted, fontSize = 12.sp)
                     }
                     IconButton(onClick = { viewMode = if (viewMode == "Grid") "List" else "Grid" }) {
                         Icon(if (viewMode == "Grid") Icons.Default.ViewList else Icons.Default.GridView,
@@ -439,14 +439,14 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                     Text("Filter library", fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     TextButton(onClick = { favouritesOnly = false; selectedGenre = "All genres"; minimumScore = 0f }) { Text("Reset", color = LibraryAccent) }
                 }
-                Text("GENRE", color = LibraryMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("GENRE", color = LibraryMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     genres.forEach { genre ->
                         FilterChip(selected = selectedGenre == genre, onClick = { selectedGenre = genre },
-                            label = { Text(genre, fontSize = 11.sp) })
+                            label = { Text(genre, fontSize = 12.sp) })
                     }
                 }
-                Text("MINIMUM SCORE · ${minimumScore.toInt()}/100", color = LibraryMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("MINIMUM SCORE · ${minimumScore.toInt()}/100", color = LibraryMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Slider(value = minimumScore, onValueChange = { minimumScore = it }, valueRange = 0f..100f)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Favourites only", modifier = Modifier.weight(1f))
@@ -473,14 +473,14 @@ private fun LibraryContinuePoster(entry: LibraryEntry, onOpen: () -> Unit, onPro
             Text(if (entry.total > 0) "${entry.progress}/${entry.total}" else "${entry.progress}",
                 Modifier.align(Alignment.BottomEnd).padding(6.dp).clip(RoundedCornerShape(6.dp))
                     .background(Color(0xD9000000)).padding(horizontal = 6.dp, vertical = 3.dp),
-                color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
-        Text(entry.title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+        Text(entry.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 2, overflow = TextOverflow.Ellipsis, minLines = 2)
         LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)),
             color = LibraryAccent, trackColor = Color(0xFF34343A))
         TextButton(onClick = onProgress, contentPadding = PaddingValues(0.dp), modifier = Modifier.height(26.dp)) {
-            Text(if (entry.type == "Manga") "+1 chapter" else "+1 episode", color = LibraryAccent, fontSize = 10.sp)
+            Text(if (entry.type == "Manga") "+1 chapter" else "+1 episode", color = LibraryAccent, fontSize = 12.sp)
         }
     }
 }
@@ -512,14 +512,14 @@ private fun LibraryGridCard(entry: LibraryEntry, onOpen: () -> Unit, onProgress:
                     color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
             }
         }
-        Text(entry.title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+        Text(entry.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
         if (entry.total > 0) {
             LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)),
                 color = LibraryAccent, trackColor = Color(0xFF34343A))
         } else {
             Text(if (entry.type == "Manga") "Chapter ${entry.progress}" else "Episode ${entry.progress}",
-                color = LibraryMuted, fontSize = 9.sp)
+                color = LibraryMuted, fontSize = 12.sp)
         }
     }
 }
@@ -531,8 +531,8 @@ private fun LibraryCollectionSummary(total: Int, active: Int, completed: Int) {
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("COLLECTION OVERVIEW", color = LibraryMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            Text("RYKO LIBRARY", color = LibraryAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text("COLLECTION OVERVIEW", color = LibraryMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text("RYKO LIBRARY", color = LibraryAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             LibrarySummaryMetric("TOTAL TITLES", total)
@@ -549,7 +549,7 @@ private fun LibraryCollectionSummary(total: Int, active: Int, completed: Int) {
         Text(
             if (total > 0) "${(completion * 100).toInt()}% completed" else "Add titles to start building your collection",
             color = LibraryMuted,
-            fontSize = 9.sp
+            fontSize = 12.sp
         )
     }
 }
@@ -582,10 +582,10 @@ private fun LibraryContinueCard(entry: LibraryEntry, onOpen: () -> Unit, onProgr
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 if (entry.type == "Manga") "CONTINUE READING" else "CONTINUE WATCHING",
-                color = LibraryAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp
+                color = LibraryAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp
             )
             Text(entry.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(progressLabel + totalLabel, color = LibraryMuted, fontSize = 10.sp)
+            Text(progressLabel + totalLabel, color = LibraryMuted, fontSize = 12.sp)
             LinearProgressIndicator(
                 progress = { fraction },
                 modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),
@@ -599,7 +599,7 @@ private fun LibraryContinueCard(entry: LibraryEntry, onOpen: () -> Unit, onProgr
                 IconButton(onClick = { onProgress(1) }, modifier = Modifier.size(28.dp), enabled = entry.total <= 0 || entry.progress < entry.total) {
                     Icon(Icons.Default.Add, "Increase progress", tint = LibraryAccent, modifier = Modifier.size(15.dp))
                 }
-                Text("Quick update", color = LibraryMuted, fontSize = 9.sp)
+                Text("Quick update", color = LibraryMuted, fontSize = 12.sp)
             }
         }
     }
@@ -628,19 +628,19 @@ private fun LibraryEntryRow(
             contentScale = ContentScale.Crop)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(entry.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(listOf(entry.format, entry.type).filter(String::isNotBlank).joinToString(" · "), color = LibraryMuted, fontSize = 10.sp)
-            Text("Source · ${entry.provider}", color = LibraryMuted, fontSize = 9.sp)
-            Text(entry.status, color = LibraryAccent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+            Text(listOf(entry.format, entry.type).filter(String::isNotBlank).joinToString(" · "), color = LibraryMuted, fontSize = 12.sp)
+            Text("Source · ${entry.provider}", color = LibraryMuted, fontSize = 12.sp)
+            Text(entry.status, color = LibraryAccent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { statusDialogOpen = true }.padding(horizontal = 7.dp, vertical = 4.dp))
             if (entry.provider.equals("AniList", ignoreCase = true)) {
-                Text(entry.score?.let { "Your score · ${it.toInt()}/100" } ?: "Your score · Not rated", color = LibraryMuted, fontSize = 9.sp)
+                Text(entry.score?.let { "Your score · ${it.toInt()}/100" } ?: "Your score · Not rated", color = LibraryMuted, fontSize = 12.sp)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(if (entry.type == "Manga") {
                     if (entry.total > 0) "Ch. ${entry.progress}/${entry.total}" else "Ch. ${entry.progress}"
                 } else {
                     if (entry.total > 0) "Ep. ${entry.progress}/${entry.total}" else "Ep. ${entry.progress}"
-                }, color = LibraryMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                }, color = LibraryMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
                 IconButton(onClick = { onProgress(-1) }, modifier = Modifier.size(27.dp), enabled = entry.progress > 0) {
                     Icon(Icons.Default.Remove, "Decrease progress", tint = LibraryMuted, modifier = Modifier.size(15.dp))
                 }
