@@ -1,6 +1,7 @@
 package com.rykocollection.app.ui
 
 import com.rykocollection.app.data.AniListRequestGate
+import com.rykocollection.app.ui.theme.RykoBrand
 
 import com.rykocollection.app.BuildConfig
 
@@ -45,8 +46,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-private val AniAccent = Color(0xFFA99BFF)
-private val AniMuted = Color(0xFFAAA8B5)
+private val AniAccent get() = RykoBrand.Primary
+private val AniMuted get() = RykoBrand.TextSecondary
 private const val ANI_CALLBACK = "ryko://anilist-callback"
 
 object AniListAuthStore {
@@ -201,7 +202,7 @@ fun AniListAccountSection(isActive: Boolean = true) {
                     if (!avatar.isNullOrBlank()) {
                         AsyncImage(model = avatar, contentDescription = "AniList avatar", modifier = Modifier.size(46.dp).clip(CircleShape))
                     } else {
-                        Box(Modifier.size(46.dp).clip(CircleShape).background(Color(0xFF39324E)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(46.dp).clip(CircleShape).background(RykoBrand.SurfaceRaised), contentAlignment = Alignment.Center) {
                             Text(viewer?.name?.take(1).orEmpty(), color = Color.White, fontWeight = FontWeight.Bold)
                         }
                     }
@@ -224,7 +225,7 @@ fun AniListAccountSection(isActive: Boolean = true) {
                     Text("AniList app registration is required before connecting. Add ANILIST_CLIENT_ID to the Android build configuration.", color = Color(0xFFFFD18A), fontSize = 10.sp, lineHeight = 15.sp)
                     Button(onClick = {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://anilist.co/settings/developer")))
-                    }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AniAccent, contentColor = Color(0xFF17151F))) {
+                    }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AniAccent, contentColor = RykoBrand.OnPrimary)) {
                         Text("Register AniList app", fontWeight = FontWeight.Bold)
                     }
                 } else {
