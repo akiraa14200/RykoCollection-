@@ -142,7 +142,7 @@ fun NativeNewsroomPage() {
                 Text("Anime and manga headlines, releases, studio announcements and events.",color=NewsMuted,fontSize=12.sp,modifier=Modifier.padding(top=6.dp))
             }
             item {
-                OutlinedTextField(value=search,onValueChange={search=it},modifier=Modifier.fillMaxWidth().rykoGlass(16.dp, Color(0xD91B1B1F), 0.22f),singleLine=true,placeholder={Text("Search news, releases, events…",color=NewsMuted)},leadingIcon={Icon(Icons.Default.Search,null,tint=NewsAccent)},colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedBorderColor=NewsAccent,unfocusedBorderColor=Color(0xFF29292F),cursorColor=NewsAccent),shape=RoundedCornerShape(15.dp))
+                OutlinedTextField(value=search,onValueChange={search=it},modifier=Modifier.fillMaxWidth().rykoGlass(16.dp, Color(0xD91B1B1F), 0.22f),singleLine=true,placeholder={Text("Search news, releases, events…",color=NewsMuted)},leadingIcon={Icon(Icons.Default.Search,null,tint=NewsAccent)},colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedBorderColor=NewsAccent,unfocusedBorderColor=RykoBrand.SurfaceRaised,cursorColor=NewsAccent),shape=RoundedCornerShape(15.dp))
             }
             item { Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).rykoGlass(14.dp, Color(0xB31B1B1F), 0.18f).padding(7.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){categories.forEach{c->FilterChip(selected=category==c,onClick={category=c},label={Text(c,fontSize = 12.sp)})}} }
             if (search.isBlank() && filtered.isNotEmpty()) {
@@ -175,7 +175,7 @@ fun NativeNewsroomPage() {
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                             repeat(featuredStories.size) { index ->
-                                Box(Modifier.width(if (index == carouselState.firstVisibleItemIndex) 22.dp else 6.dp).height(5.dp).clip(RoundedCornerShape(50)).background(if (index == carouselState.firstVisibleItemIndex) NewsAccent else Color(0xFF484650)))
+                                Box(Modifier.width(if (index == carouselState.firstVisibleItemIndex) 22.dp else 6.dp).height(5.dp).clip(RoundedCornerShape(50)).background(if (index == carouselState.firstVisibleItemIndex) NewsAccent else RykoBrand.Border))
                             }
                             Spacer(Modifier.weight(1f))
                             Text("Swipe to explore", color = NewsMuted, fontSize = 12.sp)
@@ -192,10 +192,10 @@ fun NativeNewsroomPage() {
             if(failed.isNotEmpty() && stories.isNotEmpty()) item { Text("Some sources are unavailable: "+failed.joinToString()+". Showing available stories.",color=Color(0xFFFFD18A),fontSize = 12.sp,modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x22C98C35)).padding(12.dp)) }
             if(loading && stories.isEmpty()) items(4) {
                 Column(Modifier.fillMaxWidth().rykoGlass(17.dp).padding(13.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-                    Box(Modifier.fillMaxWidth().height(165.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF25252B)))
-                    Box(Modifier.fillMaxWidth(.45f).height(10.dp).background(Color(0xFF25252B)))
-                    Box(Modifier.fillMaxWidth(.9f).height(15.dp).background(Color(0xFF25252B)))
-                    Box(Modifier.fillMaxWidth().height(10.dp).background(Color(0xFF25252B)))
+                    Box(Modifier.fillMaxWidth().height(165.dp).clip(RoundedCornerShape(10.dp)).background(RykoBrand.SurfaceRaised))
+                    Box(Modifier.fillMaxWidth(.45f).height(10.dp).background(RykoBrand.SurfaceRaised))
+                    Box(Modifier.fillMaxWidth(.9f).height(15.dp).background(RykoBrand.SurfaceRaised))
+                    Box(Modifier.fillMaxWidth().height(10.dp).background(RykoBrand.SurfaceRaised))
                 }
             } else if(filtered.isEmpty()) item {
                 Column(Modifier.fillMaxWidth().padding(vertical=42.dp),horizontalAlignment=Alignment.CenterHorizontally){
@@ -219,7 +219,7 @@ private fun FeaturedNewsCard(story: NewsStory, modifier: Modifier = Modifier.fil
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
-        Box(Modifier.fillMaxWidth().height(230.dp).background(Color(0xFF202027))) {
+        Box(Modifier.fillMaxWidth().height(230.dp).background(RykoBrand.Surface)) {
             if (story.image != null) {
                 AsyncImage(story.image, story.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             } else {
@@ -241,7 +241,7 @@ private fun FeaturedNewsCard(story: NewsStory, modifier: Modifier = Modifier.fil
 private fun NewsCard(story:NewsStory,onOpen:()->Unit) {
     Card(Modifier.fillMaxWidth().rykoGlass(18.dp).clickable(onClick=onOpen),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color.Transparent)){
         Column{
-            Box(Modifier.fillMaxWidth().height(190.dp).background(Color(0xFF202027)),contentAlignment=Alignment.Center){
+            Box(Modifier.fillMaxWidth().height(190.dp).background(RykoBrand.Surface),contentAlignment=Alignment.Center){
                 if(story.image!=null) AsyncImage(story.image,story.title,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
                 else Column(horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Default.BrokenImage,null,tint=NewsMuted,modifier=Modifier.size(28.dp));Text("Image unavailable",color=NewsMuted,fontSize = 12.sp)}
             }
