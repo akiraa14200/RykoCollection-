@@ -70,7 +70,7 @@ private fun TenraiRankingContent() {
             ) {
                 Text("MYANIMELIST COMMUNITY", color = RankAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
                 Text(if (manga) "Top Manga" else "Top Anime", color = RykoBrand.TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Ranked using MyAnimeList community scores and member counts via Tenrai.", color = Color(0xFFD4D0DF), fontSize = 12.sp)
+                Text("Ranked using MyAnimeList community scores and member counts via Tenrai.", color = RykoBrand.TextSecondary, fontSize = 12.sp)
                 Text("These are MAL community ratings, not your personal rating.", color = RankMuted, fontSize = 12.sp)
             }
         }
