@@ -181,7 +181,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
         }
         TabRow(selectedTabIndex=tab,modifier=Modifier.padding(horizontal=10.dp).rykoGlass(18.dp, Color(0xD91B1B1F), 0.34f),containerColor=Color.Transparent,contentColor=EAccent) {
             listOf("Overview","Characters","Details",if(mangaMode) "Chapters" else "Episodes").forEachIndexed { i,label ->
-                Tab(selected=tab==i,onClick={tab=i},text={Text(label,fontSize=11.sp,maxLines=1)})
+                Tab(selected=tab==i,onClick={tab=i},text={Text(label,fontSize = 12.sp,maxLines=1)})
             }
         }
         when(tab) {
@@ -189,8 +189,8 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
             1 -> LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(start=14.dp, top=14.dp, end=14.dp, bottom=144.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
                 item {
                     Row(verticalAlignment=Alignment.CenterVertically){
-                        Column(Modifier.weight(1f)){Text("Characters",color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold);Text("Character information from $providerName",color=EMuted,fontSize=11.sp)}
-                        Text("${chars.size} loaded",color=EAccent,fontSize=11.sp)
+                        Column(Modifier.weight(1f)){Text("Characters",color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold);Text("Character information from $providerName",color=EMuted,fontSize = 12.sp)}
+                        Text("${chars.size} loaded",color=EAccent,fontSize = 12.sp)
                     }
                 }
                 if(chars.isEmpty()) item { EEmpty("Character information is not available.") }
@@ -200,8 +200,8 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                             group.forEach { edge ->
                                 Column(Modifier.weight(1f).rykoGlass(13.dp).clickable{selected=edge}.padding(7.dp)){
                                     AsyncImage(edge.node.image?.large ?: edge.node.image?.medium,edge.node.name.full,Modifier.fillMaxWidth().height(126.dp).clip(RoundedCornerShape(9.dp)),contentScale=ContentScale.Crop)
-                                    Text(edge.node.name.full,color=Color.White,fontSize=11.sp,fontWeight=FontWeight.SemiBold,maxLines=2,minLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(top=6.dp))
-                                    Text(edge.role.lowercase().replaceFirstChar{it.uppercase()},color=EAccent,fontSize=9.sp)
+                                    Text(edge.node.name.full,color=Color.White,fontSize = 12.sp,fontWeight=FontWeight.SemiBold,maxLines=2,minLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(top=6.dp))
+                                    Text(edge.role.lowercase().replaceFirstChar{it.uppercase()},color=EAccent,fontSize = 12.sp)
                                 }
                             }
                             repeat(3-group.size){Spacer(Modifier.weight(1f))}
@@ -253,7 +253,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                 Text(
                     if (mangaMode) "Choose an available reading platform." else "Choose an available streaming platform.",
                     color = EMuted,
-                    fontSize = 11.sp
+                    fontSize = 12.sp
                 )
                 platformChoices.forEach { link ->
                     Row(
@@ -292,7 +292,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(11.dp)
             ) {
-                Text("YOUR OPINION", color = EAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text("YOUR OPINION", color = EAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                 Text("How good was it?", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                 Text(item.title.display, color = EMuted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 listOf("Bad", "Normal", "Good", "Very Good", "Peak").forEachIndexed { index, label ->
@@ -310,7 +310,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                         if (active) Icon(Icons.Default.CheckCircle, null, tint = EAccent, modifier = Modifier.size(19.dp))
                     }
                 }
-                opinionMessage?.let { Text(it, color = Color(0xFFFFA6AE), fontSize = 11.sp) }
+                opinionMessage?.let { Text(it, color = Color(0xFFFFA6AE), fontSize = 12.sp) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     OutlinedButton(onClick = { showOpinionDialog = false }, enabled = !savingOpinion, modifier = Modifier.weight(1f)) { Text("Cancel") }
                     Button(
@@ -350,7 +350,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("CONNECT ANILIST", color = EAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                Text("CONNECT ANILIST", color = EAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                 Text("Connect your AniList account to save this title", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Text(
                     "RykoCollection does not create a guest or local-only list. Connect AniList to save entries to your AniList account. A local cache is used only to display your synced AniList list and queue changes until sync completes.",
@@ -382,7 +382,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("ANILIST CATALOGUE REQUIRED", color = EAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                Text("ANILIST CATALOGUE REQUIRED", color = EAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
                 Text("Open this title from AniList to add it to your list", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text(
                     "This page is supplied by $providerName. Its ID may not match AniList, so saving it could add the wrong title. Switch the catalogue to AniList, then save it to your connected account.",
@@ -468,7 +468,7 @@ private fun EntryProgressCounter(
         Text(
             if (manga) "CHAPTERS" else "EPISODES",
             color = EMuted,
-            fontSize = 9.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.sp,
             modifier = Modifier.weight(1f)
@@ -502,11 +502,11 @@ private fun EntryHero(m:AniListDetail,manga:Boolean,providerName:String,saved:Bo
     Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(12.dp).rykoGlass(18.dp, Color(0xD91B1B1F), 0.28f).padding(7.dp),verticalAlignment=Alignment.Bottom){
             AsyncImage(m.coverImage?.imageUrl,m.title.display,Modifier.width(105.dp).height(148.dp).clip(RoundedCornerShape(12.dp)),contentScale=ContentScale.Crop)
             Column(Modifier.weight(1f).padding(start=12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                Text("${m.format ?: if(manga) "MANGA" else "ANIME"} · ${m.seasonYear ?: m.startDate?.year ?: "YEAR N/A"}",color=EAccent,fontSize=9.sp,fontWeight=FontWeight.Bold)
+                Text("${m.format ?: if(manga) "MANGA" else "ANIME"} · ${m.seasonYear ?: m.startDate?.year ?: "YEAR N/A"}",color=EAccent,fontSize = 12.sp,fontWeight=FontWeight.Bold)
                 Text(m.title.display,color=Color.White,fontSize=25.sp,fontWeight=FontWeight.ExtraBold,maxLines=3,overflow=TextOverflow.Ellipsis,lineHeight=29.sp)
                 m.title.native?.takeIf{it.isNotBlank() && it!=m.title.display}?.let{Text(it,color=EMuted,fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis)}
-                Text(listOfNotNull(m.averageScore?.let{"★ ${it/10.0}/10"},m.status?.replace('_',' '),m.popularity?.let{"Popularity $it"}).joinToString(" · "),color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Medium,maxLines=2)
-                Text(m.genres.take(3).joinToString(" • "),color=EMuted,fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                Text(listOfNotNull(m.averageScore?.let{"★ ${it/10.0}/10"},m.status?.replace('_',' '),m.popularity?.let{"Popularity $it"}).joinToString(" · "),color=Color.White,fontSize = 12.sp,fontWeight=FontWeight.Medium,maxLines=2)
+                Text(m.genres.take(3).joinToString(" • "),color=EMuted,fontSize = 12.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                 Row(verticalAlignment=Alignment.CenterVertically){
                     IconButton(onClick=onSave,modifier=Modifier.size(34.dp)){Icon(if(saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, if(saved) "In Library" else "Add to Library",tint=if(saved) EAccent else Color.White)}
                     if (providerName == "AniList") { IconButton(onClick=onOpinion,modifier=Modifier.size(34.dp)){Icon(if(hasOpinion) Icons.Default.Favorite else Icons.Default.FavoriteBorder,if(hasOpinion) "Opinion saved" else "Share your opinion",tint=if(hasOpinion) Color(0xFFFF405D) else Color(0xFFFF7C9C))} }
@@ -518,16 +518,16 @@ private fun EntryHero(m:AniListDetail,manga:Boolean,providerName:String,saved:Bo
                             else -> "https://anilist.co/"
                         }
                         context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(base + (if(manga) "manga" else "anime") + "/" + m.id)))
-                    }){Text("$providerName ↗",color=Color.White,fontSize=9.sp)}
+                    }){Text("$providerName ↗",color=Color.White,fontSize = 12.sp)}
                     TextButton(onClick=onReadWatch, contentPadding=PaddingValues(horizontal=3.dp, vertical=0.dp)) {
-                        Text(if (manga) "READ ↗" else "WATCH ↗", color=EAccent, fontSize=9.sp, fontWeight=FontWeight.Bold)
+                        Text(if (manga) "READ ↗" else "WATCH ↗", color=EAccent, fontSize = 12.sp, fontWeight=FontWeight.Bold)
                     }
                 }
             }
         }
     }
     m.nextAiringEpisode?.takeIf{!manga && it.episode>0}?.let{
-        Text("NEXT EPISODE · EPISODE ${it.episode} · ${countdown(it.timeUntilAiring)}",color=EAccent,fontSize=10.sp,modifier=Modifier.fillMaxWidth().background(ESurface).padding(9.dp))
+        Text("NEXT EPISODE · EPISODE ${it.episode} · ${countdown(it.timeUntilAiring)}",color=EAccent,fontSize = 12.sp,modifier=Modifier.fillMaxWidth().background(ESurface).padding(9.dp))
     }
 }
 
@@ -560,11 +560,11 @@ private fun ColumnScope.EntryOverview(m:AniListDetail,manga:Boolean,providerName
                     AsyncImage(t?.thumbnail ?: m.coverImage?.imageUrl,"Official trailer",Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
                     Icon(Icons.Default.PlayCircle,null,tint=Color.White,modifier=Modifier.align(Alignment.Center).size(56.dp))
                 }
-                Text("Trailer supplied by AniList · YouTube",color=EMuted,fontSize=10.sp)
+                Text("Trailer supplied by AniList · YouTube",color=EMuted,fontSize = 12.sp)
             } else EEmpty(if (providerName == "AniList") "No official trailer is listed on AniList." else "Trailer information is not supplied by $providerName.")
         }
         item {
-            Text("ENTRY SNAPSHOT",color=EAccent,fontSize=10.sp,fontWeight=FontWeight.Bold)
+            Text("ENTRY SNAPSHOT",color=EAccent,fontSize = 12.sp,fontWeight=FontWeight.Bold)
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.padding(top=7.dp)){
                 EMetric(if(manga)"CHAPTERS" else "EPISODES",(if(manga)m.chapters else m.episodes)?.toString() ?: "—",Modifier.weight(1f))
                 EMetric(if(manga)"VOLUMES" else "DURATION",(if(manga)m.volumes else m.duration)?.let{if(manga)"$it" else "$it min"} ?: "—",Modifier.weight(1f))
@@ -577,7 +577,7 @@ private fun ColumnScope.EntryOverview(m:AniListDetail,manga:Boolean,providerName
 @Composable
 private fun ColumnScope.EntryMetadata(m:AniListDetail,manga:Boolean,providerName:String) {
     LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(start=16.dp, top=16.dp, end=16.dp, bottom=144.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        item{Text("METADATA",color=EAccent,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.4.sp)}
+        item{Text("METADATA",color=EAccent,fontSize = 12.sp,fontWeight=FontWeight.Bold,letterSpacing=1.4.sp)}
         item{EInfo("Type",m.format)}
         item{EInfo("Status",m.status?.replace('_',' '))}
         item{EInfo("Release",listOfNotNull(m.startDate?.display()?.takeIf{it!="—"},m.endDate?.display()?.takeIf{it!="—"}).joinToString(" → ").ifBlank{m.seasonYear?.toString()})}
@@ -594,28 +594,28 @@ private fun ColumnScope.EntryMetadata(m:AniListDetail,manga:Boolean,providerName
         val staff=m.staff?.edges.orEmpty()
         if(staff.isNotEmpty()) item {
             Column(Modifier.fillMaxWidth().rykoGlass(12.dp).padding(12.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-                Text("STAFF & CREATORS",color=EAccent,fontSize=10.sp,fontWeight=FontWeight.Bold)
+                Text("STAFF & CREATORS",color=EAccent,fontSize = 12.sp,fontWeight=FontWeight.Bold)
                 staff.take(15).forEach{Text("${it.node.name.full} · ${it.role}",color=Color.White,fontSize=12.sp)}
             }
         }
         val titles=(listOfNotNull(m.title.english,m.title.romaji,m.title.native)+m.synonyms).filter{it.isNotBlank()}.distinct()
         if(titles.isNotEmpty()) item {
             Column(Modifier.fillMaxWidth().rykoGlass(12.dp).padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                Text("ALTERNATIVE TITLES",color=EAccent,fontSize=10.sp,fontWeight=FontWeight.Bold)
+                Text("ALTERNATIVE TITLES",color=EAccent,fontSize = 12.sp,fontWeight=FontWeight.Bold)
                 titles.forEach{Text(it,color=Color.White,fontSize=12.sp)}
             }
         }
         val links=m.externalLinks.distinctBy{it.url}.filter{it.url.startsWith("https://")}
         if(links.isNotEmpty()) item {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(ESurface).padding(12.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-                Text("EXTERNAL SOURCES",color=EAccent,fontSize=10.sp,fontWeight=FontWeight.Bold)
+                Text("EXTERNAL SOURCES",color=EAccent,fontSize = 12.sp,fontWeight=FontWeight.Bold)
                 val context=LocalContext.current
                 links.forEach{link->Row(Modifier.fillMaxWidth().clickable {
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(link.url))) }
                 }.padding(vertical=4.dp)){Text(link.site,color=Color.White,fontSize=12.sp)}}
             }
         }
-        item{Text("Metadata provided by $providerName. Missing fields are not estimated.",color=EMuted,fontSize=10.sp)}
+        item{Text("Metadata provided by $providerName. Missing fields are not estimated.",color=EMuted,fontSize = 12.sp)}
     }
 }
 
@@ -699,7 +699,7 @@ private fun EntryEpisodeChapterSection(media: AniListDetail, mangaMode: Boolean)
                 Modifier.fillMaxWidth().rykoGlass(14.dp).padding(13.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Text(if (mangaMode) "CHAPTER LIST" else "EPISODE LIST", color = EAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(if (mangaMode) "CHAPTER LIST" else "EPISODE LIST", color = EAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text(
                     if (mangaMode) "$total chapters" else "$total episodes",
                     color = Color.White,
@@ -710,22 +710,22 @@ private fun EntryEpisodeChapterSection(media: AniListDetail, mangaMode: Boolean)
                     if (mangaMode) "Chapter records: ${rows.size} · Source: $source"
                     else "Episode titles: ${rows.size}",
                     color = EMuted,
-                    fontSize = 10.sp
+                    fontSize = 12.sp
                 )
                 if (message != null) {
-                    Text(message!!, color = EMuted, fontSize = 10.sp, lineHeight = 14.sp)
+                    Text(message!!, color = EMuted, fontSize = 12.sp, lineHeight = 14.sp)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         if (mangaMode) "Search checks alternate titles and uses a secondary chapter source when the first source has no records. Counts are kept separate from chapter listings."
                         else "Episode metadata is loaded with a cached connection.",
                         color = EMuted,
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         lineHeight = 14.sp,
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(onClick = { load(false, true) }, enabled = !loading) {
-                        Text("Refresh", color = EAccent, fontSize = 11.sp)
+                        Text("Refresh", color = EAccent, fontSize = 12.sp)
                     }
                 }
             }
@@ -757,7 +757,7 @@ private fun EntryEpisodeChapterSection(media: AniListDetail, mangaMode: Boolean)
                 Text(
                     "${if (mangaMode) "CH." else "EP."} ${row.number}",
                     color = EAccent,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.width(64.dp)
                 )
@@ -766,7 +766,7 @@ private fun EntryEpisodeChapterSection(media: AniListDetail, mangaMode: Boolean)
                     Text(
                         listOf(row.language.uppercase(), row.date.take(10)).filter { it.isNotBlank() }.joinToString(" · "),
                         color = EMuted,
-                        fontSize = 9.sp
+                        fontSize = 12.sp
                     )
                 }
             }
@@ -784,7 +784,7 @@ private fun EntryEpisodeChapterSection(media: AniListDetail, mangaMode: Boolean)
                 }
             }
         }
-        item { Text("Metadata only. Episode and chapter files are not hosted here.", color = EMuted, fontSize = 10.sp) }
+        item { Text("Metadata only. Episode and chapter files are not hosted here.", color = EMuted, fontSize = 12.sp) }
     }
 }
 @Composable
@@ -799,14 +799,14 @@ private fun CharacterDialog(edge:AniListCharacterEdge,onClose:()->Unit){
                 Text(c.name.full,color=Color.White,fontSize=21.sp,fontWeight=FontWeight.Bold,modifier=Modifier.align(Alignment.BottomStart).padding(14.dp))
             }
             LazyColumn(contentPadding=PaddingValues(start=14.dp, top=14.dp, end=14.dp, bottom=144.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-                item{Text("ROLE IN THIS ENTRY · ${edge.role}",color=EAccent,fontSize=10.sp,fontWeight=FontWeight.Bold)}
+                item{Text("ROLE IN THIS ENTRY · ${edge.role}",color=EAccent,fontSize = 12.sp,fontWeight=FontWeight.Bold)}
                 item{EInfo("Age",c.age)}
                 item{EInfo("Gender",c.gender)}
                 item{EInfo("Birthday",c.dateOfBirth?.display())}
                 item{EInfo("Favourites",c.favourites?.toString())}
                 val bio=clean(c.description)
-                if(bio.isNotBlank()) item{Text("BIOGRAPHY",color=EAccent,fontSize=10.sp,fontWeight=FontWeight.Bold);Text(bio,color=Color(0xFFE0E0E0),fontSize=12.sp,lineHeight=18.sp)}
-                item{Text("Character information supplied by AniList.",color=EMuted,fontSize=10.sp)}
+                if(bio.isNotBlank()) item{Text("BIOGRAPHY",color=EAccent,fontSize = 12.sp,fontWeight=FontWeight.Bold);Text(bio,color=Color(0xFFE0E0E0),fontSize=12.sp,lineHeight=18.sp)}
+                item{Text("Character information supplied by AniList.",color=EMuted,fontSize = 12.sp)}
             }
         }
     }
@@ -819,8 +819,8 @@ private fun CharacterDialog(edge:AniListCharacterEdge,onClose:()->Unit){
 }
 @Composable private fun EInfo(label:String,value:String?){
     Row(Modifier.fillMaxWidth().rykoGlass(10.dp).padding(11.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.Top){
-        Text(label,color=EMuted,fontSize=11.sp,modifier=Modifier.weight(.9f))
-        Text(value?.takeIf{it.isNotBlank()} ?: "—",color=Color.White,fontSize=11.sp,modifier=Modifier.weight(1.1f),textAlign=androidx.compose.ui.text.style.TextAlign.End)
+        Text(label,color=EMuted,fontSize = 12.sp,modifier=Modifier.weight(.9f))
+        Text(value?.takeIf{it.isNotBlank()} ?: "—",color=Color.White,fontSize = 12.sp,modifier=Modifier.weight(1.1f),textAlign=androidx.compose.ui.text.style.TextAlign.End)
     }
 }
 @Composable private fun EEmpty(text:String){Text(text,color=EMuted,fontSize=12.sp,modifier=Modifier.fillMaxWidth().rykoGlass(12.dp).padding(14.dp))}
