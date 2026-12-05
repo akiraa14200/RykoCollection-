@@ -1,5 +1,7 @@
 package com.rykocollection.app.ui
 
+import com.rykocollection.app.ui.theme.RykoBrand
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -45,9 +47,9 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
 
-private val LibraryBg = Color(0xFF08080B)
-private val LibraryAccent = Color(0xFFA99BFF)
-private val LibraryMuted = Color(0xFFAAA8B5)
+private val LibraryBg = RykoBrand.Background
+private val LibraryAccent = RykoBrand.Primary
+private val LibraryMuted = RykoBrand.TextSecondary
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
