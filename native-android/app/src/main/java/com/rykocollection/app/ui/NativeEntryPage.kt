@@ -21,6 +21,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +37,7 @@ import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import com.rykocollection.app.data.*
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 private val EBg=RykoBrand.Background
 private val ESurface=Color(0xB31B1B1F)
@@ -65,8 +67,6 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
             }
         }
     }
-    val collapseProgress = (heroCollapsePx / heroHeightPx).coerceIn(0f, 1f)
-    val visibleHeroHeight = with(density) { (heroHeightPx - heroCollapsePx).coerceAtLeast(0f).toDp() }
     val scope= rememberCoroutineScope()
     var media by remember(id, mangaMode, providerName){ mutableStateOf<AniListDetail?>(null) }
     var loading by remember(id, mangaMode, providerName){ mutableStateOf(true) }
@@ -160,7 +160,7 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,providerName:String = "AniList",onS
     }
 
     Column(Modifier.fillMaxSize().background(Color.Black).nestedScroll(entryNestedScroll)) {
-        EntryHero(item, mangaMode, providerName, saved = isSaved, hasOpinion = hasOpinion, collapseHeight = visibleHeroHeight, collapseProgress = collapseProgress, onReadWatch = {
+        EntryHero(item, mangaMode, providerName, saved = isSaved, hasOpinion = hasOpinion, collapseOffsetPx = { heroCollapsePx }, onReadWatch = {
             val choices = officialPlatformLinks(item, mangaMode)
             if (choices.size > 1) {
                 platformChoices = choices
@@ -523,12 +523,22 @@ private fun EntryProgressCounter(
 }
 
 @Composable
-private fun EntryHero(m:AniListDetail,manga:Boolean,providerName:String,saved:Boolean,hasOpinion:Boolean,collapseHeight: androidx.compose.ui.unit.Dp,collapseProgress:Float,onReadWatch:()->Unit,onSave:()->Unit,onOpinion:()->Unit,onShare:()->Unit) {
-    Box(Modifier.fillMaxWidth().height(collapseHeight).clipToBounds().background(ESurface)){
-        AsyncImage(m.bannerImage ?: m.coverImage?.imageUrl,m.title.display,Modifier.fillMaxSize().graphicsLayer { alpha = 1f - collapseProgress * 0.72f; scaleX = 1f - collapseProgress * 0.06f; scaleY = 1f - collapseProgress * 0.06f },contentScale=ContentScale.Crop)
+private fun EntryHero(m:AniListDetail,manga:Boolean,providerName:String,saved:Boolean,hasOpinion:Boolean,collapseOffsetPx:()->Float,onReadWatch:()->Unit,onSave:()->Unit,onOpinion:()->Unit,onShare:()->Unit) {
+    Box(
+        Modifier.fillMaxWidth().clipToBounds()
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                val expandedHeight = 276.dp.roundToPx()
+                val collapsed = collapseOffsetPx().roundToInt().coerceIn(0, expandedHeight)
+                val visibleHeight = expandedHeight - collapsed
+                layout(placeable.width, visibleHeight) { placeable.place(0, 0) }
+            }
+            .height(276.dp).clipToBounds().background(ESurface)
+    ){
+        AsyncImage(m.bannerImage ?: m.coverImage?.imageUrl,m.title.display,Modifier.fillMaxSize().graphicsLayer { val progress = (collapseOffsetPx() / (276.dp.toPx())).coerceIn(0f, 1f); alpha = 1f - progress * 0.72f; scaleX = 1f - progress * 0.06f; scaleY = 1f - progress * 0.06f },contentScale=ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x44000000),RykoBrand.Background))))
         val context=LocalContext.current
-    Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().graphicsLayer { alpha = 1f - collapseProgress; translationY = -collapseProgress * 42.dp.toPx(); scaleX = 1f - collapseProgress * 0.07f; scaleY = 1f - collapseProgress * 0.07f }.padding(12.dp).rykoGlass(18.dp, Color(0xD91B1B1F), 0.28f).padding(7.dp),verticalAlignment=Alignment.Bottom){
+    Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().graphicsLayer { val progress = (collapseOffsetPx() / (276.dp.toPx())).coerceIn(0f, 1f); alpha = 1f - progress; translationY = -progress * 42.dp.toPx(); scaleX = 1f - progress * 0.07f; scaleY = 1f - progress * 0.07f }.padding(12.dp).rykoGlass(18.dp, Color(0xD91B1B1F), 0.28f).padding(7.dp),verticalAlignment=Alignment.Bottom){
             AsyncImage(m.coverImage?.imageUrl,m.title.display,Modifier.width(105.dp).height(148.dp).clip(RoundedCornerShape(12.dp)),contentScale=ContentScale.Crop)
             Column(Modifier.weight(1f).padding(start=12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
                 Text("${m.format ?: if(manga) "MANGA" else "ANIME"} · ${m.seasonYear ?: m.startDate?.year ?: "YEAR N/A"}",color=EAccent,fontSize = 12.sp,fontWeight=FontWeight.Bold)
@@ -556,7 +566,7 @@ private fun EntryHero(m:AniListDetail,manga:Boolean,providerName:String,saved:Bo
         }
     }
     m.nextAiringEpisode?.takeIf{!manga && it.episode>0}?.let{
-        Text("NEXT EPISODE · EPISODE ${it.episode} · ${countdown(it.timeUntilAiring)}",color=EAccent,fontSize = 12.sp,modifier=Modifier.fillMaxWidth().height(32.dp * (1f - collapseProgress)).clipToBounds().graphicsLayer { alpha = 1f - collapseProgress }.background(ESurface).padding(9.dp))
+        Text("NEXT EPISODE · EPISODE ${it.episode} · ${countdown(it.timeUntilAiring)}",color=EAccent,fontSize = 12.sp,modifier=Modifier.fillMaxWidth().layout { measurable, constraints -> val placeable = measurable.measure(constraints.copy(minHeight = 32.dp.roundToPx(), maxHeight = 32.dp.roundToPx())); val progress = (collapseOffsetPx() / (276.dp.toPx())).coerceIn(0f, 1f); val visibleHeight = (32.dp.roundToPx() * (1f - progress)).roundToInt(); layout(placeable.width, visibleHeight) { placeable.place(0, 0) } }.height(32.dp).clipToBounds().graphicsLayer { val progress = (collapseOffsetPx() / (276.dp.toPx())).coerceIn(0f, 1f); alpha = 1f - progress; scaleY = 1f - progress }.background(ESurface).padding(9.dp))
     }
 }
 
