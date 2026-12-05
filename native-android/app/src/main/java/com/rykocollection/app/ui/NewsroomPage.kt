@@ -46,9 +46,9 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 
 private const val NEWS_API = "https://ryko-84zbxiwqx-z-hub.vercel.app"
-private val NewsAccent = RykoBrand.Primary
-private val NewsMuted = RykoBrand.TextTertiary
-private val NewsSurface = RykoBrand.Surface
+private val NewsAccent get() = RykoBrand.Primary
+private val NewsMuted get() = RykoBrand.TextTertiary
+private val NewsSurface get() = RykoBrand.Surface
 
 private data class NewsStory(val title:String,val link:String,val description:String,val date:String,val source:String,val category:String,val image:String?=null) {
     val time:Long get() = runCatching { Instant.parse(date).toEpochMilli() }.getOrElse { runCatching { java.time.OffsetDateTime.parse(date).toInstant().toEpochMilli() }.getOrElse { runCatching { java.time.ZonedDateTime.parse(date, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() }.getOrDefault(0L) } }
