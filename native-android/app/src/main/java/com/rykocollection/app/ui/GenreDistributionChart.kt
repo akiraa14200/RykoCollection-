@@ -60,6 +60,7 @@ fun GenreDistributionChart(
         GenreDistributionCalculator.calculate(genres, tags)
     }
     var selectedIndex by remember(profile.distribution) { mutableIntStateOf(0) }
+    var showBarChart by remember { mutableStateOf(false) }
     val selected = profile.distribution.getOrNull(selectedIndex)
     val segmentAnimations = profile.distribution.mapIndexed { index, _ ->
         animateFloatAsState(
@@ -85,29 +86,72 @@ fun GenreDistributionChart(
             .padding(15.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(
-                "GENRE PROFILE",
-                color = Color.White,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.5.sp
-            )
-            Text(
-                "A metadata-based estimate of the main genres",
-                color = Color(0xFFAAA8B5),
-                fontSize = 10.sp
-            )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    "GENRE PROFILE",
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.25.sp
+                )
+                Text(
+                    "Explore what defines this story",
+                    color = Color(0xFFAAA8B5),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            if (profile.distribution.size >= 2) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(Color(0xFF20212D))
+                        .padding(3.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ChartModeButton(
+                        label = "◉",
+                        selected = !showBarChart,
+                        description = "Donut chart",
+                        onClick = { showBarChart = false }
+                    )
+                    ChartModeButton(
+                        label = "▤",
+                        selected = showBarChart,
+                        description = "Bar chart",
+                        onClick = { showBarChart = true }
+                    )
+                }
+            }
         }
 
         if (profile.distribution.size >= 2) {
+            if (showBarChart) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    profile.distribution.forEachIndexed { index, item ->
+                        GenreBarRow(
+                            item = item,
+                            selected = selectedIndex == index,
+                            onClick = { selectedIndex = index }
+                        )
+                    }
+                }
+            } else {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Box(
-                    modifier = Modifier.size(154.dp),
+                    modifier = Modifier.size(166.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Canvas(
@@ -156,23 +200,23 @@ fun GenreDistributionChart(
                         Text(
                             selected?.name ?: "Genres",
                             color = Color(0xFFE9E7F2),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1
                         )
                         Text(
                             selected?.let { "${it.percentage}%" } ?: "—",
                             color = Color.White,
-                            fontSize = 23.sp,
-                            fontWeight = FontWeight.Bold
+                            fontSize = 29.sp,
+                            fontWeight = FontWeight.ExtraBold
                         )
-                        Text("ESTIMATED", color = Color(0xFF8F8D9A), fontSize = 8.sp, letterSpacing = 1.sp)
+                        Text("ESTIMATED", color = Color(0xFF8F8D9A), fontSize = 9.sp, letterSpacing = 1.2.sp)
                     }
                 }
 
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     profile.distribution.forEachIndexed { index, item ->
                         GenreLegendRow(
@@ -182,6 +226,7 @@ fun GenreDistributionChart(
                         )
                     }
                 }
+            }
             }
 
             selected?.let { item ->
@@ -193,7 +238,7 @@ fun GenreDistributionChart(
                         .padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Text("WHY ${item.name.uppercase()}?", color = genreColor(item.name), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("WHY ${item.name.uppercase()}?", color = genreColor(item.name), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
                     Text(
                         item.supportingTags.joinToString("  ·  "),
                         color = Color(0xFFD0CED9),
@@ -223,8 +268,8 @@ fun GenreDistributionChart(
                 Text(
                     "STORY THEMES",
                     color = Color(0xFFBDBAC8),
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.3.sp
                 )
                 Row(
@@ -241,9 +286,83 @@ fun GenreDistributionChart(
         Text(
             "Based on AniList tag relevance · not official story-time percentages",
             color = Color(0xFF858391),
-            fontSize = 9.sp,
-            lineHeight = 13.sp
+            fontSize = 11.sp,
+            lineHeight = 16.sp
         )
+    }
+}
+
+
+@Composable
+private fun ChartModeButton(
+    label: String,
+    selected: Boolean,
+    description: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .size(width = 34.dp, height = 32.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick),
+        color = if (selected) Color(0xFF6553A0) else Color.Transparent,
+        contentColor = if (selected) Color.White else Color(0xFF9FA2B2),
+        shape = RoundedCornerShape(8.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(label, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun GenreBarRow(
+    item: GenreDistributionItem,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val color = genreColor(item.name)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) Color(0x332B2A3B) else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(9.dp).clip(CircleShape).background(color))
+            Spacer(Modifier.width(9.dp))
+            Text(
+                item.name,
+                modifier = Modifier.weight(1f),
+                color = if (selected) Color.White else Color(0xFFD0CED9),
+                fontSize = 14.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold
+            )
+            Text(
+                "${item.percentage}%",
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(7.dp)
+                .clip(CircleShape)
+                .background(Color(0xFF343541))
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(item.percentage / 100f)
+                    .fillMaxHeight()
+                    .clip(CircleShape)
+                    .background(Brush.horizontalGradient(listOf(color.copy(alpha = 0.55f), color)))
+            )
+        }
     }
 }
 
@@ -270,21 +389,21 @@ private fun GenreLegendRow(
                 item.name,
                 modifier = Modifier.weight(1f),
                 color = if (selected) Color.White else Color(0xFFCAC8D3),
-                fontSize = 10.sp,
+                fontSize = 13.sp,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1
             )
             Text(
                 "${item.percentage}%",
                 color = Color.White,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
             )
         }
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(3.dp)
+                .height(4.dp)
                 .clip(CircleShape)
                 .background(Color(0xFF363541))
         ) {
@@ -307,6 +426,6 @@ private fun GenreChip(label: String, color: Color) {
         shape = RoundedCornerShape(50),
         modifier = Modifier.border(1.dp, color.copy(alpha = 0.25f), RoundedCornerShape(50))
     ) {
-        Text(label, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), fontSize = 10.sp)
+        Text(label, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
 }
