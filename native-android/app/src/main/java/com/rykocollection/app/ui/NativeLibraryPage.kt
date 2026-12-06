@@ -279,8 +279,8 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     statusOptions.forEach { status ->
                         FilterChip(
-                            selected = selectedStatus == status,
-                            onClick = { selectedStatus = status },
+                            selected = selectedStatus == status && smartCollection == "All titles",
+                            onClick = { selectedStatus = status; smartCollection = "All titles" },
                             label = { Text("$status  ${if (status == "All") allEntries.size else counts[status] ?: 0}", fontSize = 12.sp) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = RykoBrand.Border, selectedLabelColor = RykoBrand.TextPrimary,
@@ -297,23 +297,18 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                         } },
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = RykoBrand.Border, selectedLabelColor = RykoBrand.TextPrimary)
                     )
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("SMART COLLECTIONS", color = LibraryMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        listOf("All titles", "In progress", "Completed", "High rated", "Backlog", "Recently added").forEach { collection ->
-                            FilterChip(
-                                selected = smartCollection == collection,
-                                onClick = { smartCollection = collection; selectedStatus = "All" },
-                                label = { Text(collection, fontSize = 12.sp) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = RykoBrand.Border,
-                                    selectedLabelColor = RykoBrand.TextPrimary,
-                                    containerColor = RykoBrand.Surface,
-                                    labelColor = LibraryMuted
-                                )
+                    listOf("All titles", "In progress", "High rated", "Backlog", "Recently added").forEach { collection ->
+                        FilterChip(
+                            selected = smartCollection == collection,
+                            onClick = { smartCollection = collection; selectedStatus = "All" },
+                            label = { Text(collection, fontSize = 12.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = RykoBrand.Border,
+                                selectedLabelColor = RykoBrand.TextPrimary,
+                                containerColor = RykoBrand.Surface,
+                                labelColor = LibraryMuted
                             )
-                        }
+                        )
                     }
                 }
             }
@@ -571,10 +566,19 @@ private fun LibraryContinuePoster(entry: LibraryEntry, onOpen: () -> Unit, onPro
 @Composable
 private fun LibraryGridCard(entry: LibraryEntry, onOpen: () -> Unit, onProgress: () -> Unit) {
     val fraction = if (entry.total > 0) (entry.progress.toFloat() / entry.total).coerceIn(0f, 1f) else 0f
-    Column(Modifier.fillMaxWidth().clickable { onOpen() }, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    val cardShape = RoundedCornerShape(15.dp)
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(cardShape)
+            .background(RykoBrand.Surface)
+            .border(1.dp, RykoBrand.Border.copy(alpha = 0.9f), cardShape)
+            .clickable { onOpen() }
+            .padding(7.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
         Box {
             AsyncImage(entry.cover.takeIf(String::isNotBlank), entry.title,
-                Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(RoundedCornerShape(13.dp)).background(RykoBrand.Card).border(1.dp, RykoBrand.Border, RoundedCornerShape(13.dp)),
+                Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(RoundedCornerShape(10.dp)).background(RykoBrand.Card),
                 contentScale = ContentScale.Crop)
             Text(entry.status.uppercase(), Modifier.align(Alignment.TopStart).padding(5.dp)
                 .clip(RoundedCornerShape(6.dp)).background(Color(0xD9000000))
@@ -597,13 +601,14 @@ private fun LibraryGridCard(entry: LibraryEntry, onOpen: () -> Unit, onProgress:
         }
         Text(entry.title, color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
-        if (entry.total > 0) {
-            LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)),
-                color = LibraryAccent, trackColor = Color(0xFF34343A))
-        } else {
-            Text(if (entry.type == "Manga") "Chapter ${entry.progress}" else "Episode ${entry.progress}",
-                color = LibraryMuted, fontSize = 12.sp)
-        }
+        Text(
+            if (entry.total > 0) "${entry.progress}/${entry.total} ${if (entry.type == "Manga") "chapters" else "episodes"}"
+            else if (entry.type == "Manga") "Chapter ${entry.progress}" else "Episode ${entry.progress}",
+            color = LibraryMuted, fontSize = 10.sp, maxLines = 1
+        )
+        LinearProgressIndicator(progress = { fraction },
+            modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)),
+            color = LibraryAccent, trackColor = RykoBrand.Border)
     }
 }
 
