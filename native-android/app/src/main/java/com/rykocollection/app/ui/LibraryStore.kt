@@ -22,6 +22,16 @@ import kotlinx.serialization.json.Json
 import java.util.concurrent.Executors
 
 @Serializable
+data class LibraryActivity(
+    val title: String,
+    val action: String,
+    val fromProgress: Int,
+    val toProgress: Int,
+    val status: String,
+    val timestamp: Long
+)
+
+@Serializable
 data class LibraryEntry(
     val id: Int,
     val type: String,
@@ -188,10 +198,12 @@ object LibraryStore {
     @Synchronized
     fun save(context: Context, entry: LibraryEntry) {
         check(initialized) { "LibraryStore.initialize must complete before the Library is modified." }
+        val previous = cachedEntries.firstOrNull { it.type == entry.type && it.provider.equals(entry.provider, true) && it.providerId == entry.providerId }
         cachedEntries = cachedEntries
             .filterNot { it.type == entry.type && it.provider.equals(entry.provider, true) && it.providerId == entry.providerId } +
             entry
         revision.intValue++
+        if (previous == null) recordActivity(context, LibraryActivity(entry.title, "Added to library", 0, entry.progress, entry.status, System.currentTimeMillis()))
         enqueueUpsert(context, entry)
     }
 
@@ -264,6 +276,13 @@ object LibraryStore {
         cachedEntries = cachedEntries.filterNot {
             it.type == updated.type && it.provider.equals(updated.provider, true) && it.providerId == updated.providerId
         } + updated
+        if (previous != null && (previous.progress != updated.progress || previous.status != updated.status)) {
+            recordActivity(context, LibraryActivity(
+                updated.title,
+                if (previous.status != updated.status) "Status changed" else "Progress updated",
+                previous.progress, updated.progress, updated.status, now
+            ))
+        }
         revision.intValue++
 
         val appContext = context.applicationContext
@@ -310,6 +329,63 @@ object LibraryStore {
                 }
             }.onFailure { Log.e(TAG, "Could not save a library entry to Room.", it) }
         }
+    }
+
+    private fun recordActivity(appContext: Context, activity: LibraryActivity) {
+        runCatching {
+            val prefs = appContext.applicationContext.getSharedPreferences("ryko_library_activity", Context.MODE_PRIVATE)
+            val array = runCatching { JSONArray(prefs.getString("events", "[]")) }.getOrElse { JSONArray() }
+            val item = JSONObject().put("title", activity.title).put("action", activity.action)
+                .put("fromProgress", activity.fromProgress).put("toProgress", activity.toProgress)
+                .put("status", activity.status).put("timestamp", activity.timestamp)
+            val next = JSONArray().put(item)
+            for (index in 0 until minOf(array.length(), 199)) next.put(array.optJSONObject(index))
+            prefs.edit().putString("events", next.toString()).apply()
+        }.onFailure { Log.w(TAG, "Could not save library activity.", it) }
+    }
+
+    fun activityHistory(context: Context): List<LibraryActivity> {
+        val array = runCatching {
+            JSONArray(context.applicationContext.getSharedPreferences("ryko_library_activity", Context.MODE_PRIVATE)
+                .getString("events", "[]"))
+        }.getOrElse { JSONArray() }
+        return (0 until array.length()).mapNotNull { index ->
+            array.optJSONObject(index)?.let { item ->
+                LibraryActivity(item.optString("title"), item.optString("action"),
+                    item.optInt("fromProgress"), item.optInt("toProgress"),
+                    item.optString("status"), item.optLong("timestamp"))
+            }
+        }.sortedByDescending { it.timestamp }
+    }
+
+    suspend fun exportBackup(context: Context): String {
+        awaitPendingWrites()
+        val payload = JSONObject()
+            .put("format", "RykoCollectionLibrary")
+            .put("version", 1)
+            .put("exportedAt", System.currentTimeMillis())
+            .put("entries", JSONArray(Json.encodeToString(entries(context))))
+            .put("activity", JSONArray(activityHistory(context).map { activity ->
+                JSONObject().put("title", activity.title).put("action", activity.action)
+                    .put("fromProgress", activity.fromProgress).put("toProgress", activity.toProgress)
+                    .put("status", activity.status).put("timestamp", activity.timestamp)
+            }))
+        return payload.toString(2)
+    }
+
+    suspend fun restoreBackup(context: Context, raw: String): Int {
+        val payload = JSONObject(raw)
+        require(payload.optString("format") == "RykoCollectionLibrary") { "This is not a RykoCollection library backup." }
+        require(payload.optInt("version") == 1) { "Unsupported backup version." }
+        val entriesJson = payload.optJSONArray("entries") ?: error("Backup has no library entries.")
+        val restored = Json.decodeFromString<List<LibraryEntry>>(entriesJson.toString())
+        restored.forEach { save(context, it.copy(dirty = false, dirtyFields = emptySet())) }
+        payload.optJSONArray("activity")?.let { activity ->
+            context.applicationContext.getSharedPreferences("ryko_library_activity", Context.MODE_PRIVATE)
+                .edit().putString("events", activity.toString()).apply()
+        }
+        awaitPendingWrites()
+        return restored.size
     }
 
     private fun readLegacyEntries(context: Context): List<LibraryEntry> {
