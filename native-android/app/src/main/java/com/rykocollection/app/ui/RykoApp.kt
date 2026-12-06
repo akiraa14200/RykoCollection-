@@ -150,6 +150,8 @@ import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlinx.coroutines.coroutineScope
 
 private enum class MainTab(val label: String) { HOME("Home"), BROWSE("Browse"), VIDEO("Video"), LIBRARY("Library"), ACCOUNT("Account") }
@@ -1799,6 +1801,45 @@ private fun HomeLoading() {
     }
 }
 
+
+private data class SavedBrowseFilter(
+    val name: String, val manga: Boolean, val catalogueMode: Boolean, val search: String,
+    val format: String, val status: String, val genre: String, val sort: String,
+    val seasonYear: String, val minimumScore: String
+)
+
+private fun readSavedBrowseFilters(context: Context, manga: Boolean): List<SavedBrowseFilter> {
+    val raw = context.getSharedPreferences("ryko_saved_browse_filters", Context.MODE_PRIVATE)
+        .getString(if (manga) "manga" else "anime", null) ?: return emptyList()
+    return runCatching {
+        val array = JSONArray(raw)
+        (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            SavedBrowseFilter(
+                item.optString("name"), item.optBoolean("manga", manga),
+                item.optBoolean("catalogueMode", true), item.optString("search"),
+                item.optString("format", "All"), item.optString("status", "All"),
+                item.optString("genre", "All"), item.optString("sort", "Popular"),
+                item.optString("seasonYear", "All"), item.optString("minimumScore", "Any")
+            ).takeIf { it.name.isNotBlank() }
+        }
+    }.getOrDefault(emptyList())
+}
+
+private fun writeSavedBrowseFilters(context: Context, manga: Boolean, filters: List<SavedBrowseFilter>) {
+    val array = JSONArray()
+    filters.take(20).forEach { filter ->
+        array.put(JSONObject().apply {
+            put("name", filter.name); put("manga", filter.manga); put("catalogueMode", filter.catalogueMode)
+            put("search", filter.search); put("format", filter.format); put("status", filter.status)
+            put("genre", filter.genre); put("sort", filter.sort); put("seasonYear", filter.seasonYear)
+            put("minimumScore", filter.minimumScore)
+        })
+    }
+    context.getSharedPreferences("ryko_saved_browse_filters", Context.MODE_PRIVATE)
+        .edit().putString(if (manga) "manga" else "anime", array.toString()).apply()
+}
+
 private fun readSearchHistory(context: Context, key: String): List<String> =
     context.getSharedPreferences("ryko_search", Context.MODE_PRIVATE)
         .getString(key, "").orEmpty().split("¦").filter { it.isNotBlank() }
@@ -1828,6 +1869,11 @@ private fun BrowsePage(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
     var seasonYear by remember(mangaMode) { mutableStateOf("All") }
     var minimumScore by remember(mangaMode) { mutableStateOf("Any") }
     val history = remember(mangaMode) { readSearchHistory(context, historyKey) }
+    val savedFilters = remember(mangaMode) {
+        androidx.compose.runtime.mutableStateListOf<SavedBrowseFilter>().apply { addAll(readSavedBrowseFilters(context, mangaMode)) }
+    }
+    var showSaveFilterDialog by remember(mangaMode) { mutableStateOf(false) }
+    var newFilterName by remember(mangaMode) { mutableStateOf("") }
     val genres = listOf("All", "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural")
     val filterKey = listOf(mangaMode, catalogueMode, search.trim(), format, status, genre, sort, seasonYear, minimumScore).joinToString("|")
     var page by remember(filterKey) { mutableStateOf(1) }
@@ -1935,6 +1981,20 @@ private fun BrowsePage(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
                     history.take(3).forEach { term -> FilterChip(selected = false, onClick = { search = term }, label = { Text(term, maxLines = 1) }) }
                 }
             }
+            if (savedFilters.isNotEmpty()) item {
+                Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("SAVED FILTERS", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        savedFilters.forEach { saved ->
+                            FilterChip(selected = false, onClick = {
+                                catalogueMode = saved.catalogueMode; search = saved.search; format = saved.format
+                                status = saved.status; genre = saved.genre; sort = saved.sort
+                                seasonYear = saved.seasonYear; minimumScore = saved.minimumScore; filtersExpanded = true
+                            }, label = { Text(saved.name, maxLines = 1) })
+                        }
+                    }
+                }
+            }
             item {
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -1983,9 +2043,12 @@ private fun BrowsePage(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
                             FilterChip(selected = sort == value, onClick = { sort = value }, label = { Text(value) })
                         }
                     }
-                    androidx.compose.material3.TextButton(onClick = {
-                        format = "All"; status = "All"; genre = "All"; sort = "Popular"; seasonYear = "All"; minimumScore = "Any"
-                    }) { Text("Clear filters") }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.TextButton(onClick = {
+                            format = "All"; status = "All"; genre = "All"; sort = "Popular"; seasonYear = "All"; minimumScore = "Any"
+                        }) { Text("Clear filters") }
+                        androidx.compose.material3.TextButton(onClick = { newFilterName = ""; showSaveFilterDialog = true }) { Text("Save filter") }
+                    }
                 }
             }
             error?.let { message -> item { Text(message, color = Color(0xFFFF9C9C), fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp)) } }
@@ -2049,6 +2112,36 @@ private fun BrowsePage(mangaMode: Boolean, catalogueProvider: CatalogueProvider,
                 }
             }
         }
+    }
+    if (showSaveFilterDialog) {
+        AlertDialog(
+            onDismissRequest = { showSaveFilterDialog = false },
+            title = { Text("Save search filter") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Save this search and its selected filters for quick access later.")
+                    OutlinedTextField(
+                        value = newFilterName, onValueChange = { newFilterName = it.take(32) },
+                        singleLine = true, label = { Text("Filter name") },
+                        placeholder = { Text("e.g. High-rated fantasy") }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = newFilterName.isNotBlank(), onClick = {
+                    val saved = SavedBrowseFilter(
+                        newFilterName.trim(), mangaMode, catalogueMode, search.trim(), format, status,
+                        genre, sort, seasonYear, minimumScore
+                    )
+                    val existing = savedFilters.indexOfFirst { it.name.equals(saved.name, true) }
+                    if (existing >= 0) savedFilters[existing] = saved else savedFilters.add(0, saved)
+                    while (savedFilters.size > 20) savedFilters.removeAt(savedFilters.lastIndex)
+                    writeSavedBrowseFilters(context, mangaMode, savedFilters.toList())
+                    showSaveFilterDialog = false
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { showSaveFilterDialog = false }) { Text("Cancel") } }
+        )
     }
 }
 
