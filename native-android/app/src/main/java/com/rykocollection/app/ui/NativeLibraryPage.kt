@@ -102,8 +102,9 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var reorderMode by remember { mutableStateOf(false) }
     var viewMode by remember {
+        val layoutVersion = displayPrefs.getInt("library_layout_default_version", 0)
         mutableStateOf(
-            if (!displayPrefs.getBoolean("grid_default_migrated", false)) "Grid"
+            if (layoutVersion < 2) "Grid"
             else displayPrefs.getString("view_mode", "Grid") ?: "Grid"
         )
     }
@@ -183,7 +184,8 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
     val types = listOf("Anime", "Manga", "Videos")
     val mediaType = types[selectedType]
     LaunchedEffect(viewMode) {
-        displayPrefs.edit().putString("view_mode", viewMode).putBoolean("grid_default_migrated", true).apply()
+        displayPrefs.edit().putString("view_mode", viewMode)
+            .putInt("library_layout_default_version", 2).apply()
     }
     LaunchedEffect(showContinueSection) { displayPrefs.edit().putBoolean("show_continue_section", showContinueSection).apply() }
     LaunchedEffect(sortMode, mediaType) {
@@ -286,7 +288,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                         Icon(Icons.Default.Close, "Clear search", tint = LibraryMuted)
                     }
                     IconButton(onClick = { showFilters = true }) {
-                        Icon(Icons.Default.Tune, "Filter library", tint = if (favouritesOnly || selectedGenre != "All genres" || minimumScore > 0f) LibraryAccent else LibraryMuted)
+                        Icon(Icons.Default.Tune, "Filter library", tint = if (favouritesOnly || selectedGenre != "All genres" || minimumScore > 0f || selectedStatus != "All" || smartCollection != "All titles") LibraryAccent else LibraryMuted)
                     }
                     TextButton(onClick = { showDisplaySettings = true }, contentPadding = PaddingValues(horizontal = 6.dp)) {
                         Text("Display", color = LibraryAccent, fontSize = 12.sp)
@@ -393,30 +395,12 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
             item(key = "library-statistics") {
                 val activeCount = allEntries.count { it.status == "Watching" || it.status == "Reading" || it.status == "Repeating" }
                 val completedCount = allEntries.count { it.status == "Completed" }
-                LibraryCollectionSummary(total = allEntries.size, active = activeCount, completed = completedCount)
-            }
-            if (recentActivity.isNotEmpty()) {
-                item(key = "library-activity-timeline") {
-                    Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
-                            .clip(RoundedCornerShape(16.dp)).background(RykoBrand.Surface)
-                            .border(1.dp, RykoBrand.Border, RoundedCornerShape(16.dp)).padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(9.dp)
-                    ) {
-                        Text("RECENT ACTIVITY", color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        recentActivity.forEach { event ->
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(event.title, color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                val progressText = if (event.fromProgress != event.toProgress) " · ${event.fromProgress} → ${event.toProgress}" else ""
-                                Text("${event.action}$progressText · ${event.status}", color = LibraryMuted, fontSize = 11.sp)
-                                Text(java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(event.timestamp)),
-                                    color = LibraryMuted, fontSize = 10.sp)
-                            }
-                        }
-                    }
+                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    LibraryCollectionSummary(total = allEntries.size, active = activeCount, completed = completedCount)
                 }
             }
-            if (showContinueSection && continueEntries.isNotEmpty() && search.isBlank() && selectedStatus == "All" && !favouritesOnly) {
+            if (showContinueSection && continueEntries.isNotEmpty() && search.isBlank() && selectedStatus == "All" &&
+                smartCollection == "All titles" && !favouritesOnly && selectedGenre == "All genres" && minimumScore <= 0f) {
                 item(key = "library-continue") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -528,6 +512,27 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                     )
                 }
             }
+            if (recentActivity.isNotEmpty()) {
+                item(key = "library-activity-timeline") {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
+                            .clip(RoundedCornerShape(16.dp)).background(RykoBrand.Surface)
+                            .border(1.dp, RykoBrand.Border, RoundedCornerShape(16.dp)).padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        Text("RECENT ACTIVITY", color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        recentActivity.forEach { event ->
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(event.title, color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                val progressText = if (event.fromProgress != event.toProgress) " · ${event.fromProgress} → ${event.toProgress}" else ""
+                                Text("${event.action}$progressText · ${event.status}", color = LibraryMuted, fontSize = 11.sp)
+                                Text(java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(event.timestamp)),
+                                    color = LibraryMuted, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -586,7 +591,13 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                 verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Filter library", fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { favouritesOnly = false; selectedGenre = "All genres"; minimumScore = 0f }) { Text("Reset", color = LibraryAccent) }
+                    TextButton(onClick = {
+                        favouritesOnly = false
+                        selectedGenre = "All genres"
+                        minimumScore = 0f
+                        selectedStatus = "All"
+                        smartCollection = "All titles"
+                    }) { Text("Reset", color = LibraryAccent) }
                 }
                 Text("GENRE", color = LibraryMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -649,12 +660,12 @@ private fun LibraryGridCard(entry: LibraryEntry, onOpen: () -> Unit, onProgress:
     ) {
         Box {
             AsyncImage(entry.cover.takeIf(String::isNotBlank), entry.title,
-                Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(RoundedCornerShape(10.dp)).background(RykoBrand.Card),
+                Modifier.fillMaxWidth().aspectRatio(0.68f).clip(RoundedCornerShape(10.dp)).background(RykoBrand.Card).border(1.dp, RykoBrand.Border.copy(alpha = 0.7f), RoundedCornerShape(10.dp)),
                 contentScale = ContentScale.Crop)
             Text(entry.status.uppercase(), Modifier.align(Alignment.TopStart).padding(5.dp)
                 .clip(RoundedCornerShape(6.dp)).background(Color(0xD9000000))
                 .padding(horizontal = 5.dp, vertical = 3.dp),
-                color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (entry.score != null) {
                 Row(Modifier.align(Alignment.TopEnd).padding(5.dp).clip(RoundedCornerShape(6.dp))
                     .background(Color(0xD9000000)).padding(horizontal = 5.dp, vertical = 3.dp),
@@ -672,14 +683,22 @@ private fun LibraryGridCard(entry: LibraryEntry, onOpen: () -> Unit, onProgress:
         }
         Text(entry.title, color = RykoBrand.TextPrimary, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
-        Text(
-            if (entry.total > 0) "${entry.progress}/${entry.total} ${if (entry.type == "Manga") "chapters" else "episodes"}"
-            else if (entry.type == "Manga") "Chapter ${entry.progress}" else "Episode ${entry.progress}",
-            color = LibraryMuted, fontSize = 10.sp, maxLines = 1
-        )
-        LinearProgressIndicator(progress = { fraction },
-            modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)),
-            color = LibraryAccent, trackColor = RykoBrand.Border)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (entry.total > 0) "${entry.progress}/${entry.total}" else "${entry.progress}",
+                color = LibraryMuted, fontSize = 10.sp, maxLines = 1, modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = onProgress, contentPadding = PaddingValues(0.dp), modifier = Modifier.height(24.dp)) {
+                Text("+1", color = LibraryAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        if (entry.total > 0) {
+            LinearProgressIndicator(progress = { fraction },
+                modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)),
+                color = LibraryAccent, trackColor = RykoBrand.Border)
+        } else {
+            Spacer(Modifier.height(3.dp))
+        }
     }
 }
 
@@ -779,11 +798,16 @@ private fun LibraryEntryRow(
     val statuses = if (entry.type == "Manga") listOf("Plan to Read", "Reading", "Completed", "On Hold", "Dropped", "Repeating")
         else listOf("Plan to Watch", "Watching", "Completed", "On Hold", "Dropped", "Repeating")
     Row(
-        Modifier.fillMaxWidth().rykoGlass(16.dp, RykoBrand.Surface, 0.32f).clickable(enabled = !reorderMode) { onOpen() }.padding(7.dp),
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(RykoBrand.Surface)
+            .border(1.dp, RykoBrand.Border.copy(alpha = 0.9f), RoundedCornerShape(16.dp))
+            .clickable(enabled = !reorderMode) { onOpen() }
+            .padding(horizontal = 9.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.CenterVertically
     ) {
         AsyncImage(entry.cover.takeIf(String::isNotBlank), entry.title,
-            Modifier.width(64.dp).height(88.dp).clip(RoundedCornerShape(11.dp)).background(RykoBrand.Card).border(1.dp, RykoBrand.Border, RoundedCornerShape(11.dp)),
+            Modifier.width(68.dp).height(96.dp).clip(RoundedCornerShape(11.dp)).background(RykoBrand.Card).border(1.dp, RykoBrand.Border, RoundedCornerShape(11.dp)),
             contentScale = ContentScale.Crop)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(entry.title, color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
