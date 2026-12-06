@@ -31,6 +31,8 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -61,6 +63,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
     var aniListImportNotice by remember { mutableStateOf<String?>(null) }
     var undoProgressEntry by remember { mutableStateOf<LibraryEntry?>(null) }
     var pendingOutboxCount by remember { mutableIntStateOf(0) }
+    var backupNotice by remember { mutableStateOf<String?>(null) }
 
     // Also import when the user opens Library, so list hydration does not depend
     // on visiting the account dashboard after OAuth returns.
@@ -98,7 +101,12 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
     }
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var reorderMode by remember { mutableStateOf(false) }
-    var viewMode by remember { mutableStateOf(displayPrefs.getString("view_mode", "Grid") ?: "Grid") }
+    var viewMode by remember {
+        mutableStateOf(
+            if (!displayPrefs.getBoolean("grid_default_migrated", false)) "Grid"
+            else displayPrefs.getString("view_mode", "Grid") ?: "Grid"
+        )
+    }
     var showContinueSection by remember { mutableStateOf(displayPrefs.getBoolean("show_continue_section", true)) }
     var showFilters by remember { mutableStateOf(false) }
     var showDisplaySettings by remember { mutableStateOf(false) }
@@ -107,6 +115,32 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
     var minimumScore by remember { mutableFloatStateOf(0f) }
     var smartCollection by remember { mutableStateOf("All titles") }
     var refreshKey by remember { mutableIntStateOf(0) }
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) scope.launch {
+            runCatching {
+                val backup = LibraryStore.exportBackup(context)
+                val output = context.contentResolver.openOutputStream(uri) ?: error("Could not open the selected file.")
+                output.bufferedWriter().use { it.write(backup) }
+            }.onSuccess { backupNotice = "Library backup exported successfully." }
+                .onFailure { backupNotice = "Backup export failed: ${it.message ?: "Unknown error"}" }
+        }
+    }
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) scope.launch {
+            runCatching {
+                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("Could not read the selected backup.")
+                LibraryStore.restoreBackup(context, raw)
+            }.onSuccess { count ->
+                refreshKey++
+                backupNotice = "Restored $count library entries. Existing entries with matching IDs were updated."
+            }.onFailure { backupNotice = "Restore failed: ${it.message ?: "Unknown error"}" }
+        }
+    }
 
     LaunchedEffect(refreshKey, storeRevision) {
         LibraryStore.awaitPendingWrites()
@@ -148,7 +182,9 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
     }
     val types = listOf("Anime", "Manga", "Videos")
     val mediaType = types[selectedType]
-    LaunchedEffect(viewMode) { displayPrefs.edit().putString("view_mode", viewMode).apply() }
+    LaunchedEffect(viewMode) {
+        displayPrefs.edit().putString("view_mode", viewMode).putBoolean("grid_default_migrated", true).apply()
+    }
     LaunchedEffect(showContinueSection) { displayPrefs.edit().putBoolean("show_continue_section", showContinueSection).apply() }
     LaunchedEffect(sortMode, mediaType) {
         if (mediaType != "Videos") displayPrefs.edit().putString("sort_$mediaType", sortMode).apply()
@@ -202,6 +238,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
             else -> matching.sortedByDescending { it.updatedAt }
         }
     }
+    val recentActivity = remember(refreshKey, storeRevision) { LibraryStore.activityHistory(context).take(8) }
     val continueEntries = remember(allEntries, mediaType) {
         val activeStatus = if (mediaType == "Manga") "Reading" else "Watching"
         allEntries.filter { it.status == activeStatus && it.progress > 0 }
@@ -358,6 +395,27 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                 val completedCount = allEntries.count { it.status == "Completed" }
                 LibraryCollectionSummary(total = allEntries.size, active = activeCount, completed = completedCount)
             }
+            if (recentActivity.isNotEmpty()) {
+                item(key = "library-activity-timeline") {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
+                            .clip(RoundedCornerShape(16.dp)).background(RykoBrand.Surface)
+                            .border(1.dp, RykoBrand.Border, RoundedCornerShape(16.dp)).padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        Text("RECENT ACTIVITY", color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        recentActivity.forEach { event ->
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(event.title, color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                val progressText = if (event.fromProgress != event.toProgress) " · ${event.fromProgress} → ${event.toProgress}" else ""
+                                Text("${event.action}$progressText · ${event.status}", color = LibraryMuted, fontSize = 11.sp)
+                                Text(java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(event.timestamp)),
+                                    color = LibraryMuted, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
+            }
             if (showContinueSection && continueEntries.isNotEmpty() && search.isBlank() && selectedStatus == "All" && !favouritesOnly) {
                 item(key = "library-continue") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -426,8 +484,9 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                 filtered.chunked(3).forEachIndexed { rowIndex, row ->
                     item(key = "library-grid-row-$rowIndex") {
                         Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 6.dp, bottom = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.Top
                         ) {
                             row.forEach { entry ->
                                 Box(Modifier.weight(1f)) {
@@ -496,6 +555,18 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                         Text("Show the quick-resume row above your collection", color = LibraryMuted, fontSize = 12.sp)
                     }
                     Switch(checked = showContinueSection, onCheckedChange = { showContinueSection = it })
+                }
+                Divider(color = RykoBrand.Border)
+                Text("BACKUP & RESTORE", color = LibraryMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Export your local entries and recent activity as a JSON backup, or restore them later.", color = LibraryMuted, fontSize = 12.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { exportBackupLauncher.launch("ryko-library-backup.json") }, modifier = Modifier.weight(1f)) {
+                        Text("Export backup")
+                    }
+                    Button(onClick = { importBackupLauncher.launch(arrayOf("application/json", "text/*")) }, modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = LibraryAccent, contentColor = RykoBrand.OnPrimary)) {
+                        Text("Restore backup")
+                    }
                 }
                 Button(onClick = { showDisplaySettings = false }, modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = LibraryAccent, contentColor = RykoBrand.OnPrimary)) {
@@ -571,9 +642,9 @@ private fun LibraryGridCard(entry: LibraryEntry, onOpen: () -> Unit, onProgress:
         Modifier.fillMaxWidth()
             .clip(cardShape)
             .background(RykoBrand.Surface)
-            .border(1.dp, RykoBrand.Border.copy(alpha = 0.9f), cardShape)
+            .border(1.dp, RykoBrand.Border.copy(alpha = 0.95f), cardShape)
             .clickable { onOpen() }
-            .padding(7.dp),
+            .padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Box {
@@ -599,8 +670,8 @@ private fun LibraryGridCard(entry: LibraryEntry, onOpen: () -> Unit, onProgress:
                     color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
             }
         }
-        Text(entry.title, color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-            maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(entry.title, color = RykoBrand.TextPrimary, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold,
+            maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
         Text(
             if (entry.total > 0) "${entry.progress}/${entry.total} ${if (entry.type == "Manga") "chapters" else "episodes"}"
             else if (entry.type == "Manga") "Chapter ${entry.progress}" else "Episode ${entry.progress}",
