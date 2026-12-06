@@ -114,7 +114,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
     var favouritesOnly by remember { mutableStateOf(false) }
     var selectedGenre by remember { mutableStateOf("All genres") }
     var minimumScore by remember { mutableFloatStateOf(0f) }
-    var smartCollection by remember { mutableStateOf("All titles") }
+    var smartCollection by remember { mutableStateOf("All") }
     var refreshKey by remember { mutableIntStateOf(0) }
     val exportBackupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -207,8 +207,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
     }
     val counts = remember(allEntries) { allEntries.groupingBy(LibraryEntry::status).eachCount() }
     val hasCustomOrder = mediaType != "Videos" && LibraryStore.hasCustomOrder(context, mediaType)
-    val sortOptions = listOf("Recently updated", "Recently added", "Title A–Z", "Highest score", "Most progress") +
-        if (hasCustomOrder) listOf("Custom order") else emptyList()
+    val sortOptions = listOf("Recently updated", "Recently added", "Title A–Z", "Highest score", "Most progress", "Custom order")
     val filtered = remember(allEntries, selectedStatus, search, hasCustomOrder, reorderMode, sortMode, favouritesOnly, selectedGenre, minimumScore, smartCollection) {
         val matching = allEntries
             .filter { selectedStatus == "All" || it.status == selectedStatus }
@@ -231,7 +230,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                     it.genres.any { genre -> genre.contains(search, ignoreCase = true) }
             }
         when {
-            sortMode == "Custom order" && hasCustomOrder -> matching
+            sortMode == "Custom order" -> matching
             reorderMode -> matching
             sortMode == "Recently added" -> matching.sortedByDescending { it.savedAt }
             sortMode == "Title A–Z" -> matching.sortedBy { it.title.lowercase() }
@@ -288,7 +287,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                         Icon(Icons.Default.Close, "Clear search", tint = LibraryMuted)
                     }
                     IconButton(onClick = { showFilters = true }) {
-                        Icon(Icons.Default.Tune, "Filter library", tint = if (favouritesOnly || selectedGenre != "All genres" || minimumScore > 0f || selectedStatus != "All" || smartCollection != "All titles") LibraryAccent else LibraryMuted)
+                        Icon(Icons.Default.Tune, "Filter library", tint = if (favouritesOnly || selectedGenre != "All genres" || minimumScore > 0f || selectedStatus != "All" || smartCollection != "All") LibraryAccent else LibraryMuted)
                     }
                     TextButton(onClick = { showDisplaySettings = true }, contentPadding = PaddingValues(horizontal = 6.dp)) {
                         Text("Display", color = LibraryAccent, fontSize = 12.sp)
@@ -318,8 +317,8 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     statusOptions.forEach { status ->
                         FilterChip(
-                            selected = selectedStatus == status && smartCollection == "All titles",
-                            onClick = { selectedStatus = status; smartCollection = "All titles" },
+                            selected = selectedStatus == status && smartCollection == "All",
+                            onClick = { selectedStatus = status; smartCollection = "All" },
                             label = { Text("$status  ${if (status == "All") allEntries.size else counts[status] ?: 0}", fontSize = 12.sp) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = RykoBrand.Border, selectedLabelColor = RykoBrand.TextPrimary,
@@ -336,7 +335,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                         } },
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = RykoBrand.Border, selectedLabelColor = RykoBrand.TextPrimary)
                     )
-                    listOf("All titles", "In progress", "High rated", "Backlog", "Recently added").forEach { collection ->
+                    listOf("All", "In progress", "High rated", "Backlog", "Recently added").forEach { collection ->
                         FilterChip(
                             selected = smartCollection == collection,
                             onClick = { smartCollection = collection; selectedStatus = "All" },
@@ -400,7 +399,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                 }
             }
             if (showContinueSection && continueEntries.isNotEmpty() && search.isBlank() && selectedStatus == "All" &&
-                smartCollection == "All titles" && !favouritesOnly && selectedGenre == "All genres" && minimumScore <= 0f) {
+                smartCollection == "All" && !favouritesOnly && selectedGenre == "All genres" && minimumScore <= 0f) {
                 item(key = "library-continue") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -429,7 +428,15 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                         Text("${filtered.size} TITLES", color = RykoBrand.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
                         Text(sortMode, color = LibraryMuted, fontSize = 12.sp)
                     }
-                    IconButton(onClick = { viewMode = if (viewMode == "Grid") "List" else "Grid" }) {
+                    if (sortMode == "Custom order" && viewMode == "List") {
+                        TextButton(onClick = { reorderMode = !reorderMode }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                            Text(if (reorderMode) "Done" else "Reorder", color = LibraryAccent, fontSize = 12.sp)
+                        }
+                    }
+                    IconButton(onClick = {
+                        viewMode = if (viewMode == "Grid") "List" else "Grid"
+                        reorderMode = false
+                    }) {
                         Icon(if (viewMode == "Grid") Icons.Default.ViewList else Icons.Default.GridView,
                             contentDescription = "Switch library layout", tint = LibraryAccent)
                     }
@@ -563,6 +570,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                 }
                 Divider(color = RykoBrand.Border)
                 Text("BACKUP & RESTORE", color = LibraryMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                backupNotice?.let { Text(it, color = if (it.contains("failed", true)) Color(0xFFFFA6AE) else LibraryAccent, fontSize = 12.sp) }
                 Text("Export your local entries and recent activity as a JSON backup, or restore them later.", color = LibraryMuted, fontSize = 12.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { exportBackupLauncher.launch("ryko-library-backup.json") }, modifier = Modifier.weight(1f)) {
@@ -596,7 +604,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                         selectedGenre = "All genres"
                         minimumScore = 0f
                         selectedStatus = "All"
-                        smartCollection = "All titles"
+                        smartCollection = "All"
                     }) { Text("Reset", color = LibraryAccent) }
                 }
                 Text("GENRE", color = LibraryMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -663,7 +671,7 @@ private fun LibraryGridCard(entry: LibraryEntry, onOpen: () -> Unit, onProgress:
                 Modifier.fillMaxWidth().aspectRatio(0.68f).clip(RoundedCornerShape(10.dp)).background(RykoBrand.Card).border(1.dp, RykoBrand.Border.copy(alpha = 0.7f), RoundedCornerShape(10.dp)),
                 contentScale = ContentScale.Crop)
             Text(entry.status.uppercase(), Modifier.align(Alignment.TopStart).padding(5.dp)
-                .clip(RoundedCornerShape(6.dp)).background(Color(0xD9000000))
+                .widthIn(max = 74.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xD9000000))
                 .padding(horizontal = 5.dp, vertical = 3.dp),
                 color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (entry.score != null) {
