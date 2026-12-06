@@ -91,11 +91,17 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
     var selectedType by remember { mutableIntStateOf(0) }
     var selectedStatus by remember { mutableStateOf("All") }
     var search by remember { mutableStateOf("") }
-    var sortMode by remember { mutableStateOf(if (LibraryStore.hasCustomOrder(context, "Anime")) "Custom order" else "Recently updated") }
+    val displayPrefs = remember { context.getSharedPreferences("ryko_library_display", android.content.Context.MODE_PRIVATE) }
+    var sortMode by remember {
+        mutableStateOf(displayPrefs.getString("sort_Anime", null)
+            ?: if (LibraryStore.hasCustomOrder(context, "Anime")) "Custom order" else "Recently updated")
+    }
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var reorderMode by remember { mutableStateOf(false) }
-    var viewMode by remember { mutableStateOf("Grid") }
+    var viewMode by remember { mutableStateOf(displayPrefs.getString("view_mode", "Grid") ?: "Grid") }
+    var showContinueSection by remember { mutableStateOf(displayPrefs.getBoolean("show_continue_section", true)) }
     var showFilters by remember { mutableStateOf(false) }
+    var showDisplaySettings by remember { mutableStateOf(false) }
     var favouritesOnly by remember { mutableStateOf(false) }
     var selectedGenre by remember { mutableStateOf("All genres") }
     var minimumScore by remember { mutableFloatStateOf(0f) }
@@ -141,6 +147,11 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
     }
     val types = listOf("Anime", "Manga", "Videos")
     val mediaType = types[selectedType]
+    LaunchedEffect(viewMode) { displayPrefs.edit().putString("view_mode", viewMode).apply() }
+    LaunchedEffect(showContinueSection) { displayPrefs.edit().putBoolean("show_continue_section", showContinueSection).apply() }
+    LaunchedEffect(sortMode, mediaType) {
+        if (mediaType != "Videos") displayPrefs.edit().putString("sort_$mediaType", sortMode).apply()
+    }
     val statusOptions = when (mediaType) {
         "Anime" -> listOf("All", "Watching", "Plan to Watch", "Completed", "On Hold", "Dropped", "Repeating")
         "Manga" -> listOf("All", "Reading", "Plan to Read", "Completed", "On Hold", "Dropped", "Repeating")
@@ -229,6 +240,9 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                     IconButton(onClick = { showFilters = true }) {
                         Icon(Icons.Default.Tune, "Filter library", tint = if (favouritesOnly || selectedGenre != "All genres" || minimumScore > 0f) LibraryAccent else LibraryMuted)
                     }
+                    TextButton(onClick = { showDisplaySettings = true }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                        Text("Display", color = LibraryAccent, fontSize = 12.sp)
+                    }
                 }
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(RykoBrand.Surface).padding(4.dp),
@@ -241,7 +255,8 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                                 .clickable {
                                     selectedType = index
                                     selectedStatus = "All"
-                                    sortMode = if (LibraryStore.hasCustomOrder(context, label)) "Custom order" else "Recently updated"
+                                    sortMode = displayPrefs.getString("sort_$label", null)
+                                        ?: if (LibraryStore.hasCustomOrder(context, label)) "Custom order" else "Recently updated"
                                 }.padding(vertical = 9.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -314,7 +329,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                 )
             }
         } else {
-            if (continueEntries.isNotEmpty() && search.isBlank() && selectedStatus == "All" && !favouritesOnly) {
+            if (showContinueSection && continueEntries.isNotEmpty() && search.isBlank() && selectedStatus == "All" && !favouritesOnly) {
                 item(key = "library-continue") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -423,6 +438,39 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                             }
                         }
                     )
+                }
+            }
+        }
+    }
+
+
+    if (showDisplaySettings) {
+        ModalBottomSheet(
+            onDismissRequest = { showDisplaySettings = false },
+            containerColor = RykoBrand.Surface,
+            contentColor = RykoBrand.TextPrimary
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text("Library display", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("Choose how your collection is presented. These preferences are saved on this device.", color = LibraryMuted, fontSize = 12.sp)
+                Text("LAYOUT", color = LibraryMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = viewMode == "Grid", onClick = { viewMode = "Grid" }, label = { Text("Grid") })
+                    FilterChip(selected = viewMode == "List", onClick = { viewMode = "List" }, label = { Text("List") })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Continue watching / reading")
+                        Text("Show the quick-resume row above your collection", color = LibraryMuted, fontSize = 12.sp)
+                    }
+                    Switch(checked = showContinueSection, onCheckedChange = { showContinueSection = it })
+                }
+                Button(onClick = { showDisplaySettings = false }, modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = LibraryAccent, contentColor = RykoBrand.OnPrimary)) {
+                    Text("Done")
                 }
             }
         }
