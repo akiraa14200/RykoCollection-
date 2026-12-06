@@ -105,6 +105,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
     var favouritesOnly by remember { mutableStateOf(false) }
     var selectedGenre by remember { mutableStateOf("All genres") }
     var minimumScore by remember { mutableFloatStateOf(0f) }
+    var smartCollection by remember { mutableStateOf("All titles") }
     var refreshKey by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(refreshKey, storeRevision) {
@@ -170,12 +171,22 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
     val hasCustomOrder = mediaType != "Videos" && LibraryStore.hasCustomOrder(context, mediaType)
     val sortOptions = listOf("Recently updated", "Recently added", "Title A–Z", "Highest score", "Most progress") +
         if (hasCustomOrder) listOf("Custom order") else emptyList()
-    val filtered = remember(allEntries, selectedStatus, search, hasCustomOrder, reorderMode, sortMode, favouritesOnly, selectedGenre, minimumScore) {
+    val filtered = remember(allEntries, selectedStatus, search, hasCustomOrder, reorderMode, sortMode, favouritesOnly, selectedGenre, minimumScore, smartCollection) {
         val matching = allEntries
             .filter { selectedStatus == "All" || it.status == selectedStatus }
             .filter { !favouritesOnly || it.customLists.any { (name, enabled) -> enabled && name.equals("Favourites", true) } }
             .filter { selectedGenre == "All genres" || it.genres.any { genre -> genre.equals(selectedGenre, true) } }
             .filter { (it.score ?: 0.0) >= minimumScore.toDouble() }
+            .filter { entry ->
+                when (smartCollection) {
+                    "In progress" -> entry.status == "Watching" || entry.status == "Reading" || entry.status == "Repeating"
+                    "Completed" -> entry.status == "Completed"
+                    "High rated" -> (entry.score ?: 0.0) >= 80.0
+                    "Backlog" -> entry.status == "Plan to Watch" || entry.status == "Plan to Read"
+                    "Recently added" -> System.currentTimeMillis() - entry.savedAt <= 30L * 24L * 60L * 60L * 1000L
+                    else -> true
+                }
+            }
             .filter {
                 search.isBlank() || it.title.contains(search, ignoreCase = true) ||
                     it.format.contains(search, ignoreCase = true) ||
@@ -287,6 +298,24 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = RykoBrand.Border, selectedLabelColor = RykoBrand.TextPrimary)
                     )
                 }
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("SMART COLLECTIONS", color = LibraryMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        listOf("All titles", "In progress", "Completed", "High rated", "Backlog", "Recently added").forEach { collection ->
+                            FilterChip(
+                                selected = smartCollection == collection,
+                                onClick = { smartCollection = collection; selectedStatus = "All" },
+                                label = { Text(collection, fontSize = 12.sp) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = RykoBrand.Border,
+                                    selectedLabelColor = RykoBrand.TextPrimary,
+                                    containerColor = RykoBrand.Surface,
+                                    labelColor = LibraryMuted
+                                )
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -329,6 +358,11 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                 )
             }
         } else {
+            item(key = "library-statistics") {
+                val activeCount = allEntries.count { it.status == "Watching" || it.status == "Reading" || it.status == "Repeating" }
+                val completedCount = allEntries.count { it.status == "Completed" }
+                LibraryCollectionSummary(total = allEntries.size, active = activeCount, completed = completedCount)
+            }
             if (showContinueSection && continueEntries.isNotEmpty() && search.isBlank() && selectedStatus == "All" && !favouritesOnly) {
                 item(key = "library-continue") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
