@@ -206,9 +206,8 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
         }
     }
     val counts = remember(allEntries) { allEntries.groupingBy(LibraryEntry::status).eachCount() }
-    val hasCustomOrder = mediaType != "Videos" && LibraryStore.hasCustomOrder(context, mediaType)
     val sortOptions = listOf("Recently updated", "Recently added", "Title A–Z", "Highest score", "Most progress", "Custom order")
-    val filtered = remember(allEntries, selectedStatus, search, hasCustomOrder, reorderMode, sortMode, favouritesOnly, selectedGenre, minimumScore, smartCollection) {
+    val filtered = remember(allEntries, selectedStatus, search, reorderMode, sortMode, favouritesOnly, selectedGenre, minimumScore, smartCollection) {
         val matching = allEntries
             .filter { selectedStatus == "All" || it.status == selectedStatus }
             .filter { !favouritesOnly || it.customLists.any { (name, enabled) -> enabled && name.equals("Favourites", true) } }
@@ -304,6 +303,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                                 .clickable {
                                     selectedType = index
                                     selectedStatus = "All"
+                                    reorderMode = false
                                     sortMode = displayPrefs.getString("sort_$label", null)
                                         ?: if (LibraryStore.hasCustomOrder(context, label)) "Custom order" else "Recently updated"
                                 }.padding(vertical = 9.dp),
@@ -335,7 +335,7 @@ fun NativeLibraryPage(refreshToken: Int = 0, isActive: Boolean = true, hazeState
                         } },
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = RykoBrand.Border, selectedLabelColor = RykoBrand.TextPrimary)
                     )
-                    listOf("All", "In progress", "High rated", "Backlog", "Recently added").forEach { collection ->
+                    listOf("In progress", "High rated", "Backlog", "Recently added").forEach { collection ->
                         FilterChip(
                             selected = smartCollection == collection,
                             onClick = { smartCollection = collection; selectedStatus = "All" },
@@ -807,6 +807,7 @@ private fun LibraryEntryRow(
         else listOf("Plan to Watch", "Watching", "Completed", "On Hold", "Dropped", "Repeating")
     Row(
         Modifier.fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 5.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(RykoBrand.Surface)
             .border(1.dp, RykoBrand.Border.copy(alpha = 0.9f), RoundedCornerShape(16.dp))
