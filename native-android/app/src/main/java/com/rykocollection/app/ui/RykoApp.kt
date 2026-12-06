@@ -518,6 +518,16 @@ private fun NativeHome(
     var airingLoadedAt by remember(mangaMode, catalogueProvider) { mutableStateOf(0L) }
     var followedMediaIds by remember(context) { mutableStateOf(AiringFollowStore.followedIds(context)) }
     var reminderKeys by remember(context) { mutableStateOf(AiringReminderScheduler.scheduledKeys(context)) }
+    var showHomeCustomize by remember { mutableStateOf(false) }
+    val homeSectionOptions = listOf("Featured", "Continue", "Trending", "Popular", "Schedule", "Top 10", "New Releases", "Upcoming", "Trailers")
+    val homeSectionPrefs = remember(context, mangaMode) {
+        context.getSharedPreferences("ryko_home_dashboard_${if (mangaMode) "manga" else "anime"}", Context.MODE_PRIVATE)
+    }
+    val homeSections = remember(homeSectionPrefs) {
+        androidx.compose.runtime.mutableStateMapOf<String, Boolean>().apply {
+            homeSectionOptions.forEach { put(it, homeSectionPrefs.getBoolean(it, true)) }
+        }
+    }
 
     LaunchedEffect(isActive, mangaMode, catalogueProvider, airingLoadedAt) {
         if (!isActive || mangaMode || catalogueProvider != CatalogueProvider.ANILIST) return@LaunchedEffect
@@ -711,7 +721,7 @@ private fun NativeHome(
                 HomeInitialSkeleton(homeShimmerProgress)
             }
         } else {
-        if (slides.isNotEmpty()) {
+        if (homeSections["Featured"] != false && slides.isNotEmpty()) {
             item(key = "home_featured_carousel", contentType = "home-featured") {
                 val pagerState = rememberPagerState(pageCount = { slides.size })
                 LaunchedEffect(slides.size, mangaMode, catalogueProvider, isActive) {
@@ -788,10 +798,13 @@ private fun NativeHome(
                         pool.randomOrNull()?.let { onEntry(it.id, catalogueProvider.label) }
                     }
                 }
+                item(key = "quick_customize", contentType = "home-quick-action") {
+                    HomeQuickAction("Customize", Icons.Default.Tune) { showHomeCustomize = true }
+                }
             }
         }
 
-        if (continueEntries.isNotEmpty()) {
+        if (homeSections["Continue"] != false && continueEntries.isNotEmpty()) {
             item(key = "home_continue_header", contentType = "home-section-header") {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     HomeSectionTitle(if (mangaMode) "Continue Reading" else "Continue Watching", "YOUR ANILIST PROGRESS")
@@ -804,7 +817,7 @@ private fun NativeHome(
             }
         }
 
-        categories.filter { it == "Trending" || it == "Popular" }.forEach { category ->
+        categories.filter { (it == "Trending" || it == "Popular") && homeSections[it] != false }.forEach { category ->
             val genreItems = categoryLists[category].orEmpty()
             val shown = genreItems.take(shownCounts[category] ?: 6)
             item(key = "section_${category}_header", contentType = "home-section-header") {
@@ -885,7 +898,7 @@ private fun NativeHome(
             }
         }
 
-        item(key = "home_weekly_airing_schedule", contentType = "home-airing-schedule") {
+        if (homeSections["Schedule"] != false) item(key = "home_weekly_airing_schedule", contentType = "home-airing-schedule") {
             AiringScheduleSection(
                 schedule = airingSchedule,
                 loading = airingLoading,
@@ -911,7 +924,7 @@ private fun NativeHome(
             )
         }
 
-        item(key = "home_top_ten", contentType = "home-top-ten") {
+        if (homeSections["Top 10"] != false) item(key = "home_top_ten", contentType = "home-top-ten") {
             Column(
                 modifier = Modifier.bringIntoViewRequester(topTenBringIntoViewRequester),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -935,7 +948,7 @@ private fun NativeHome(
             }
         }
 
-        categories.filter { it == "New Releases" || it == "Upcoming" }.forEach { category ->
+        categories.filter { (it == "New Releases" || it == "Upcoming") && homeSections[it] != false }.forEach { category ->
             val genreItems = categoryLists[category].orEmpty()
             val shown = genreItems.take(shownCounts[category] ?: 6)
             item(key = "section_${category}_header", contentType = "home-section-header") {
@@ -1016,7 +1029,7 @@ private fun NativeHome(
             }
         }
 
-        if (!mangaMode && videos.isNotEmpty()) {
+        if (homeSections["Trailers"] != false && !mangaMode && videos.isNotEmpty()) {
             item(key = "home_trailers", contentType = "home-trailer-section") {
                 Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
                     HomeSectionTitle("Watch trailers", "OFFICIAL YOUTUBE VIDEOS")
@@ -1049,6 +1062,35 @@ private fun NativeHome(
         }
 
         error?.let { message -> item(key = "home_error", contentType = "home-error") { Text(message, color = Color(0xFFFF9C9C), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 18.dp)) } }
+    }
+    if (showHomeCustomize) {
+        AlertDialog(
+            onDismissRequest = { showHomeCustomize = false },
+            title = { Text("Customize Home") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Choose which sections appear on this Home tab.", color = RykoBrand.TextSecondary, fontSize = 12.sp)
+                    homeSectionOptions.forEach { section ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(section, modifier = Modifier.weight(1f), color = RykoBrand.TextPrimary, fontSize = 14.sp)
+                            Checkbox(
+                                checked = homeSections[section] != false,
+                                onCheckedChange = { enabled ->
+                                    homeSections[section] = enabled
+                                    homeSectionPrefs.edit().putBoolean(section, enabled).apply()
+                                }
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showHomeCustomize = false }) { Text("Done", color = RykoBrand.Primary) }
+            },
+            containerColor = RykoBrand.Surface,
+            titleContentColor = RykoBrand.TextPrimary,
+            textContentColor = RykoBrand.TextPrimary
+        )
     }
 }
 
