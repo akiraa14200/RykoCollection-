@@ -25,16 +25,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
-import io.github.jan.supabase.SupabaseClient
-import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import com.rykocollection.app.BuildConfig
+import com.rykocollection.app.data.CloudflareComicAdminProvider
+import com.rykocollection.app.data.ComicType
+import androidx.compose.runtime.DisposableEffect
 
 private val ClassificationAdminPanel = Color(0xFF101015)
 private val ClassificationAdminMuted = Color(0xFFA1A1AA)
@@ -45,8 +45,10 @@ private fun JsonObject.classificationText(key: String): String =
     this[key]?.let { runCatching { it.jsonPrimitive.content }.getOrNull() }.orEmpty()
 
 @Composable
-internal fun AdminComicClassificationPanel(client: SupabaseClient) {
+internal fun AdminComicClassificationPanel(accessToken: String) {
     val scope = rememberCoroutineScope()
+    val provider = remember { CloudflareComicAdminProvider(BuildConfig.RYKO_WORKER_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY) }
+    DisposableEffect(provider) { onDispose { provider.close() } }
     var rows by remember { mutableStateOf<List<JsonObject>>(emptyList()) }
     var search by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -57,10 +59,7 @@ internal fun AdminComicClassificationPanel(client: SupabaseClient) {
         busy = true
         error = null
         try {
-            rows = client.postgrest["comic_classifications"].select {
-                order("last_checked", io.github.jan.supabase.postgrest.query.Order.DESCENDING)
-                limit(500)
-            }.decodeList<JsonObject>()
+            rows = provider.list(accessToken)
         } catch (t: Throwable) {
             error = t.message ?: "Classification records could not be loaded."
         } finally { busy = false }
@@ -116,18 +115,7 @@ internal fun AdminComicClassificationPanel(client: SupabaseClient) {
                                         busy = true
                                         error = null
                                         try {
-                                            client.postgrest["comic_classifications"].upsert(buildJsonObject {
-                                                put("anilist_id", id)
-                                                put("title", title)
-                                                put("comic_type", type)
-                                                put("confidence", if (type == "UNKNOWN") 0 else 100)
-                                                put("reason", "Manually corrected by an administrator.")
-                                                put("sources", sources)
-                                                put("verified", type != "UNKNOWN")
-                                                put("manually_corrected", true)
-                                                put("last_checked", java.time.Instant.now().toString())
-                                                put("updated_at", java.time.Instant.now().toString())
-                                            }) { onConflict = "anilist_id" }
+                                            provider.override(accessToken, id, title, ComicType.valueOf(type))
                                             notice = "Manual classification saved for " + title + "."
                                             reload()
                                         } catch (t: Throwable) {
@@ -150,7 +138,7 @@ internal fun AdminComicClassificationPanel(client: SupabaseClient) {
                         scope.launch {
                             busy = true
                             try {
-                                client.postgrest["comic_classifications"].delete { filter { eq("anilist_id", id) } }
+                                provider.reset(accessToken, id)
                                 notice = "Classification reset. It will be researched next time the details page opens."
                                 reload()
                             } catch (t: Throwable) {
