@@ -38,7 +38,8 @@ private val adminTabs = listOf(
     AdminTab("overview", "Overview"), AdminTab("catalogue", "Catalogue"),
     AdminTab("characters", "Characters"), AdminTab("videos", "Related videos"),
     AdminTab("moderation", "Moderation"), AdminTab("reports", "Reports"),
-    AdminTab("settings", "Website settings"), AdminTab("storage", "Storage")
+    AdminTab("settings", "Website settings"), AdminTab("storage", "Storage"),
+    AdminTab("classification", "Classification")
 )
 
 private fun JsonObject.str(key: String, fallback: String = ""): String =
@@ -293,6 +294,7 @@ internal fun NativeAdminWorkspacePage(
                                         "moderation" -> Icons.Outlined.Shield
                                         "reports" -> Icons.Outlined.Flag
                                         "settings" -> Icons.Outlined.Settings
+                                        "classification" -> Icons.Outlined.Public
                                         else -> Icons.Outlined.Cloud
                                     }, null, tint = if (active) AdminAccent else AdminMuted, modifier = Modifier.size(18.dp))
                                     Text(when (item.id) { "videos" -> "Videos"; "settings" -> "Settings"; else -> item.label }, color = if (active) Color.White else AdminMuted, fontSize = 9.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
@@ -308,6 +310,9 @@ internal fun NativeAdminWorkspacePage(
             if (loading && titles.isEmpty()) {
                 Box(Modifier.fillMaxWidth().padding(35.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AdminAccent) }
             } else when (tab) {
+                "classification" -> {
+                    AdminComicClassificationPanel(client)
+                }
                 "overview" -> {
                     AdminSectionHeading("LIVE DATABASE", "Dashboard overview", "Current counts from the shared website database.")
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
