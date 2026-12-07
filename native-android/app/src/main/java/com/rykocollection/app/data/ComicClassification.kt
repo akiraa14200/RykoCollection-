@@ -156,11 +156,56 @@ class SupabaseComicSearchProvider(
         return response.results.take(limit.coerceIn(1, 5))
     }
 
+    suspend fun research(
+        anilistId: Int,
+        title: String,
+        alternativeTitles: List<String>
+    ): RemoteComicClassification {
+        val response: ResearchEnvelope = client.post(
+            supabaseUrl.trimEnd('/') + "/functions/v1/comic-search"
+        ) {
+            header("apikey", publishableKey)
+            header("Authorization", "Bearer $publishableKey")
+            contentType(ContentType.Application.Json)
+            setBody(ResearchRequest(
+                anilist_id = anilistId,
+                title = title.take(180),
+                alternative_titles = alternativeTitles.take(5)
+            ))
+        }.body()
+        if (!response.error.isNullOrBlank()) throw IllegalStateException(response.error)
+        return response.classification ?: throw IllegalStateException("Comic research returned no classification.")
+    }
+
     fun close() = client.close()
 }
 
 @Serializable
 private data class SearchRequest(val query: String, val limit: Int)
+
+@Serializable
+private data class ResearchRequest(
+    val action: String = "research",
+    val anilist_id: Int,
+    val title: String,
+    val alternative_titles: List<String> = emptyList()
+)
+
+@Serializable
+data class RemoteComicClassification(
+    val type: String = "UNKNOWN",
+    val confidence: Int = 0,
+    val reason: String = "",
+    val sources: List<String> = emptyList(),
+    val verified: Boolean = false,
+    val manually_corrected: Boolean = false
+)
+
+@Serializable
+private data class ResearchEnvelope(
+    val classification: RemoteComicClassification? = null,
+    val error: String? = null
+)
 
 class ComicResearchEngine(
     private val searchProvider: ComicSearchProvider,
@@ -390,7 +435,16 @@ class ComicClassificationRepository(context: Context) {
 
         val task = active.computeIfAbsent(id) {
             scope.async {
-                val result = engine.research(title, alternativeTitles)
+                val remote = runCatching { provider.research(id, title, alternativeTitles) }.getOrNull()
+                val result = if (remote != null) {
+                    ClassificationResult(
+                        type = runCatching { ComicType.valueOf(remote.type) }.getOrDefault(ComicType.UNKNOWN),
+                        confidence = remote.confidence.coerceIn(0, 100),
+                        reason = remote.reason,
+                        sources = remote.sources,
+                        verified = remote.verified
+                    )
+                } else engine.research(title, alternativeTitles)
                 val entity = ComicClassificationEntity(
                     anilistId = id,
                     title = title,
@@ -400,7 +454,7 @@ class ComicClassificationRepository(context: Context) {
                     reason = result.reason,
                     sourcesJson = Json.encodeToString(result.sources),
                     verified = result.verified,
-                    manuallyCorrected = false,
+                    manuallyCorrected = remote?.manually_corrected == true,
                     lastChecked = System.currentTimeMillis()
                 )
                 dao.put(entity)
