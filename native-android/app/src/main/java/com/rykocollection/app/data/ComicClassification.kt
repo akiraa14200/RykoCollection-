@@ -16,62 +16,23 @@ import io.ktor.client.engine.android.Android
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.header
+import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
-import io.github.jan.supabase.postgrest.postgrest
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.Json
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.math.max
 
 enum class ComicType { MANGA, MANHWA, MANHUA, UNKNOWN }
-
-@Serializable
-data class SearchResult(
-    val title: String = "",
-    val url: String = "",
-    val snippet: String = ""
-)
-
-@Serializable
-data class ComicSearchEnvelope(
-    val results: List<SearchResult> = emptyList(),
-    val error: String? = null
-)
-
-data class ComicEvidence(
-    val title: String,
-    val originalCountry: String?,
-    val creator: String?,
-    val publisher: String?,
-    val officialPlatform: String?,
-    val publicationDescription: String?,
-    val sourceUrl: String,
-    val sourceReliability: Int
-)
-
-data class ClassificationResult(
-    val type: ComicType,
-    val confidence: Int,
-    val reason: String,
-    val sources: List<String>,
-    val verified: Boolean
-)
 
 @Entity(tableName = "comic_classifications")
 data class ComicClassificationEntity(
