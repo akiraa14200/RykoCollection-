@@ -32,6 +32,7 @@ android {
 
         buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"$supabasePublishableKey\"")
+        buildConfigField("String", "RYKO_WORKER_URL", "\"$rykoWorkerUrl\"")
     }
 
     buildFeatures {
