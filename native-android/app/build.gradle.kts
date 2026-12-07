@@ -15,6 +15,9 @@ val supabaseUrl = providers.gradleProperty("SUPABASE_URL").orNull?.takeIf { it.i
 val supabasePublishableKey = providers.gradleProperty("SUPABASE_PUBLISHABLE_KEY").orNull?.takeIf { it.isNotBlank() }
     ?: providers.environmentVariable("SUPABASE_PUBLISHABLE_KEY").orNull?.takeIf { it.isNotBlank() }
     ?: "sb_publishable_XrJYTYAGNjlfPsWlP1SfUg_-yr9HBrq"
+val rykoWorkerUrl = providers.gradleProperty("RYKO_WORKER_URL").orNull?.takeIf { it.isNotBlank() }
+    ?: providers.environmentVariable("RYKO_WORKER_URL").orNull?.takeIf { it.isNotBlank() }
+    ?: "https://rykocollection-egress-cache.rykocollection.workers.dev"
 
 android {
     namespace = "com.rykocollection.app"
