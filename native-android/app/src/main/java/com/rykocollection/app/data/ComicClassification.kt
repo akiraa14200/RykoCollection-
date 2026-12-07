@@ -234,7 +234,10 @@ class ComicClassificationRepository(context: Context) {
 
     fun close() = provider.close()
 
-    companion object { const val CACHE_TTL_MILLIS = 1000L * 60 * 60 * 24 * 180 }
+    companion object {
+        const val CACHE_TTL_MILLIS = 1000L * 60 * 60 * 24 * 30
+        const val UNKNOWN_CACHE_TTL_MILLIS = 1000L * 60 * 60 * 24
+    }
 }
 
 /** Admin-only KV operations. The Worker independently checks the signed-in user's admin_users membership. */
