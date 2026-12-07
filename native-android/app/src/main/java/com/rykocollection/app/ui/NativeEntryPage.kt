@@ -122,6 +122,15 @@ fun NativeEntryPage(id:Int,mangaMode:Boolean,onSignIn:()->Unit = {}) {
             }
             context.startActivity(Intent.createChooser(share,"Share entry"))
         }
+        if (mangaMode) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                ComicClassificationBadge(
+                    anilistId = item.id,
+                    title = item.title.display,
+                    alternativeTitles = listOfNotNull(item.title.english, item.title.romaji, item.title.native) + item.synonyms
+                )
+            }
+        }
         TabRow(selectedTabIndex=tab,modifier=Modifier.padding(horizontal=10.dp).rykoGlass(18.dp, Color(0xD91B1B1F), 0.34f),containerColor=Color.Transparent,contentColor=EAccent) {
             listOf("Overview","Characters","Details","Comments").forEachIndexed { i,label ->
                 Tab(selected=tab==i,onClick={tab=i},text={Text(label,fontSize=11.sp,maxLines=1)})
