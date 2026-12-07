@@ -28,6 +28,13 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import io.github.jan.supabase.postgrest.postgrest
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.Json
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.max
@@ -344,6 +351,31 @@ class ComicClassificationRepository(context: Context) {
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
 
     suspend fun cached(id: Int): ComicClassificationEntity? = dao.get(id)
+
+    /** Pulls a shared administrator override without delaying the locally cached badge. */
+    suspend fun refreshManualOverride(id: Int): ComicClassificationEntity? {
+        val remote = runCatching {
+            SupabaseProvider.client.postgrest["comic_classifications"].select {
+                filter { eq("anilist_id", id) }
+                limit(1)
+            }.decodeList<kotlinx.serialization.json.JsonObject>().firstOrNull()
+        }.getOrNull() ?: return null
+        val manual = remote["manually_corrected"]?.jsonPrimitive?.booleanOrNull == true
+        if (!manual) return null
+        val entity = ComicClassificationEntity(
+            anilistId = id,
+            title = remote["title"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            comicType = remote["comic_type"]?.jsonPrimitive?.contentOrNull ?: ComicType.UNKNOWN.name,
+            confidence = remote["confidence"]?.jsonPrimitive?.intOrNull ?: 100,
+            reason = remote["reason"]?.jsonPrimitive?.contentOrNull ?: "Manually corrected by an administrator.",
+            sourcesJson = remote["sources"]?.toString() ?: "[]",
+            verified = true,
+            manuallyCorrected = true,
+            lastChecked = System.currentTimeMillis()
+        )
+        dao.put(entity)
+        return entity
+    }
 
     suspend fun classify(
         id: Int,
