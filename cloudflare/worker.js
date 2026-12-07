@@ -255,8 +255,8 @@ async function adminRoute(request, env, url) {
       reason: "Manually corrected by an administrator.", verified: body.type !== "UNKNOWN",
       manually_corrected: true, updated_at: Date.now(),
     };
+    // Manual administrator corrections have no expiry; only an explicit reset removes them.
     await env.COMIC_CLASSIFICATIONS.put(key, JSON.stringify(record), {
-      expirationTtl: CLASSIFICATION_TTL,
       metadata: { title: record.title, type: record.type, confidence: record.confidence, manually_corrected: true },
     });
     return json({ ok: true, classification: record });
