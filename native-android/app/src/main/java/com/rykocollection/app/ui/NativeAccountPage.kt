@@ -108,6 +108,7 @@ fun NativeAccountPage() {
                     NativeAdminWorkspacePage(
                         client = client,
                         email = current.session.user?.email.orEmpty(),
+                        accessToken = current.session.accessToken,
                         onBack = { showAdminWorkspace = false },
                         onRefreshAccess = {
                             scope.launch {

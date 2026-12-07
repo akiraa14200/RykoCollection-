@@ -4,9 +4,10 @@ run-name: RykoCollection native APK (${{ github.ref_name }})
 on:
   workflow_dispatch:
   push:
-    branches: [kotlin-native]
+    branches: [kotlin-native, feature/comic-classification-engine]
     paths:
       - 'native-android/**'
+      - 'cloudflare/**'
       - '.github/workflows/android-native.yml'
 
 permissions:
@@ -21,6 +22,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Validate Cloudflare Worker JavaScript
+        run: node --check cloudflare/worker.js
       - name: Install Gradle 8.13
         shell: bash
         run: |
@@ -45,7 +48,7 @@ jobs:
           for attempt in 1 2 3; do
             echo "Android build attempt ${attempt}/3"
             set +e
-            gradle -p native-android :app:assembleDebug --no-daemon 2>&1 | tee "build-attempt-${attempt}.log"
+            gradle -p native-android :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee "build-attempt-${attempt}.log"
             status=${PIPESTATUS[0]}
             set -e
             if [ "${status}" -eq 0 ]; then

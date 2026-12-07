@@ -3,6 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
+    id("org.jetbrains.kotlin.kapt")
 }
 
 // GitHub Actions defines the secret environment variable even when the secret is
@@ -14,6 +15,9 @@ val supabaseUrl = providers.gradleProperty("SUPABASE_URL").orNull?.takeIf { it.i
 val supabasePublishableKey = providers.gradleProperty("SUPABASE_PUBLISHABLE_KEY").orNull?.takeIf { it.isNotBlank() }
     ?: providers.environmentVariable("SUPABASE_PUBLISHABLE_KEY").orNull?.takeIf { it.isNotBlank() }
     ?: "sb_publishable_XrJYTYAGNjlfPsWlP1SfUg_-yr9HBrq"
+val rykoWorkerUrl = providers.gradleProperty("RYKO_WORKER_URL").orNull?.takeIf { it.isNotBlank() }
+    ?: providers.environmentVariable("RYKO_WORKER_URL").orNull?.takeIf { it.isNotBlank() }
+    ?: "https://rykocollection-egress-cache.rykocollection.workers.dev"
 
 android {
     namespace = "com.rykocollection.app"
@@ -28,6 +32,7 @@ android {
 
         buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"$supabasePublishableKey\"")
+        buildConfigField("String", "RYKO_WORKER_URL", "\"$rykoWorkerUrl\"")
     }
 
     buildFeatures {
@@ -57,6 +62,13 @@ dependencies {
     implementation("com.google.android.gms:play-services-auth:22.0.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.10.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
+
+    // Persistent on-device cache for comic origin classifications.
+    implementation("androidx.room:room-runtime:2.7.2")
+    implementation("androidx.room:room-ktx:2.7.2")
+    kapt("androidx.room:room-compiler:2.7.2")
+    // Room's KAPT processor must read Kotlin 2.3 metadata from dependencies.
+    kapt("org.jetbrains.kotlin:kotlin-metadata-jvm:2.3.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.foundation:foundation")
