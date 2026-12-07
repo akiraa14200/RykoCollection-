@@ -36,6 +36,11 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 
+private val ClassificationClassificationAdminPanel = Color(0xFF101015)
+private val ClassificationClassificationAdminMuted = Color(0xFFA1A1AA)
+private val ClassificationClassificationAdminAccent = Color(0xFF9B8CFF)
+private val ClassificationClassificationAdminDanger = Color(0xFFFF8D9A)
+
 private fun JsonObject.classificationText(key: String): String =
     this[key]?.let { runCatching { it.jsonPrimitive.content }.getOrNull() }.orEmpty()
 
@@ -64,9 +69,9 @@ internal fun AdminComicClassificationPanel(client: SupabaseClient) {
     LaunchedEffect(Unit) { reload() }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("COMIC ORIGIN DATABASE", color = AdminAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+        Text("COMIC ORIGIN DATABASE", color = ClassificationAdminAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
         Text("Manga / Manhwa / Manhua", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-        Text("Review evidence, confidence and source links. Manual corrections are shared and override automatic results.", color = AdminMuted, fontSize = 11.sp, lineHeight = 16.sp)
+        Text("Review evidence, confidence and source links. Manual corrections are shared and override automatic results.", color = ClassificationAdminMuted, fontSize = 11.sp, lineHeight = 16.sp)
         OutlinedTextField(
             value = search, onValueChange = { search = it },
             modifier = Modifier.fillMaxWidth(), singleLine = true,
@@ -76,9 +81,9 @@ internal fun AdminComicClassificationPanel(client: SupabaseClient) {
             Button(onClick = { scope.launch { reload() } }, enabled = !busy) {
                 Text(if (busy) "Loading…" else "Refresh")
             }
-            Text(rows.size.toString() + " records", color = AdminMuted, modifier = Modifier.padding(top = 12.dp))
+            Text(rows.size.toString() + " records", color = ClassificationAdminMuted, modifier = Modifier.padding(top = 12.dp))
         }
-        error?.let { Text(it, color = AdminDanger, fontSize = 11.sp) }
+        error?.let { Text(it, color = ClassificationAdminDanger, fontSize = 11.sp) }
         notice?.let { Text(it, color = Color(0xFF9FD9B1), fontSize = 11.sp) }
 
         rows.filter {
@@ -95,13 +100,13 @@ internal fun AdminComicClassificationPanel(client: SupabaseClient) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = AdminPanel)
+                colors = CardDefaults.cardColors(containerColor = ClassificationAdminPanel)
             ) {
                 Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(title.ifBlank { "AniList #" + id }, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Text("AniList ID " + id + " · " + current + " · " + confidence + "% confidence · " + if (manual) "Manual override" else "Automatic",
-                        color = AdminMuted, fontSize = 10.sp)
-                    Text(row.classificationText("reason"), color = AdminMuted, fontSize = 10.sp, lineHeight = 14.sp)
+                        color = ClassificationAdminMuted, fontSize = 10.sp)
+                    Text(row.classificationText("reason"), color = ClassificationAdminMuted, fontSize = 10.sp, lineHeight = 14.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         listOf("MANGA", "MANHWA", "MANHUA", "UNKNOWN").forEach { type ->
                             FilterChip(
@@ -136,7 +141,7 @@ internal fun AdminComicClassificationPanel(client: SupabaseClient) {
                         }
                     }
                     if (sources.isNotEmpty()) {
-                        Text("SOURCES", color = AdminAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text("SOURCES", color = ClassificationAdminAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         sources.take(4).forEach { source ->
                             Text(source.jsonPrimitive.contentOrNull.orEmpty(), color = Color(0xFF9BCBFF), fontSize = 9.sp)
                         }
@@ -153,12 +158,12 @@ internal fun AdminComicClassificationPanel(client: SupabaseClient) {
                                 busy = false
                             }
                         }
-                    }, enabled = !busy) { Text("Reset automatic result", color = AdminDanger, fontSize = 10.sp) }
+                    }, enabled = !busy) { Text("Reset automatic result", color = ClassificationAdminDanger, fontSize = 10.sp) }
                 }
             }
         }
         if (!busy && rows.isEmpty() && error == null) {
-            Text("No classifications yet. Open manga details pages to begin on-demand research.", color = AdminMuted, fontSize = 11.sp)
+            Text("No classifications yet. Open manga details pages to begin on-demand research.", color = ClassificationAdminMuted, fontSize = 11.sp)
         }
     }
 }
