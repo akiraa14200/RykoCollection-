@@ -95,6 +95,8 @@ internal fun AdminComicClassificationPanel(accessToken: String) {
             val manual = row["manually_corrected"]?.jsonPrimitive?.contentOrNull == "true"
             val confidence = row["confidence"]?.jsonPrimitive?.intOrNull ?: 0
             val sources = row["sources"] as? JsonArray ?: JsonArray(emptyList())
+            val evidence = row["evidence"] as? JsonArray ?: JsonArray(emptyList())
+            val complete = row["complete"]?.jsonPrimitive?.contentOrNull
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -128,9 +130,25 @@ internal fun AdminComicClassificationPanel(accessToken: String) {
                             )
                         }
                     }
-                    if (sources.isNotEmpty()) {
-                        Text("SOURCES", color = ClassificationAdminAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        sources.take(4).forEach { source ->
+                    if (evidence.isNotEmpty()) {
+                        Text("RESEARCH EVIDENCE", color = ClassificationAdminAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        evidence.take(5).forEach { item ->
+                            val detail = item as? JsonObject ?: return@forEach
+                            Text(
+                                detail.classificationText("source") + " · " +
+                                    detail.classificationText("matchedTitle") + " · " +
+                                    detail.classificationText("country"),
+                                color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold
+                            )
+                            val excerpt = detail.classificationText("excerpt").ifBlank {
+                                detail.classificationText("property")
+                            }
+                            if (excerpt.isNotBlank()) Text(excerpt, color = ClassificationAdminMuted, fontSize = 9.sp, lineHeight = 13.sp)
+                            Text(detail.classificationText("url"), color = Color(0xFF9BCBFF), fontSize = 9.sp)
+                        }
+                    } else if (sources.isNotEmpty()) {
+                        Text("SOURCE LINKS", color = ClassificationAdminAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        sources.take(5).forEach { source ->
                             Text(source.jsonPrimitive.contentOrNull.orEmpty(), color = Color(0xFF9BCBFF), fontSize = 9.sp)
                         }
                     }
