@@ -92,9 +92,9 @@ function official(host: string): string | null {
   return Object.entries(domains).find(([domain]) => host === domain || host.endsWith("." + domain))?.[1] || null;
 }
 function countryOf(text: string): string | null {
-  if (/\b(south korea|republic of korea|korean webtoon|korean manhwa|published in korea|serialized in korea)\b/i.test(text)) return "KR";
-  if (/\b(japan|japanese manga|published in japan|serialized in japan|japan-based publisher)\b/i.test(text)) return "JP";
-  if (/\b(china|chinese manhua|published in china|serialized in china|mainland china)\b/i.test(text)) return "CN";
+  if (/\b(south korea|republic of korea|korean webtoon|korean manhwa|published in korea|serialized in korea|originally from korea)\b/i.test(text)) return "KR";
+  if (/\b(japanese manga|japanese comic|published in japan|serialized in japan|originally from japan|japan-based publisher)\b/i.test(text)) return "JP";
+  if (/\b(chinese manhua|chinese comic|published in china|serialized in china|originally from china|mainland china)\b/i.test(text)) return "CN";
   if (/\b(taiwanese manhua|published in taiwan|hong kong comic)\b/i.test(text)) return "TW";
   return null;
 }
@@ -130,7 +130,7 @@ function classify(results: Result[]) {
     sources: results.slice(0, 4).map(x => x.url), verified: false,
   };
   const confidence = winner.official ? 94 : winner.hosts.size >= 2 && winner.score >= 130 ? 82 :
-    winner.score >= 90 ? 70 : 0;
+    winner.hosts.size >= 2 && winner.score >= 90 ? 70 : 0;
   const type = confidence < 70 ? "UNKNOWN" : country === "JP" ? "MANGA" :
     country === "KR" ? "MANHWA" : country === "CN" || country === "TW" ? "MANHUA" : "UNKNOWN";
   const countryLabel = country === "JP" ? "Japan" : country === "KR" ? "South Korea" :
@@ -183,7 +183,7 @@ async function research(body: any) {
   ])).values()]
     .filter((item) => {
       const text = norm(item.title + " " + item.snippet);
-      return needles.some((needle) => text.includes(needle) || needle.includes(text.slice(0, 40));
+      return needles.some((needle) => text.includes(needle) || needle.includes(text.slice(0, 40)));
     }).slice(0, 8);
 
   const classification = classify(results);
@@ -220,7 +220,7 @@ Deno.serve(async (req: Request) => {
   try {
     const suppliedKey = req.headers.get("apikey") || "";
     const validKeys = configuredPublishableKeys();
-    if (!suppliedKey || (validKeys.length > 0 && !validKeys.includes(suppliedKey))) {
+    if (!suppliedKey || validKeys.length === 0 || !validKeys.includes(suppliedKey)) {
       return Response.json({ error: "Invalid Supabase publishable key." }, { status: 401, headers: corsHeaders });
     }
     const body = await req.json().catch(() => ({}));
