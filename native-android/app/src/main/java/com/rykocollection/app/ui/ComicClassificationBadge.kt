@@ -45,9 +45,13 @@ fun ComicClassificationBadge(
         cached = runCatching { repository.cached(anilistId) }.getOrNull()
         // The Room result is rendered immediately; a remote manual correction can then replace it.
         runCatching { repository.refreshManualOverride(anilistId, title, alternativeTitles) }.getOrNull()?.let { cached = it }
-        val stale = cached == null ||
-            cached?.comicType == ComicType.UNKNOWN.name ||
-            System.currentTimeMillis() - (cached?.lastChecked ?: 0L) > ComicClassificationRepository.CACHE_TTL_MILLIS
+        val cacheAge = System.currentTimeMillis() - (cached?.lastChecked ?: 0L)
+        val cacheTtl = if (cached?.comicType == ComicType.UNKNOWN.name) {
+            ComicClassificationRepository.UNKNOWN_CACHE_TTL_MILLIS
+        } else {
+            ComicClassificationRepository.CACHE_TTL_MILLIS
+        }
+        val stale = cached == null || cacheAge > cacheTtl
         if (cached?.manuallyCorrected != true && stale) {
             researching = true
             error = false
