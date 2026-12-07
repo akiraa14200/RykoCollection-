@@ -96,7 +96,6 @@ internal fun AdminComicClassificationPanel(accessToken: String) {
             val confidence = row["confidence"]?.jsonPrimitive?.intOrNull ?: 0
             val sources = row["sources"] as? JsonArray ?: JsonArray(emptyList())
             val evidence = row["evidence"] as? JsonArray ?: JsonArray(emptyList())
-            val complete = row["complete"]?.jsonPrimitive?.contentOrNull
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
