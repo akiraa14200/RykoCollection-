@@ -36,10 +36,10 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 
-private val ClassificationClassificationAdminPanel = Color(0xFF101015)
-private val ClassificationClassificationAdminMuted = Color(0xFFA1A1AA)
-private val ClassificationClassificationAdminAccent = Color(0xFF9B8CFF)
-private val ClassificationClassificationAdminDanger = Color(0xFFFF8D9A)
+private val ClassificationAdminPanel = Color(0xFF101015)
+private val ClassificationAdminMuted = Color(0xFFA1A1AA)
+private val ClassificationAdminAccent = Color(0xFF9B8CFF)
+private val ClassificationAdminDanger = Color(0xFFFF8D9A)
 
 private fun JsonObject.classificationText(key: String): String =
     this[key]?.let { runCatching { it.jsonPrimitive.content }.getOrNull() }.orEmpty()
