@@ -120,40 +120,19 @@ abstract class ComicClassificationDatabase : RoomDatabase() {
     }
 }
 
-interface ComicSearchProvider {
-    suspend fun search(query: String, limit: Int = 5): List<SearchResult>
-}
-
-/** Calls the existing Supabase Edge Function; search credentials never enter the APK. */
-class SupabaseComicSearchProvider(
-    private val supabaseUrl: String,
-    private val publishableKey: String
-) : ComicSearchProvider {
+/** Public no-key classification API hosted by the existing Cloudflare Worker. */
+class CloudflareComicClassificationProvider(
+    private val workerUrl: String
+) {
     private val client = HttpClient(Android) {
         install(ContentNegotiation) {
             json(Json { ignoreUnknownKeys = true; isLenient = true })
         }
         install(HttpTimeout) {
-            requestTimeoutMillis = 4_500
-            connectTimeoutMillis = 2_000
-            socketTimeoutMillis = 4_000
+            requestTimeoutMillis = 12_000
+            connectTimeoutMillis = 3_000
+            socketTimeoutMillis = 10_000
         }
-    }
-
-    override suspend fun search(query: String, limit: Int): List<SearchResult> {
-        require(supabaseUrl.startsWith("https://") && publishableKey.isNotBlank()) {
-            "Comic research service is not configured."
-        }
-        val response: ComicSearchEnvelope = client.post(
-            supabaseUrl.trimEnd('/') + "/functions/v1/comic-search"
-        ) {
-            header("apikey", publishableKey)
-            header("Authorization", "Bearer $publishableKey")
-            contentType(ContentType.Application.Json)
-            setBody(SearchRequest(query.take(240), limit.coerceIn(1, 5)))
-        }.body()
-        if (!response.error.isNullOrBlank()) throw IllegalStateException(response.error)
-        return response.results.take(limit.coerceIn(1, 5))
     }
 
     suspend fun research(
@@ -161,11 +140,8 @@ class SupabaseComicSearchProvider(
         title: String,
         alternativeTitles: List<String>
     ): RemoteComicClassification {
-        val response: ResearchEnvelope = client.post(
-            supabaseUrl.trimEnd('/') + "/functions/v1/comic-search"
-        ) {
-            header("apikey", publishableKey)
-            header("Authorization", "Bearer $publishableKey")
+        require(workerUrl.startsWith("https://")) { "Comic research Worker URL must use HTTPS." }
+        val response: ResearchEnvelope = client.post(workerUrl.trimEnd('/') + "/comic/research") {
             contentType(ContentType.Application.Json)
             setBody(ResearchRequest(
                 anilist_id = anilistId,
@@ -174,18 +150,15 @@ class SupabaseComicSearchProvider(
             ))
         }.body()
         if (!response.error.isNullOrBlank()) throw IllegalStateException(response.error)
-        return response.classification ?: throw IllegalStateException("Comic research returned no classification.")
+        return response.classification
+            ?: throw IllegalStateException("Comic research returned no classification.")
     }
 
     fun close() = client.close()
 }
 
 @Serializable
-private data class SearchRequest(val query: String, val limit: Int)
-
-@Serializable
 private data class ResearchRequest(
-    val action: String = "research",
     val anilist_id: Int,
     val title: String,
     val alternative_titles: List<String> = emptyList()
@@ -207,214 +180,34 @@ private data class ResearchEnvelope(
     val error: String? = null
 )
 
-class ComicResearchEngine(
-    private val searchProvider: ComicSearchProvider,
-    private val deadlineMillis: Long = 6_500L
-) {
-    suspend fun research(title: String, alternativeTitles: List<String>): ClassificationResult =
-        withTimeout(deadlineMillis) {
-            val titleSet = (listOf(title) + alternativeTitles)
-                .map(String::trim).filter(String::isNotBlank).distinct().take(5)
-            require(titleSet.isNotEmpty()) { "No title was supplied for comic research." }
-            val primary = titleSet.first()
-            val alt = titleSet.drop(1).take(2).joinToString(" OR ")
-            val querySuffix = if (alt.isBlank()) "" else " OR $alt"
-            val queries = listOf(
-                "\"$primary\"$querySuffix original publication country publisher",
-                "\"$primary\"$querySuffix official webcomic platform original serialization",
-                "\"$primary\"$querySuffix creator author originally published"
-            )
-            val results = coroutineScope {
-                queries.map { query ->
-                    async(Dispatchers.IO) {
-                        try {
-                            withTimeout(4_700L) { searchProvider.search(query, 5) }
-                        } catch (cancel: CancellationException) {
-                            throw cancel
-                        } catch (_: Throwable) {
-                            emptyList()
-                        }
-                    }
-                }.awaitAll().flatten()
-            }
-            val normalizedTitles = titleSet.map(::normalizeTitle).filter { it.length >= 3 }
-            val relevant = results
-                .distinctBy { normalizeUrl(it.url) }
-                .filter { result ->
-                    val haystack = normalizeTitle(result.title + " " + result.snippet)
-                    normalizedTitles.any { needle -> haystack.contains(needle) || needle.contains(haystack.take(40)) }
-                }
-                .take(8)
-            val evidence = relevant.mapNotNull(::toEvidence)
-            classify(evidence)
-        }
-
-    private fun toEvidence(result: SearchResult): ComicEvidence? {
-        val url = result.url.takeIf { it.startsWith("https://") } ?: return null
-        val host = runCatching { java.net.URI(url).host.orEmpty().lowercase().removePrefix("www.") }.getOrDefault("")
-        if (host.isBlank()) return null
-        val text = (result.title + " " + result.snippet).lowercase()
-        val country = when {
-            Regex("""\b(south korea|republic of korea|korean webtoon|korean manhwa|published in korea|serialized in korea|korea-based publisher)\b""").containsMatchIn(text) -> "KR"
-            Regex("""\b(japan|japanese manga|published in japan|serialized in japan|japan-based publisher)\b""").containsMatchIn(text) -> "JP"
-            Regex("""\b(china|chinese manhua|published in china|serialized in china|mainland china)\b""").containsMatchIn(text) -> "CN"
-            Regex("""\b(taiwanese manhua|published in taiwan|hong kong comic)\b""").containsMatchIn(text) -> "TW"
-            else -> null
-        }
-        val officialPlatform = officialPlatform(host)
-        val reliability = when {
-            officialPlatform != null -> 95
-            host.endsWith(".go.jp") || host.endsWith(".gov.kr") || host.endsWith(".gov.cn") -> 95
-            host.contains("worldcat.org") || host.contains("britannica.com") -> 75
-            host.contains("myanimelist.net") || host.contains("anilist.co") -> 55
-            else -> 35
-        }
-        val creator = Regex("""(?:by|creator|author|written by)\s+([A-Z][A-Za-z .'-]{2,50})""")
-            .find(result.snippet)?.groupValues?.getOrNull(1)
-        val publisher = Regex("""(?:publisher|published by)\s+([A-Z][A-Za-z &.'-]{2,60})""")
-            .find(result.snippet)?.groupValues?.getOrNull(1)
-        return ComicEvidence(
-            title = result.title,
-            originalCountry = country,
-            creator = creator,
-            publisher = publisher,
-            officialPlatform = officialPlatform,
-            publicationDescription = result.snippet,
-            sourceUrl = url,
-            sourceReliability = reliability
-        )
-    }
-
-    private fun classify(evidence: List<ComicEvidence>): ClassificationResult {
-        if (evidence.isEmpty()) return ClassificationResult(
-            ComicType.UNKNOWN, 0,
-            "No sufficiently relevant publication evidence was found.",
-            emptyList(), false
-        )
-        val countryScores = mutableMapOf<String, Int>()
-        val strongestByCountry = mutableMapOf<String, ComicEvidence>()
-        evidence.forEach { item ->
-            val country = item.originalCountry ?: return@forEach
-            val explicit = Regex("""\b(originally|first|initially|debuted|serialized|published)\b""")
-                .containsMatchIn(item.publicationDescription.orEmpty().lowercase())
-            val points = item.sourceReliability + if (explicit) 15 else 0
-            countryScores[country] = (countryScores[country] ?: 0) + points
-            val old = strongestByCountry[country]
-            if (old == null || item.sourceReliability > old.sourceReliability) strongestByCountry[country] = item
-        }
-        if (countryScores.isEmpty()) return ClassificationResult(
-            ComicType.UNKNOWN, 0,
-            "Search results did not establish the original publication country.",
-            evidence.take(3).map { it.sourceUrl }, false
-        )
-        val ranked = countryScores.entries.sortedByDescending { it.value }
-        val winner = ranked.first()
-        val runnerUp = ranked.getOrNull(1)?.value ?: 0
-        if (ranked.size > 1 && winner.value - runnerUp < 25) {
-            return ClassificationResult(
-                ComicType.UNKNOWN, 0,
-                "Sources disagree about the comic's original publication country.",
-                evidence.take(4).map { it.sourceUrl }, false
-            )
-        }
-        val best = strongestByCountry[winner.key]
-        val independentCount = evidence.filter { it.originalCountry == winner.key }
-            .map { runCatching { java.net.URI(it.sourceUrl).host }.getOrNull() }
-            .filterNotNull().distinct().size
-        val officialVerified = best != null && best.sourceReliability >= 90 &&
-            Regex("""\b(originally|first|initially|debuted|serialized|published)\b""")
-                .containsMatchIn(best.publicationDescription.orEmpty().lowercase())
-        val confidence = when {
-            officialVerified -> 94
-            independentCount >= 2 && winner.value >= 130 -> 82
-            winner.value >= 90 -> 70
-            else -> 0
-        }.coerceIn(0, 100)
-        val type = when {
-            confidence < 70 -> ComicType.UNKNOWN
-            winner.key == "JP" -> ComicType.MANGA
-            winner.key == "KR" -> ComicType.MANHWA
-            winner.key in setOf("CN", "TW") -> ComicType.MANHUA
-            else -> ComicType.UNKNOWN
-        }
-        val label = when (winner.key) {
-            "JP" -> "Japan"
-            "KR" -> "South Korea"
-            "CN" -> "China"
-            "TW" -> "Taiwan"
-            else -> "unknown"
-        }
-        val reason = if (type == ComicType.UNKNOWN) {
-            "Evidence for $label is not strong enough for automatic classification."
-        } else {
-            "Original publication evidence points to $label."
-        }
-        return ClassificationResult(
-            type, confidence, reason,
-            evidence.sortedByDescending { it.sourceReliability }.take(4).map { it.sourceUrl },
-            officialVerified && type != ComicType.UNKNOWN
-        )
-    }
-
-    private fun officialPlatform(host: String): String? {
-        val domains = mapOf(
-            "webtoons.com" to "WEBTOONS",
-            "comic.naver.com" to "NAVER WEBTOON",
-            "page.kakao.com" to "KAKAO PAGE",
-            "kakao.com" to "KAKAO",
-            "lezhin.com" to "LEZHIN",
-            "ridibooks.com" to "RIDI",
-            "bomtoon.com" to "BOMTOON",
-            "shueisha.co.jp" to "SHUEISHA",
-            "shogakukan.co.jp" to "SHOGAKUKAN",
-            "kodansha.co.jp" to "KODANSHA",
-            "manga-plus.com" to "MANGA PLUS",
-            "comic-walker.com" to "COMIC WALKER",
-            "kadokawa.co.jp" to "KADOKAWA",
-            "kuaikanmanhua.com" to "KUAiKAN",
-            "ac.qq.com" to "TENCENT ANIMATION",
-            "manhuagui.com" to "MANHUAGUI"
-        )
-        return domains.entries.firstOrNull { host == it.key || host.endsWith("." + it.key) }?.value
-    }
-
-    private fun normalizeTitle(value: String): String =
-        value.lowercase().replace(Regex("""[^a-z0-9]+"""), " ").trim().replace(Regex("""\s+"""), " ")
-
-    private fun normalizeUrl(value: String): String =
-        value.lowercase().substringBefore('#').substringBefore('?').trimEnd('/')
-}
-
 class ComicClassificationRepository(context: Context) {
     private val dao = ComicClassificationDatabase.get(context).classifications()
-    private val provider = SupabaseComicSearchProvider(
-        com.rykocollection.app.BuildConfig.SUPABASE_URL,
-        com.rykocollection.app.BuildConfig.SUPABASE_PUBLISHABLE_KEY
+    private val provider = CloudflareComicClassificationProvider(
+        com.rykocollection.app.BuildConfig.RYKO_WORKER_URL
     )
-    private val engine = ComicResearchEngine(provider)
     private val active = ConcurrentHashMap<Int, kotlinx.coroutines.Deferred<ClassificationResult>>()
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
 
     suspend fun cached(id: Int): ComicClassificationEntity? = dao.get(id)
 
     /** Pulls a shared administrator override without delaying the locally cached badge. */
-    suspend fun refreshManualOverride(id: Int): ComicClassificationEntity? {
-        val remote = runCatching {
-            SupabaseProvider.client.postgrest["comic_classifications"].select {
-                filter { eq("anilist_id", id) }
-                limit(1)
-            }.decodeList<kotlinx.serialization.json.JsonObject>().firstOrNull()
-        }.getOrNull() ?: return null
-        val manual = remote["manually_corrected"]?.jsonPrimitive?.booleanOrNull == true
-        if (!manual) return null
+    suspend fun refreshManualOverride(
+        id: Int,
+        title: String,
+        alternativeTitles: List<String>
+    ): ComicClassificationEntity? {
+        val remote = runCatching { provider.research(id, title, alternativeTitles) }.getOrNull()
+            ?: return null
+        if (!remote.manually_corrected) return null
         val entity = ComicClassificationEntity(
             anilistId = id,
-            title = remote["title"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            comicType = remote["comic_type"]?.jsonPrimitive?.contentOrNull ?: ComicType.UNKNOWN.name,
-            confidence = remote["confidence"]?.jsonPrimitive?.intOrNull ?: 100,
-            reason = remote["reason"]?.jsonPrimitive?.contentOrNull ?: "Manually corrected by an administrator.",
-            sourcesJson = remote["sources"]?.toString() ?: "[]",
-            verified = true,
+            title = title,
+            alternativeTitlesJson = Json.encodeToString(alternativeTitles),
+            comicType = runCatching { ComicType.valueOf(remote.type) }.getOrDefault(ComicType.UNKNOWN).name,
+            confidence = remote.confidence.coerceIn(0, 100),
+            reason = remote.reason.ifBlank { "Manually corrected by an administrator." },
+            sourcesJson = Json.encodeToString(remote.sources),
+            verified = remote.verified,
             manuallyCorrected = true,
             lastChecked = System.currentTimeMillis()
         )
@@ -435,26 +228,18 @@ class ComicClassificationRepository(context: Context) {
 
         val task = active.computeIfAbsent(id) {
             scope.async {
-                val remote = runCatching { provider.research(id, title, alternativeTitles) }.getOrNull()
-                val result = if (remote != null) {
-                    ClassificationResult(
-                        type = runCatching { ComicType.valueOf(remote.type) }.getOrDefault(ComicType.UNKNOWN),
-                        confidence = remote.confidence.coerceIn(0, 100),
-                        reason = remote.reason,
-                        sources = remote.sources,
-                        verified = remote.verified
-                    )
-                } else engine.research(title, alternativeTitles)
+                val remote = provider.research(id, title, alternativeTitles)
+                val type = runCatching { ComicType.valueOf(remote.type) }.getOrDefault(ComicType.UNKNOWN)
                 val entity = ComicClassificationEntity(
                     anilistId = id,
                     title = title,
                     alternativeTitlesJson = Json.encodeToString(alternativeTitles),
-                    comicType = result.type.name,
-                    confidence = result.confidence,
-                    reason = result.reason,
-                    sourcesJson = Json.encodeToString(result.sources),
-                    verified = result.verified,
-                    manuallyCorrected = remote?.manually_corrected == true,
+                    comicType = type.name,
+                    confidence = remote.confidence.coerceIn(0, 100),
+                    reason = remote.reason,
+                    sourcesJson = Json.encodeToString(remote.sources),
+                    verified = remote.verified,
+                    manuallyCorrected = remote.manually_corrected,
                     lastChecked = System.currentTimeMillis()
                 )
                 dao.put(entity)
