@@ -7,6 +7,7 @@ on:
     branches: [kotlin-native, feature/comic-classification-engine]
     paths:
       - 'native-android/**'
+      - 'cloudflare/**'
       - '.github/workflows/android-native.yml'
 
 permissions:
@@ -21,6 +22,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Validate Cloudflare Worker JavaScript
+        run: node --check cloudflare/worker.js
       - name: Install Gradle 8.13
         shell: bash
         run: |
