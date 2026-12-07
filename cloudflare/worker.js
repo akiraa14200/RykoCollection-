@@ -193,7 +193,7 @@ async function researchComic(input, env) {
   const decision = decide(evidence);
   const record = {
     anilist_id: Number(input.anilist_id), title: titles[0], alternative_titles: titles.slice(1),
-    ...decision, reason: decision.reason, sources: evidence.slice(0, 8),
+    ...decision, reason: decision.reason, sources: evidence.slice(0, 8).map((item) => item.url),\n    evidence: evidence.slice(0, 8),
     manually_corrected: false, updated_at: Date.now(),
   };
   await env.COMIC_CLASSIFICATIONS.put(key, JSON.stringify(record), {
