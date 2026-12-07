@@ -185,7 +185,7 @@ class ComicClassificationRepository(context: Context) {
     private val provider = CloudflareComicClassificationProvider(
         com.rykocollection.app.BuildConfig.RYKO_WORKER_URL
     )
-    private val active = ConcurrentHashMap<Int, kotlinx.coroutines.Deferred<ClassificationResult>>()
+    private val active = ConcurrentHashMap<Int, kotlinx.coroutines.Deferred<ComicClassificationEntity>>()
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
 
     suspend fun cached(id: Int): ComicClassificationEntity? = dao.get(id)
@@ -274,4 +274,67 @@ class ComicClassificationRepository(context: Context) {
     fun close() = provider.close()
 
     companion object { const val CACHE_TTL_MILLIS = 1000L * 60 * 60 * 24 * 180 }
+}
+
+/** Admin-only KV operations. The Worker independently checks the signed-in user's admin_users membership. */
+class CloudflareComicAdminProvider(
+    private val workerUrl: String,
+    private val publishableKey: String
+) {
+    private val client = HttpClient(Android) {
+        install(ContentNegotiation) {
+            json(Json { ignoreUnknownKeys = true; isLenient = true })
+        }
+        install(HttpTimeout) {
+            requestTimeoutMillis = 8_000
+            connectTimeoutMillis = 2_500
+            socketTimeoutMillis = 7_000
+        }
+    }
+
+    private fun requireSession(token: String) {
+        require(token.isNotBlank()) { "Sign in again to manage comic classifications." }
+    }
+
+    suspend fun list(accessToken: String): List<kotlinx.serialization.json.JsonObject> {
+        requireSession(accessToken)
+        val response: kotlinx.serialization.json.JsonObject = client.get(workerUrl.trimEnd('/') + "/comic/admin/list") {
+            header("apikey", publishableKey)
+            header("Authorization", "Bearer " + accessToken)
+        }.body()
+        return (response["records"] as? kotlinx.serialization.json.JsonArray)
+            ?.mapNotNull { it as? kotlinx.serialization.json.JsonObject }.orEmpty()
+    }
+
+    suspend fun override(accessToken: String, id: Int, title: String, type: ComicType) {
+        requireSession(accessToken)
+        val response: kotlinx.serialization.json.JsonObject = client.post(workerUrl.trimEnd('/') + "/comic/admin/override") {
+            header("apikey", publishableKey)
+            header("Authorization", "Bearer " + accessToken)
+            contentType(ContentType.Application.Json)
+            setBody(kotlinx.serialization.json.buildJsonObject {
+                put("anilist_id", id)
+                put("title", title)
+                put("type", type.name)
+            })
+        }.body()
+        if (response["ok"]?.jsonPrimitive?.booleanOrNull != true) {
+            throw IllegalStateException("The Worker did not confirm the manual correction.")
+        }
+    }
+
+    suspend fun reset(accessToken: String, id: Int) {
+        requireSession(accessToken)
+        val response: kotlinx.serialization.json.JsonObject = client.post(workerUrl.trimEnd('/') + "/comic/admin/reset") {
+            header("apikey", publishableKey)
+            header("Authorization", "Bearer " + accessToken)
+            contentType(ContentType.Application.Json)
+            setBody(kotlinx.serialization.json.buildJsonObject { put("anilist_id", id) })
+        }.body()
+        if (response["ok"]?.jsonPrimitive?.booleanOrNull != true) {
+            throw IllegalStateException("The Worker did not confirm the reset.")
+        }
+    }
+
+    fun close() = client.close()
 }
