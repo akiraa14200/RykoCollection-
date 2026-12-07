@@ -115,7 +115,7 @@ async function wikipediaEvidence(titles) {
   const results = await Promise.allSettled(queries.map(async (title) => {
     const searchUrl = new URL("https://en.wikipedia.org/w/api.php");
     searchUrl.search = new URLSearchParams({
-      action: "query", list: "search", srsearch: '"' + title + '"", srlimit: "4",
+      action: "query", list: "search", srsearch: '"' + title + '"', srlimit: "4",
       format: "json", origin: "*",
     });
     const search = await fetchJson(searchUrl.toString());
