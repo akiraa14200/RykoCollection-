@@ -91,7 +91,7 @@ internal fun AdminComicClassificationPanel(accessToken: String) {
         }.forEach { row ->
             val id = row["anilist_id"]?.jsonPrimitive?.intOrNull ?: 0
             val title = row.classificationText("title")
-            val current = row.classificationText("comic_type").ifBlank { "UNKNOWN" }
+            val current = row.classificationText("type").ifBlank { "UNKNOWN" }
             val manual = row["manually_corrected"]?.jsonPrimitive?.contentOrNull == "true"
             val confidence = row["confidence"]?.jsonPrimitive?.intOrNull ?: 0
             val sources = row["sources"] as? JsonArray ?: JsonArray(emptyList())
