@@ -37,14 +37,13 @@ function countryType(country) {
   return "UNKNOWN";
 }
 function wikiCountry(text) {
+  // Match country directly to an origin/first-publication phrase. A passing mention
+  // of another country's translation, publisher, or audience must not affect the result.
   const patterns = [
-    ["JP", /\b(japan|japanese)\b/i],
-    ["KR", /\b(south korea|republic of korea|korean)\b/i],
-    ["CN", /\b(china|chinese|taiwan|hong kong)\b/i],
+    ["JP", /\\b(?:originat(?:ed|ing) in|country of origin\\s*:?|originally (?:published|serialized|released) in|first (?:published|serialized|released) in|debuted in)\\s+(?:japan|japanese)\\b/i],
+    ["KR", /\\b(?:originat(?:ed|ing) in|country of origin\\s*:?|originally (?:published|serialized|released) in|first (?:published|serialized|released) in|debuted in)\\s+(?:south korea|the republic of korea|korea|korean)\\b/i],
+    ["CN", /\\b(?:originat(?:ed|ing) in|country of origin\\s*:?|originally (?:published|serialized|released) in|first (?:published|serialized|released) in|debuted in)\\s+(?:china|mainland china|taiwan|hong kong|chinese)\\b/i],
   ];
-  // Country is only extracted from explicit origin/publication phrases, never from translation availability.
-  const originContext = /\b(originat(?:ed|ing)|country of origin|originally (?:published|serialized|released)|first (?:published|serialized|released)|debuted in|publication country)\b/i;
-  if (!originContext.test(text)) return null;
   return patterns.find(([, re]) => re.test(text))?.[0] || null;
 }
 async function fetchJson(url, timeoutMs = 4200) {
