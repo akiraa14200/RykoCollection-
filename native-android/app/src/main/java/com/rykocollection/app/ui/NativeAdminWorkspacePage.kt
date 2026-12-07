@@ -52,6 +52,7 @@ private fun jsonString(value: String): JsonPrimitive = JsonPrimitive(value)
 internal fun NativeAdminWorkspacePage(
     client: SupabaseClient,
     email: String,
+    accessToken: String,
     onBack: () -> Unit,
     onRefreshAccess: () -> Unit,
     checkingAccess: Boolean
@@ -311,7 +312,7 @@ internal fun NativeAdminWorkspacePage(
                 Box(Modifier.fillMaxWidth().padding(35.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AdminAccent) }
             } else when (tab) {
                 "classification" -> {
-                    AdminComicClassificationPanel(client)
+                    AdminComicClassificationPanel(accessToken)
                 }
                 "overview" -> {
                     AdminSectionHeading("LIVE DATABASE", "Dashboard overview", "Current counts from the shared website database.")
