@@ -59,7 +59,6 @@ async function fetchJson(url, timeoutMs = 4200) {
   } finally { clearTimeout(timer); }
 }
 async function wikidataEvidence(titles) {
-  const evidence = [];
   const searchTerms = titles.slice(0, 3);
   const searches = await Promise.allSettled(searchTerms.map((title) => {
     const url = new URL("https://www.wikidata.org/w/api.php");
@@ -76,36 +75,47 @@ async function wikidataEvidence(titles) {
       if (titleMatch(item.label + " " + (item.description || ""), titles)) ids.add(item.id);
     }
   }
-  await Promise.all([...ids].slice(0, 5).map(async (id) => {
-    try {
-      const url = new URL("https://www.wikidata.org/w/api.php");
-      url.search = new URLSearchParams({
-        action: "wbgetentities", ids: id, props: "labels|descriptions|claims|sitelinks",
-        languages: "en", format: "json",
-      });
-      const data = await fetchJson(url.toString());
-      const entity = data.entities?.[id];
-      if (!entity) return;
-      const claims = entity.claims || {};
-      const countryIds = (claims.P495 || []).map((claim) => claim.mainsnak?.datavalue?.value?.id).filter(Boolean);
-      const countryNames = [];
-      for (const countryId of countryIds.slice(0, 2)) {
-        const countryUrl = new URL("https://www.wikidata.org/w/api.php");
-        countryUrl.search = new URLSearchParams({ action: "wbgetentities", ids: countryId, props: "labels", languages: "en", format: "json" });
-        const countryData = await fetchJson(countryUrl.toString(), 2500);
-        const label = countryData.entities?.[countryId]?.labels?.en?.value;
-        if (label) countryNames.push(label);
-      }
-      const label = entity.labels?.en?.value || "";
-      const description = entity.descriptions?.en?.value || "";
-      if (!titleMatch(label + " " + description, titles)) return;
-      for (const country of countryNames) evidence.push({
-        source: "Wikidata", url: "https://www.wikidata.org/wiki/" + id,
+  const selectedIds = [...ids].slice(0, 5);
+  if (!selectedIds.length) return [];
+  const entityUrl = new URL("https://www.wikidata.org/w/api.php");
+  entityUrl.search = new URLSearchParams({
+    action: "wbgetentities", ids: selectedIds.join("|"),
+    props: "labels|descriptions|claims", languages: "en", format: "json",
+  });
+  const entityData = await fetchJson(entityUrl.toString());
+  const entities = Object.values(entityData.entities || {});
+  const countryIds = [...new Set(entities.flatMap((entity) =>
+    (entity.claims?.P495 || [])
+      .map((claim) => claim.mainsnak?.datavalue?.value?.id)
+      .filter(Boolean)
+  ))];
+  let countryLabels = {};
+  if (countryIds.length) {
+    const countryUrl = new URL("https://www.wikidata.org/w/api.php");
+    countryUrl.search = new URLSearchParams({
+      action: "wbgetentities", ids: countryIds.join("|"),
+      props: "labels", languages: "en", format: "json",
+    });
+    const countryData = await fetchJson(countryUrl.toString());
+    countryLabels = Object.fromEntries(Object.entries(countryData.entities || {}).map(([id, entity]) =>
+      [id, entity.labels?.en?.value || ""]
+    ));
+  }
+  const evidence = [];
+  for (const entity of entities) {
+    const label = entity.labels?.en?.value || "";
+    const description = entity.descriptions?.en?.value || "";
+    if (!titleMatch(label + " " + description, titles)) continue;
+    for (const countryId of (entity.claims?.P495 || [])
+      .map((claim) => claim.mainsnak?.datavalue?.value?.id).filter(Boolean)) {
+      const country = countryLabels[countryId];
+      if (country) evidence.push({
+        source: "Wikidata", url: "https://www.wikidata.org/wiki/" + entity.id,
         matchedTitle: label, country, property: "P495 (country of origin)",
         reliability: 90, explicitOrigin: true,
       });
-    } catch { /* a failed entity must not block other independent sources */ }
-  }));
+    }
+  }
   return evidence;
 }
 async function wikipediaEvidence(titles) {
