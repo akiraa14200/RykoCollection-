@@ -66,6 +66,8 @@ dependencies {
     implementation("androidx.room:room-runtime:2.7.2")
     implementation("androidx.room:room-ktx:2.7.2")
     kapt("androidx.room:room-compiler:2.7.2")
+    // Room's KAPT processor must read Kotlin 2.3 metadata from dependencies.
+    kapt("org.jetbrains.kotlin:kotlin-metadata-jvm:2.3.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.foundation:foundation")
